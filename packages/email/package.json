@@ -11,8 +11,8 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "vp run compile",
-    "dev": "tsc && email dev --port 3002 --dir src/templates",
+    "build": "node init && vp run compile",
+    "dev": "node init && tsc && email dev --port 3002 --dir src/templates",
     "export": "email export",
     "lint": "vp check .",
     "format": "vp fmt .",

@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "next dev -p 3001",
-    "build": "vp run compile",
-    "start": "next start",
+    "dev": "node init && next dev -p 3001",
+    "build": "node init && vp run compile",
+    "start": "node init && next start",
     "lint": "vp check .",
     "typecheck": "vp run check:types",
     "seo:check": "node scripts/check-seo.mjs",
