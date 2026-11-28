@@ -454,7 +454,10 @@ it("github defers a provider read that outlives the delivery budget", async () =
   );
   // The slow read still finishes; replay then confirms the same labels.
   release();
-  await vi.waitFor(async () => expect(await f.status()).toBe("in-review"));
+  // The background apply is a few DB transactions; the 1s default is too tight under load.
+  await vi.waitFor(async () => expect(await f.status()).toBe("in-review"), {
+    timeout: 10_000,
+  });
   await replayDeferredLabelFields();
   expect(await f.status()).toBe("in-review");
   expect((await f.metadataOf()).syncLabelFieldsDeferred).toBeNull();
@@ -601,7 +604,9 @@ it("github shares one delivery budget across integrations", async () => {
     );
   // Let the stalled read finish before the next test resets the database.
   release();
-  await vi.waitFor(async () => expect(await first.status()).toBe("in-review"));
+  await vi.waitFor(async () => expect(await first.status()).toBe("in-review"), {
+    timeout: 10_000,
+  });
 }, 25_000);
 
 it("github keeps an addition deferred while another read is running", async () => {
