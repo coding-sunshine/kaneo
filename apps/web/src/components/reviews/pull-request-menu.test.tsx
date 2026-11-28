@@ -226,6 +226,53 @@ describe("PullRequestMenu", () => {
       ).toBeNull();
     });
 
+    it.each([
+      [
+        "windsurf",
+        "Windsurf",
+        "windsurf://vscode.git/clone?url=https://github.com/{owner}/{repo}.git",
+        "windsurf://vscode.git/clone?url=https://github.com/acme/web.git",
+      ],
+      [
+        "zed",
+        "Zed",
+        "zed://git/clone?url=https://github.com/{owner}/{repo}.git",
+        "zed://git/clone?url=https://github.com/acme/web.git",
+      ],
+      [
+        "github-dev",
+        "GitHub.dev",
+        "https://github.dev/{owner}/{repo}/pull/{number}",
+        "https://github.dev/acme/web/pull/7",
+      ],
+    ])(
+      "lists Open in %s for an enabled built-in tool",
+      async (id, name, urlTemplate, href) => {
+        useUserPreferencesStore.setState({
+          codingTools: [
+            { id, name, urlTemplate, enabled: true, builtin: true },
+            {
+              id: "cursor",
+              name: "Cursor",
+              urlTemplate:
+                "cursor://vscode.git/clone?url=https://github.com/{owner}/{repo}.git",
+              enabled: false,
+              builtin: true,
+            },
+          ],
+        });
+        renderMenu();
+        await open("Work on pull request");
+        const item = await screen.findByRole("menuitem", {
+          name: `Open in ${name}`,
+        });
+        expect(item).toHaveAttribute("href", href);
+        expect(
+          screen.queryByRole("menuitem", { name: "Open in Cursor" }),
+        ).toBeNull();
+      },
+    );
+
     it("lists Open in VS Code and custom configured tools with resolved pull request links", async () => {
       useUserPreferencesStore.setState({
         codingTools: [
