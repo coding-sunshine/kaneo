@@ -77,6 +77,11 @@ describe("bounded shared MCP OAuth store", () => {
   });
 
   it("bounds each cleanup batch, including registration-only traffic", async () => {
+    // An empty table with stale statistics makes the planner re-run the batch
+    // subquery per row, which used to delete every expired row at random.
+    await seed("client", 5_000, true);
+    await db.delete(mcpOauthStateTable);
+    await db.execute(sql`ANALYZE mcp_oauth_state`);
     await seed("client", EXPIRED_STATE_BATCH * 2 + 1, true);
     expect(await getState("client", "client-1")).toBeNull();
     await deleteExpiredStates();

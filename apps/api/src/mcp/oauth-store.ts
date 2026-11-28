@@ -16,14 +16,16 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 async function sweepExpired(dbOrTx: typeof db | Transaction) {
   // Never issue an unbounded delete or evict a live consent request. Fixed
   // rate-counter rows are reused rather than accumulated per time window.
+  // ARRAY() evaluates the batch once; with `id IN (subquery)` the planner can
+  // run the LIMIT subquery again per row and delete every expired row.
   // Drizzle stores these timezone-less timestamps as UTC; compare in UTC too.
   await dbOrTx.execute(sql`
-    DELETE FROM ${mcpOauthStateTable} WHERE id IN (
+    DELETE FROM ${mcpOauthStateTable} WHERE id = ANY(ARRAY(
       SELECT id FROM ${mcpOauthStateTable}
       WHERE kind <> 'rate' AND expires_at <= (now() AT TIME ZONE 'UTC')
       ORDER BY expires_at LIMIT ${EXPIRED_STATE_BATCH}
       FOR UPDATE SKIP LOCKED
-    )
+    ))
   `);
 }
 
