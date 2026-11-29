@@ -12,6 +12,25 @@ import { signUpWithSession } from "./helpers/auth-session";
 import { resetTestDatabase } from "./helpers/database";
 import { createWorkspaceMember } from "./helpers/fixtures";
 
+const failure = vi.hoisted(() => ({ channelOnce: false }));
+
+vi.mock("../../apps/api/src/chat/controllers/create-channel", async (load) => {
+  const original =
+    await load<
+      typeof import("../../apps/api/src/chat/controllers/create-channel")
+    >();
+  return {
+    ...original,
+    createChannel: (...args: Parameters<typeof original.createChannel>) => {
+      if (failure.channelOnce) {
+        failure.channelOnce = false;
+        throw new Error("seed failed");
+      }
+      return original.createChannel(...args);
+    },
+  };
+});
+
 type App = ReturnType<typeof createApp>["app"];
 type Api = ReturnType<typeof client>;
 
@@ -79,6 +98,26 @@ describe("API integration: onboarding checklist", () => {
   beforeEach(async () => {
     await resetTestDatabase();
     vi.unstubAllEnvs();
+    failure.channelOnce = false;
+  });
+
+  it("leaves nothing behind when seeding fails, and the next try works", async () => {
+    const { app } = createApp();
+    const { userId, api } = await signUp(app, "flaky@example.com");
+
+    failure.channelOnce = true;
+    const failed = await api("/onboarding/welcome-workspace", {
+      method: "POST",
+    });
+    expect(failed.status).toBe(500);
+    expect(await workspacesOf(userId)).toEqual([]);
+    expect(await readChecklist(api)).toBeNull();
+
+    const workspaceId = await seed(api);
+    expect(workspaceId).toBeTruthy();
+    const checklist = await readChecklist(api);
+    expect(checklist?.workspaceId).toBe(workspaceId);
+    expect(checklist?.items).toHaveLength(5);
   });
 
   it("makes a welcome workspace and a five-item checklist for a new user", async () => {

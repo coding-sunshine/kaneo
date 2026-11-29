@@ -4,6 +4,7 @@ import { createChannel } from "../../chat/controllers/create-channel";
 import db from "../../database";
 import {
   onboardingChecklistTable as checklist,
+  workspaceTable,
   workspaceUserTable,
 } from "../../database/schema";
 import { createDocument } from "../../document/controllers/create-document";
@@ -90,6 +91,7 @@ export async function seedWelcomeWorkspace(
 ) {
   if (!(await needsWelcomeWorkspace(user.id, user.email))) return null;
   if (!(await claimChecklist(user.id))) return null;
+  let workspaceId: string | null = null;
   try {
     const workspace = await createWorkspace({
       name: WELCOME_WORKSPACE.name,
@@ -97,12 +99,18 @@ export async function seedWelcomeWorkspace(
       userId: user.id,
     });
     if (!workspace) throw new Error("Workspace creation returned nothing");
+    workspaceId = workspace.id;
     await db
       .update(checklist)
       .set(await seedContent(user.id, workspace.id))
       .where(eq(checklist.userId, user.id));
     return workspace.id;
   } catch (error) {
+    // A half-seeded workspace would make the user look onboarded and block
+    // the retry, so remove it (members and content cascade) and release the claim.
+    if (workspaceId) {
+      await db.delete(workspaceTable).where(eq(workspaceTable.id, workspaceId));
+    }
     await db
       .update(checklist)
       .set({ seededAt: null })
