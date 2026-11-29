@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import CommentEditor from "@/components/activity/comment-editor";
 import { useAuth } from "@/components/providers/auth-provider/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -136,9 +137,7 @@ export function WorkProjectUpdateItem({
           </div>
         </div>
       ) : (
-        update.body && (
-          <p className="whitespace-pre-wrap text-sm">{update.body}</p>
-        )
+        update.body && <CommentEditor value={update.body} readOnly />
       )}
     </li>
   );

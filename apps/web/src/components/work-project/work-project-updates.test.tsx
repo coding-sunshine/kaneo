@@ -26,6 +26,13 @@ vi.mock("@tanstack/react-router", () => ({
     <a href="/p">{children}</a>
   ),
 }));
+vi.mock("@/components/activity/comment-editor", () => ({
+  default: ({ value, readOnly }: { value: string; readOnly?: boolean }) => (
+    <div data-testid="markdown" data-readonly={readOnly}>
+      {value}
+    </div>
+  ),
+}));
 vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: vi.fn() },
   useTranslation: () => ({ t: (key: string) => key }),
@@ -37,14 +44,14 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function renderUpdates(editable: boolean, authorId = "me") {
+function renderUpdates(editable: boolean, authorId = "me", body = "Slipping") {
   getUpdates.mockResolvedValue([
     {
       id: "u1",
       workProjectId: "p1",
       userId: authorId,
       health: "atRisk",
-      body: "Slipping",
+      body,
       userName: "Ann",
       createdAt: "2026-01-01T00:00:00.000Z",
     },
@@ -76,6 +83,13 @@ describe("WorkProjectUpdates", () => {
         body: "Late",
       }),
     );
+  });
+
+  it("renders the update body as markdown", async () => {
+    renderUpdates(false, "me", "## Week of\n**QAT-1**");
+    const body = await screen.findByTestId("markdown");
+    expect(body.textContent).toBe("## Week of\n**QAT-1**");
+    expect(body.dataset.readonly).toBe("true");
   });
 
   it("hides the composer for viewers", async () => {

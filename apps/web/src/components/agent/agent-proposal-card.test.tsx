@@ -5,6 +5,9 @@ import { AgentProposalCard } from "./agent-proposal-card";
 
 const m = vi.hoisted(() => ({ mutate: vi.fn() }));
 
+vi.mock("@/components/activity/comment-editor", () => ({
+  default: ({ value }: { value: string }) => <div>{value}</div>,
+}));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));

@@ -40,6 +40,9 @@ vi.mock("@tanstack/react-router", () => ({
     <a href="/p">{children}</a>
   ),
 }));
+vi.mock("@/components/activity/comment-editor", () => ({
+  default: ({ value }: { value: string }) => <div>{value}</div>,
+}));
 vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: vi.fn() },
   useTranslation: () => ({ t: (key: string) => key }),
