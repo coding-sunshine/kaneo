@@ -35,6 +35,8 @@ export function CatchUpDialog({ workspaceId }: { workspaceId: string }) {
   const setPreference = useSetCatchUpPreference(workspaceId);
   const run = useMutation({ mutationFn: () => catchUp(workspaceId, hours) });
 
+  if (!hasAgent) return null;
+
   return (
     <Dialog
       open={open}
@@ -55,81 +57,73 @@ export function CatchUpDialog({ workspaceId }: { workspaceId: string }) {
           </DialogDescription>
         </DialogHeader>
         <DialogPanel className="flex flex-col gap-4">
-          {!hasAgent ? (
-            <p role="status" className="text-muted-foreground text-sm">
-              {t("workspace:home.catchUp.off")}
-            </p>
-          ) : (
-            <>
-              <div
-                role="group"
-                aria-label={t("workspace:home.catchUp.window")}
-                className="flex gap-1.5"
-              >
-                {WINDOWS.map((value) => (
-                  <Button
-                    key={value}
-                    size="xs"
-                    variant={hours === value ? "secondary" : "ghost"}
-                    aria-pressed={hours === value}
-                    onClick={() => setHours(value)}
-                  >
-                    {t("workspace:home.catchUp.hours", { count: value })}
-                  </Button>
-                ))}
-              </div>
-              <Label className="flex items-center gap-2 font-normal">
-                <Switch
-                  checked={preference.data?.includeDirectMessages ?? false}
-                  disabled={!preference.data || setPreference.isPending}
-                  onCheckedChange={(checked) => setPreference.mutate(checked)}
-                />
-                {t("workspace:home.catchUp.includeDirectMessages")}
-              </Label>
+          <div
+            role="group"
+            aria-label={t("workspace:home.catchUp.window")}
+            className="flex gap-1.5"
+          >
+            {WINDOWS.map((value) => (
               <Button
-                size="sm"
-                className="self-start"
-                disabled={run.isPending}
-                onClick={() => run.mutate()}
+                key={value}
+                size="xs"
+                variant={hours === value ? "secondary" : "ghost"}
+                aria-pressed={hours === value}
+                onClick={() => setHours(value)}
               >
-                {run.isPending
-                  ? t("workspace:home.catchUp.running")
-                  : t("workspace:home.catchUp.run")}
+                {t("workspace:home.catchUp.hours", { count: value })}
               </Button>
-              {run.isError && (
-                <p role="alert" className="text-destructive text-sm">
-                  {run.error.message}
-                </p>
-              )}
-              {run.data &&
-                (run.data.bullets.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">
-                    {t("workspace:home.catchUp.empty")}
-                  </p>
-                ) : (
-                  <ul className="flex flex-col gap-2 text-sm">
-                    {run.data.bullets.map((bullet) => (
-                      <li key={bullet.text} className="flex flex-col gap-1">
-                        <span>{bullet.text}</span>
-                        <span className="flex flex-wrap gap-1.5">
-                          {bullet.sources.map((source, index) => (
-                            <CatchUpSourceChip
-                              key={
-                                source.restricted
-                                  ? `r-${index}`
-                                  : `${source.kind}-${source.id}`
-                              }
-                              workspaceId={workspaceId}
-                              source={source}
-                            />
-                          ))}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ))}
-            </>
+            ))}
+          </div>
+          <Label className="flex items-center gap-2 font-normal">
+            <Switch
+              checked={preference.data?.includeDirectMessages ?? false}
+              disabled={!preference.data || setPreference.isPending}
+              onCheckedChange={(checked) => setPreference.mutate(checked)}
+            />
+            {t("workspace:home.catchUp.includeDirectMessages")}
+          </Label>
+          <Button
+            size="sm"
+            className="self-start"
+            disabled={run.isPending}
+            onClick={() => run.mutate()}
+          >
+            {run.isPending
+              ? t("workspace:home.catchUp.running")
+              : t("workspace:home.catchUp.run")}
+          </Button>
+          {run.isError && (
+            <p role="alert" className="text-destructive text-sm">
+              {run.error.message}
+            </p>
           )}
+          {run.data &&
+            (run.data.bullets.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                {t("workspace:home.catchUp.empty")}
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2 text-sm">
+                {run.data.bullets.map((bullet) => (
+                  <li key={bullet.text} className="flex flex-col gap-1">
+                    <span>{bullet.text}</span>
+                    <span className="flex flex-wrap gap-1.5">
+                      {bullet.sources.map((source, index) => (
+                        <CatchUpSourceChip
+                          key={
+                            source.restricted
+                              ? `r-${index}`
+                              : `${source.kind}-${source.id}`
+                          }
+                          workspaceId={workspaceId}
+                          source={source}
+                        />
+                      ))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ))}
         </DialogPanel>
       </DialogPopup>
     </Dialog>

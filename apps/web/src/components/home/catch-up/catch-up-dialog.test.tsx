@@ -71,11 +71,9 @@ describe("CatchUpDialog", () => {
     expect(screen.getByText("x")).toBeTruthy();
   });
 
-  it("says AI is off when the server has no model", async () => {
+  it("hides the button when the server has no model", () => {
     state.hasAgent = false;
     renderDialog();
-    fireEvent.click(screen.getByText("workspace:home.catchUp.open"));
-    expect(await screen.findByText("workspace:home.catchUp.off")).toBeTruthy();
-    expect(screen.queryByText("workspace:home.catchUp.run")).toBeNull();
+    expect(screen.queryByText("workspace:home.catchUp.open")).toBeNull();
   });
 });
