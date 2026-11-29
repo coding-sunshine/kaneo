@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   afterEach,
   beforeEach,
@@ -11,9 +11,11 @@ import { auth } from "../../apps/api/src/auth";
 import db from "../../apps/api/src/database";
 import {
   notificationTable,
+  receiptTicketTable,
   statementConflictTable,
   taskTable,
   taskTopicTable,
+  workspaceMemberAccessTable,
 } from "../../apps/api/src/database/schema";
 import { mockAnonymousSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
@@ -637,6 +639,74 @@ describe("API integration: suggested tickets from a change receipt", () => {
     );
     expect(byKey.status).toBe(403);
     expect(await taskCount()).toBe(0);
+  });
+
+  it("suggested tickets: a claim left without a ticket for over a minute is cleared, a fresh one still holds", async () => {
+    const { world, api, incomingId } = await setup();
+    const price = (await suggestedTickets(api, incomingId)).find(
+      (s) => s.slot === "price",
+    )!;
+    // A claim another accept is still turning into a ticket.
+    await db.insert(receiptTicketTable).values({
+      documentId: incomingId,
+      suggestionKey: price.key,
+      acceptedBy: world.owner.id,
+    });
+    await expectStatus(await accept(world, incomingId, price.key), 409);
+    expect(await taskCount()).toBe(0);
+
+    // The process died between the claim and the ticket.
+    await db
+      .update(receiptTicketTable)
+      .set({
+        acceptedAt: sql`(now() AT TIME ZONE 'utc') - interval '2 minutes'`,
+      })
+      .where(eq(receiptTicketTable.suggestionKey, price.key));
+    expect(
+      (await suggestedTickets(api, incomingId)).find((s) => s.slot === "price"),
+    ).toMatchObject({ accepted: false, ticket: null });
+    const accepted = await accept(world, incomingId, price.key);
+    await expectStatus(accepted, 200);
+    const { taskId } = (await accepted.json()) as { taskId: string };
+    expect(await taskCount()).toBe(1);
+    expect(
+      (await suggestedTickets(api, incomingId)).find((s) => s.slot === "price"),
+    ).toMatchObject({ accepted: true, ticket: { id: taskId } });
+    await expectStatus(await accept(world, incomingId, price.key), 409);
+  });
+
+  it("suggested tickets: a guest outside the topic's team gets the answer an invented suggestion gets", async () => {
+    const { world, api, incomingId } = await setup();
+    const price = (await suggestedTickets(api, incomingId)).find(
+      (s) => s.slot === "price",
+    )!;
+    const guest = await addWorkspaceMember(world.ws);
+    await restrictToProjects(world.ws, guest.id, [world.beta.id]);
+    await db
+      .update(workspaceMemberAccessTable)
+      .set({ guest: true })
+      .where(
+        and(
+          eq(workspaceMemberAccessTable.workspaceId, world.ws),
+          eq(workspaceMemberAccessTable.userId, guest.id),
+        ),
+      );
+    await expectStatus(
+      await world.as(world.owner)(
+        `/document/workspace/${world.ws}/${incomingId}/share/${guest.id}`,
+        json("PUT", { access: "view" }),
+      ),
+      200,
+    );
+
+    const hidden = await accept(world, incomingId, price.key, {}, guest);
+    const invented = await accept(world, incomingId, "no-such-key", {}, guest);
+    expect(hidden.status).toBe(404);
+    expect(await hidden.json()).toEqual(await invented.json());
+    expect(await taskCount()).toBe(0);
+    expect(
+      (await suggestedTickets(api, incomingId)).find((s) => s.slot === "price"),
+    ).toMatchObject({ accepted: false });
   });
 
   it("suggested tickets of a workspace topic go to a team the person names, and hide a ticket in a team the reader cannot enter", async () => {

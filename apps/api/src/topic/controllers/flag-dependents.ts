@@ -8,13 +8,23 @@ import {
 import { currentStatements, type Reader } from "./current-statements";
 
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-type Stated = Map<string, string>;
+type Stated = Map<string, Set<string>>;
 
-// What a topic states now: for each slot, its value in the compared form.
+// What a topic states now: for each slot, its values in the compared form. A
+// long text can state two values for one slot.
 async function statedBy(database: Reader, topicId: string): Promise<Stated> {
-  const rows = await currentStatements(database, topicId);
-  return new Map(rows.map((row) => [row.slotId, row.normalized]));
+  const stated: Stated = new Map();
+  for (const row of await currentStatements(database, topicId)) {
+    stated.set(
+      row.slotId,
+      (stated.get(row.slotId) ?? new Set()).add(row.normalized),
+    );
+  }
+  return stated;
 }
+
+const sameValues = (a = new Set<string>(), b = new Set<string>()) =>
+  a.size === b.size && [...a].every((value) => b.has(value));
 
 /**
  * Runs a change to what a topic states: a new current document, one set
@@ -50,7 +60,7 @@ async function flagDependents(
 ) {
   const after = await statedBy(tx, topicId);
   const changed = [...new Set([...before.keys(), ...after.keys()])].filter(
-    (slot) => before.get(slot) !== after.get(slot),
+    (slot) => !sameValues(before.get(slot), after.get(slot)),
   );
   if (changed.length === 0) return;
   const relying = await tx
@@ -68,7 +78,7 @@ async function flagDependents(
     )
     .where(inArray(statementTable.slotId, changed));
   let wave = relying
-    .filter((row) => row.normalized !== after.get(row.slotId))
+    .filter((row) => !after.get(row.slotId)?.has(row.normalized))
     .map((row) => ({
       id: row.id,
       documentId: row.documentId,

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, not } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
@@ -11,7 +11,7 @@ import { projectAccessCondition } from "../../project-access/project-access-cond
 import createTask from "../../task/controllers/create-task";
 import { receiptOf } from "./receipt";
 import { openTopic } from "./statements";
-import { suggestionsOf } from "./suggested-tickets";
+import { liveClaim, suggestionsOf } from "./suggested-tickets";
 
 const notFound = () =>
   new HTTPException(404, { message: "Suggestion not found" });
@@ -75,6 +75,11 @@ export async function acceptSuggestedTicket(
     body.projectId,
   );
 
+  const thisClaim = and(
+    eq(receiptTicketTable.documentId, doc.id),
+    eq(receiptTicketTable.suggestionKey, key),
+  );
+  await db.delete(receiptTicketTable).where(and(thisClaim, not(liveClaim())));
   // The claim goes in first: two accepts at once make one ticket.
   const [claim] = await db
     .insert(receiptTicketTable)
@@ -86,15 +91,7 @@ export async function acceptSuggestedTicket(
       message: "This suggestion is already a ticket.",
     });
   }
-  const release = () =>
-    db
-      .delete(receiptTicketTable)
-      .where(
-        and(
-          eq(receiptTicketTable.documentId, doc.id),
-          eq(receiptTicketTable.suggestionKey, key),
-        ),
-      );
+  const release = () => db.delete(receiptTicketTable).where(thisClaim);
   let task: Awaited<ReturnType<typeof createTask>>;
   try {
     task = await createTask({
@@ -113,14 +110,6 @@ export async function acceptSuggestedTicket(
     await release();
     throw new HTTPException(500, { message: "The ticket was not made" });
   }
-  await db
-    .update(receiptTicketTable)
-    .set({ taskId: task.id })
-    .where(
-      and(
-        eq(receiptTicketTable.documentId, doc.id),
-        eq(receiptTicketTable.suggestionKey, key),
-      ),
-    );
+  await db.update(receiptTicketTable).set({ taskId: task.id }).where(thisClaim);
   return { key, taskId: task.id };
 }

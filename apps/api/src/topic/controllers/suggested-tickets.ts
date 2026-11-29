@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   projectTable,
   receiptTicketTable,
@@ -70,6 +70,11 @@ export async function suggestionsOf(
   return [...changes, ...added].sort((a, b) => a.slot.localeCompare(b.slot));
 }
 
+// A claim still without a ticket after a minute was left by an accept that
+// died between the claim and the ticket: it no longer holds the suggestion.
+export const liveClaim = () =>
+  sql`(${receiptTicketTable.taskId} IS NOT NULL OR ${receiptTicketTable.acceptedAt} > (now() AT TIME ZONE 'utc') - interval '1 minute')`;
+
 /**
  * The suggestions with whether each became a ticket. A ticket in a team the
  * viewer cannot enter shows as taken, and nothing of it shows.
@@ -95,6 +100,7 @@ export async function suggestedTickets(
           receiptTicketTable.suggestionKey,
           suggestions.map((s) => s.key),
         ),
+        liveClaim(),
       ),
     );
   const taskIds = taken.flatMap((row) => row.taskId ?? []);

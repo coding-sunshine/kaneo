@@ -1,14 +1,13 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import db from "../../database";
 import {
   documentTable,
   statementConflictTable,
   statementTable,
-  topicTable,
 } from "../../database/schema";
 import { loadDocument } from "../../document/controllers/load-document";
 import { notDecider } from "./decide";
+import { changingTopic } from "./flag-dependents";
 import { getTopic } from "./get-topic";
 import { receiptOf } from "./receipt";
 import { openTopic } from "./statements";
@@ -49,14 +48,10 @@ export async function decideConflict(
     });
   }
 
-  return db.transaction(async (tx) => {
-    // The same locks as an approval, so the pair that is decided is the pair
-    // that stands: no approval and no edit lands in between.
-    await tx
-      .select({ id: topicTable.id })
-      .from(topicTable)
-      .where(eq(topicTable.id, topicId))
-      .for("no key update");
+  // The same locks as an approval, so the pair that is decided is the pair
+  // that stands: no approval and no edit lands in between. Work relying on a
+  // value the decision takes away is flagged.
+  return changingTopic(topicId, async (tx) => {
     const [text] = await tx
       .select({ contentHash: documentTable.contentHash })
       .from(documentTable)
