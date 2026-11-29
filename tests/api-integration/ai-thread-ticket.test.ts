@@ -258,6 +258,39 @@ describe("API integration: ticket from a chat thread", () => {
     expect(stored).toEqual([{ value: "Software" }]);
   });
 
+  it("fills a required field from its default, asking nothing, with no 400", async () => {
+    const [field] = await db
+      .insert(schema.customFieldDefinitionTable)
+      .values({
+        projectId: team.project.id,
+        name: "Category",
+        type: "dropdown",
+        required: true,
+        options: ["Hardware", "Software"],
+        defaultValue: "Hardware",
+        position: 1,
+      })
+      .returning();
+    model.queue.push(suggestion());
+    const card = (await (await propose()).json()) as Proposal & {
+      needsFields: { projectId: string; fieldIds: string[] } | null;
+    };
+    expect(card.needsFields).toBeNull();
+
+    const res = await decide(card.id, "accept");
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect((await res.json()).status).toBe("accepted");
+    const [task] = await tasks();
+    const stored = await db
+      .select({
+        fieldId: schema.customFieldValueTable.fieldId,
+        value: schema.customFieldValueTable.value,
+      })
+      .from(schema.customFieldValueTable)
+      .where(eq(schema.customFieldValueTable.taskId, task?.id ?? ""));
+    expect(stored).toEqual([{ fieldId: field?.id, value: "Hardware" }]);
+  });
+
   it("creates nothing on Decline", async () => {
     model.queue.push(suggestion());
     const card = (await (await propose()).json()) as Proposal;
