@@ -20,7 +20,7 @@ export function ConnectMoreNote({
         i18nKey="settings:workflowEditor.connectMore"
         values={{ providers: formatProviderList(providers, i18n?.language) }}
         components={{
-          link: (
+          integrationsLink: (
             <Link
               to="/dashboard/settings/projects/$projectId/integrations"
               params={{ projectId }}

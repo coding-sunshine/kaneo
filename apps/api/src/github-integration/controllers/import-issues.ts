@@ -33,6 +33,7 @@ import { getVerifiedInstallationOctokit } from "../../plugins/github/utils/githu
 import { claimTaskNumber } from "../../task/controllers/claim-task-numbers";
 import { VIRTUAL_STATUSES } from "../../task/validate-task-fields";
 import { withGithubImportLock } from "../import-lock";
+import { startedAtOnDbClock } from "./import-clock";
 import {
   commentsPageSchema,
   fetchImportPage,
@@ -441,7 +442,8 @@ async function applyPage(
     );
     current.isNewTask =
       metadata.createdFrom === "github-import" &&
-      linked.createdAt.getTime() >= Date.parse(state.startedAt);
+      linked.createdAt.getTime() >=
+        (await startedAtOnDbClock(tx, state.startedAt));
   }
   const eligible =
     task && linked && (await canSyncTask(current.taskId, integrationId, tx));

@@ -68,4 +68,22 @@ describe("runSkill", () => {
       "navigation:chat.skills.interrupted",
     );
   });
+
+  it("shows the format message when the answer could not be read", async () => {
+    post.mockResolvedValue({
+      ok: true,
+      body: stream({
+        type: "error",
+        status: 502,
+        message: "English fallback",
+        code: "answer_unreadable",
+      }),
+    });
+    await expect(
+      runSkill("w1", "s1", { channelId: "c1" }),
+    ).rejects.toMatchObject({
+      status: 502,
+      message: "navigation:chat.skills.answerUnreadable",
+    });
+  });
 });

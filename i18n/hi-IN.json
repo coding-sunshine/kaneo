@@ -1628,7 +1628,7 @@
 				"issue_opened": "इश्यू खोला गया",
 				"issue_closed": "इश्यू बंद हुआ"
 			},
-			"connectMore": "{{providers}} को भी ऑटोमेट करने के लिए उन्हें <link>एकीकरण</link> में कनेक्ट करें।",
+			"connectMore": "{{providers}} को भी ऑटोमेट करने के लिए उन्हें <integrationsLink>एकीकरण</integrationsLink> में कनेक्ट करें।",
 			"dontMove": "न ले जाएँ",
 			"emptyDescription": "ऑटोमेशन के लिए कनेक्ट की गई GitHub, Gitea या GitLab रिपॉज़िटरी चाहिए।",
 			"emptyTitle": "कोई कनेक्ट की गई रिपॉज़िटरी नहीं",
@@ -4884,7 +4884,8 @@
 				"title": "My skills",
 				"tokens_one": "{{count}} token",
 				"tokens_other": "{{count}} tokens",
-				"interrupted": "The skill run stopped before it answered. Try again."
+				"interrupted": "The skill run stopped before it answered. Try again.",
+				"answerUnreadable": "The skill's answer was not a list of bullets that cite tickets, so it could not be shown. Add a line to the skill's prompt such as \"Answer as a short list of bullets, each citing a ticket.\""
 			},
 			"noSaved": "Nothing saved yet. Save a message from its menu to find it here.",
 			"openSaved": "Open message",

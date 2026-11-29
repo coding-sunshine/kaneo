@@ -33,9 +33,13 @@ export function streamSkillRun(c: Context, run: () => Promise<unknown>) {
         type: "error",
         status: known ? error.status : 502,
         message: known ? error.message : "The skill run failed. Try again.",
+        ...(known && errorCode(error) && { code: errorCode(error) }),
       });
     } finally {
       clearInterval(timer);
     }
   });
 }
+
+const errorCode = (error: HTTPException) =>
+  (error.cause as { code?: string } | undefined)?.code;

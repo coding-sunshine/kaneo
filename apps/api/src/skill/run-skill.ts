@@ -2,13 +2,14 @@ import { HTTPException } from "hono/http-exception";
 import type { ChatMessage } from "../agent/openrouter";
 import { resolveCitations } from "../agent/resolve-citations";
 import { estimateTokens } from "../assist/estimate-tokens";
-import { BULLETS_INSTRUCTION, readBullets } from "../assist/read-bullets";
+import { BULLETS_INSTRUCTION } from "../assist/read-bullets";
 import { runModel } from "../assist/run-model";
 import { loadChannel } from "../chat/controllers/load-channel";
 import db from "../database";
 import { aiSkillRunTable } from "../database/schema";
 import { openProjectIds } from "./open-projects";
 import { gatherSkillSources } from "./gather-skill-sources";
+import { ANSWER_UNREADABLE, readSkillAnswer } from "./read-skill-answer";
 import { reserveSkillTokens } from "./skill-cap";
 import { loadOwnSkill } from "./skill-store";
 
@@ -100,10 +101,12 @@ export async function prepareSkillRun(
       promptTokens: result.promptTokens,
       completionTokens: result.completionTokens,
     });
-    const bullets = readBullets(result.content, sources.ids);
+    const bullets = readSkillAnswer(result.content, sources.ids);
     if (!bullets)
       throw new HTTPException(502, {
-        message: "The skill's answer could not be read. Try again.",
+        message:
+          "The skill's answer was not in the format the app reads (a list of bullets that cite tickets). Ask the skill to answer as a list of short bullets, each citing a ticket.",
+        cause: { code: ANSWER_UNREADABLE },
       });
     return {
       skillName: skill.name,

@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { LoopInput } from "@/fetchers/loop/loops";
 import useGetProjects from "@/hooks/queries/project/use-get-projects";
 import { useLoopMutations } from "@/hooks/mutations/loop/use-loop-mutations";
+import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 
 export type LoopDraft = {
@@ -36,6 +37,10 @@ export type LoopDraft = {
   /** Write tools a run may use; none means read-only. */
   actions: LoopAction[];
 };
+
+// Outline chips need a clear selected state; "secondary" blends in on dark.
+const SELECTED_CHIP =
+  "border-primary bg-primary/10 text-primary hover:bg-primary/15 dark:bg-primary/10 dark:hover:bg-primary/15";
 
 // One choice picks the trigger: a schedule interval or a task event.
 type Choice = LoopFrequency | (typeof LOOP_EVENT_TRIGGERS)[number];
@@ -139,8 +144,9 @@ function LoopForm({
               type="button"
               role="radio"
               aria-checked={choice === value}
-              variant={choice === value ? "secondary" : "outline"}
+              variant="outline"
               size="sm"
+              className={cn(choice === value && SELECTED_CHIP)}
               onClick={() => setChoice(value)}
             >
               {t(
@@ -176,8 +182,9 @@ function LoopForm({
               key={action}
               type="button"
               aria-pressed={actions.includes(action)}
-              variant={actions.includes(action) ? "secondary" : "outline"}
+              variant="outline"
               size="sm"
+              className={cn(actions.includes(action) && SELECTED_CHIP)}
               onClick={() =>
                 setActions((current) =>
                   current.includes(action)

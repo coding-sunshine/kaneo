@@ -25,8 +25,18 @@ export const KaneoDocumentLink = Node.create({
     return ["kaneo-document-link", mergeAttributes(HTMLAttributes)];
   },
 
-  renderMarkdown(node: { attrs?: { url?: string } }) {
+  renderMarkdown(
+    node: { attrs?: { url?: string } },
+    _helpers: unknown,
+    context: { level?: number },
+  ) {
     const url = String(node.attrs?.url || "");
-    return url ? `\n<kaneo-document-link url="${escapeHtml(url)}" />\n` : "";
+    if (!url) return "";
+    const attrs = `url="${escapeHtml(url)}"`;
+    // In a list item a new line ends the item, and a lone self-closing tag
+    // opens an HTML block that swallows nested lists, so stay inline there.
+    if (context?.level)
+      return `<kaneo-document-link ${attrs}></kaneo-document-link>`;
+    return `\n<kaneo-document-link ${attrs} />\n`;
   },
 });

@@ -52,7 +52,7 @@ export type SkillRunResult = {
 type SkillRunEvent =
   | { type: "ping" }
   | { type: "result"; result: SkillRunResult }
-  | { type: "error"; status: number; message: string };
+  | { type: "error"; status: number; message: string; code?: string };
 
 /**
  * Runs a skill over a stream, so a run longer than a proxy's timeout still
@@ -73,7 +73,12 @@ export async function runSkill(
   await readSseEvents<SkillRunEvent>(response.body, (event) => {
     if (event.type === "result") outcome = event.result;
     if (event.type === "error")
-      outcome = new HttpError(event.status, event.message);
+      outcome = new HttpError(
+        event.status,
+        event.code === "answer_unreadable"
+          ? i18n.t("navigation:chat.skills.answerUnreadable")
+          : event.message,
+      );
   });
   if (outcome instanceof HttpError) throw outcome;
   if (!outcome) throw new Error(i18n.t("navigation:chat.skills.interrupted"));

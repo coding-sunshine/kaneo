@@ -1,5 +1,10 @@
+import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
+import {
+  chatChannelMemberTable,
+  chatChannelTable,
+} from "../../apps/api/src/database/schema";
 import { createApp } from "../../apps/api/src/index";
 import { mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
@@ -194,5 +199,39 @@ describe("API integration: chat direct messages", () => {
       (await asOutsider(dms, json("POST", { userIds: [a.user.id] }))).status,
     ).toBe(404);
     expect((await asOutsider(dms)).status).toBe(404);
+  });
+
+  it("keeps an instance admin outside the workspace from opening one", async () => {
+    const { a, ws, dms, as } = await setup();
+    const admin = await createWorkspaceMember();
+    await db
+      .update(schema.userTable)
+      .set({ role: "admin" })
+      .where(eq(schema.userTable.id, admin.user.id));
+    const response = await as(admin)(
+      dms,
+      json("POST", { userIds: [a.user.id] }),
+    );
+    expect(response.status).toBe(404);
+    const [membership] = await db
+      .select()
+      .from(schema.workspaceUserTable)
+      .where(
+        and(
+          eq(schema.workspaceUserTable.workspaceId, ws),
+          eq(schema.workspaceUserTable.userId, admin.user.id),
+        ),
+      );
+    expect(membership).toBeUndefined();
+    const channels = await db
+      .select()
+      .from(chatChannelTable)
+      .where(eq(chatChannelTable.workspaceId, ws));
+    expect(channels).toEqual([]);
+    const channelMembers = await db
+      .select()
+      .from(chatChannelMemberTable)
+      .where(eq(chatChannelMemberTable.userId, admin.user.id));
+    expect(channelMembers).toEqual([]);
   });
 });

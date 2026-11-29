@@ -1396,7 +1396,7 @@
 				"issue_opened": "Issue відкрито",
 				"issue_closed": "Issue закрито"
 			},
-			"connectMore": "Підключіть {{providers}} у розділі <link>Інтеґрації</link>, щоб автоматизувати й їх.",
+			"connectMore": "Підключіть {{providers}} у розділі <integrationsLink>Інтеґрації</integrationsLink>, щоб автоматизувати й їх.",
 			"dontMove": "Не переміщувати",
 			"emptyDescription": "Для автоматизацій потрібен підключений репозиторій GitHub, Gitea або GitLab.",
 			"emptyTitle": "Немає підключених репозиторіїв",
@@ -5044,7 +5044,8 @@
 				"tokens_many": "{{count}} tokens",
 				"tokens_one": "{{count}} token",
 				"tokens_other": "{{count}} tokens",
-				"interrupted": "The skill run stopped before it answered. Try again."
+				"interrupted": "The skill run stopped before it answered. Try again.",
+				"answerUnreadable": "The skill's answer was not a list of bullets that cite tickets, so it could not be shown. Add a line to the skill's prompt such as \"Answer as a short list of bullets, each citing a ticket.\""
 			},
 			"noSaved": "Nothing saved yet. Save a message from its menu to find it here.",
 			"openSaved": "Open message",

@@ -135,6 +135,8 @@ export type GithubSearchPull = {
     }[];
   };
   body?: string;
+  /** The pull request author's association with the repository. */
+  authorAssociation?: string;
   headRefOid?: string;
   /** Every submitted or pending review, newest 20; the viewer's own pending one shows too. */
   reviews?: { nodes: { state: string; author: { login: string } | null }[] };
@@ -184,7 +186,7 @@ const searchQuery = (details: boolean) => `query($q: String!) {
         reviewDecision
         ${
           details
-            ? `body headRefOid
+            ? `body authorAssociation headRefOid
         comments(last: 100) { totalCount nodes { body authorAssociation author { __typename } } }
         reviews(last: 20) { nodes { state author { login } } }
         files(first: 50) { totalCount nodes { path additions deletions } }`

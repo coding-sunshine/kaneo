@@ -23,6 +23,8 @@ type ExtractionRequest = {
   file?: { bytes: Uint8Array; mimeType: string; filename: string };
   /** The longest answer, in tokens, when it may be longer than the default. */
   maxTokens?: number;
+  /** Told why the call returned null without asking the model. */
+  onSkip?: (reason: string) => void;
 };
 
 type Completion = {
@@ -108,11 +110,18 @@ export const readsFiles = async (workspaceId: string) =>
 export async function extractJson<T>(
   request: ExtractionRequest,
 ): Promise<T | null> {
-  if (!isAgentEnabled()) return null;
+  const skip = (reason: string) => {
+    request.onSkip?.(reason);
+    return null;
+  };
+  if (!isAgentEnabled()) return skip("no AI key is set");
   const share = 1 - (request.reserve ?? 0);
   if ((await tokensUsedToday(request.workspaceId)) >= dailyTokenCap() * share)
-    return null;
-  if (!(await withinMonthlyCap(share))) return null;
+    return skip(
+      "the workspace's daily token cap (EXTRACTION_DAILY_TOKEN_CAP) is used up",
+    );
+  if (!(await withinMonthlyCap(share)))
+    return skip("the monthly cost cap (AI_MONTHLY_USD_CAP) is used up");
 
   // The workspace's AI data destination decides who reads its documents. A
   // destination the server cannot serve skips the call; a self-hosted model
@@ -123,9 +132,10 @@ export async function extractJson<T>(
       throw error;
     },
   );
-  if (!endpoint) return null;
+  if (!endpoint) return skip("the workspace's AI destination cannot be served");
   const openRouter = endpoint.provider === "openrouter";
-  if (!openRouter && request.file) return null;
+  if (!openRouter && request.file)
+    return skip("the workspace's AI destination does not read files");
   const model = openRouter ? extractionModel() : endpoint.model;
   const { content: user, plugins } = withFile(request);
   const response = await fetch(endpoint.url, {

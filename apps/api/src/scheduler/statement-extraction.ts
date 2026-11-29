@@ -179,6 +179,10 @@ export async function extractFiledDocuments() {
           system: SYSTEM,
           text: question(open, part),
           schema: answerSchema(open),
+          onSkip: (reason) =>
+            console.warn(
+              `Statement extraction skipped document ${doc.id}: ${reason}`,
+            ),
         });
         // A cap is used up: nothing more for this workspace this tick.
         if (!answer) {

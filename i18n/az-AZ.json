@@ -1646,7 +1646,7 @@
 				"issue_opened": "Məsələ açıldı",
 				"issue_closed": "Məsələ bağlandı"
 			},
-			"connectMore": "{{providers}} üçün də avtomatlaşdırma istəyirsinizsə, onları <link>İnteqrasiyalar</link> bölməsində qoşun.",
+			"connectMore": "{{providers}} üçün də avtomatlaşdırma istəyirsinizsə, onları <integrationsLink>İnteqrasiyalar</integrationsLink> bölməsində qoşun.",
 			"dontMove": "Köçürülməsin",
 			"emptyDescription": "Avtomatlaşdırmalar üçün qoşulmuş GitHub, Gitea və ya GitLab repozitoriyası lazımdır.",
 			"emptyTitle": "Qoşulmuş repozitoriya yoxdur",
@@ -4884,7 +4884,8 @@
 				"title": "My skills",
 				"tokens_one": "{{count}} token",
 				"tokens_other": "{{count}} tokens",
-				"interrupted": "The skill run stopped before it answered. Try again."
+				"interrupted": "The skill run stopped before it answered. Try again.",
+				"answerUnreadable": "The skill's answer was not a list of bullets that cite tickets, so it could not be shown. Add a line to the skill's prompt such as \"Answer as a short list of bullets, each citing a ticket.\""
 			},
 			"noSaved": "Nothing saved yet. Save a message from its menu to find it here.",
 			"openSaved": "Open message",

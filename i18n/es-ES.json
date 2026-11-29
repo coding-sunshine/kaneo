@@ -1165,7 +1165,7 @@
 				"issue_opened": "Issue abierto",
 				"issue_closed": "Issue cerrado"
 			},
-			"connectMore": "Conecta {{providers}} en <link>Integraciones</link> para automatizarlos también.",
+			"connectMore": "Conecta {{providers}} en <integrationsLink>Integraciones</integrationsLink> para automatizarlos también.",
 			"dontMove": "No mover",
 			"emptyDescription": "Las automatizaciones necesitan un repositorio conectado de GitHub, Gitea o GitLab.",
 			"emptyTitle": "No hay repositorios conectados",
@@ -4964,7 +4964,8 @@
 				"tokens_many": "{{count}} tokens",
 				"tokens_one": "{{count}} token",
 				"tokens_other": "{{count}} tokens",
-				"interrupted": "The skill run stopped before it answered. Try again."
+				"interrupted": "The skill run stopped before it answered. Try again.",
+				"answerUnreadable": "The skill's answer was not a list of bullets that cite tickets, so it could not be shown. Add a line to the skill's prompt such as \"Answer as a short list of bullets, each citing a ticket.\""
 			},
 			"noSaved": "Nothing saved yet. Save a message from its menu to find it here.",
 			"openSaved": "Open message",

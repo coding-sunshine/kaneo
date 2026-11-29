@@ -110,4 +110,23 @@ describe("extractFiledDocuments", () => {
     ).toEqual(["ws-capped", "ws-open"]);
     expect(store.recorded.map((row) => row.documentId)).toEqual(["open"]);
   });
+
+  it("logs which gate skipped a document, with its id and no text", async () => {
+    store.documents = [document("doc-9", "ws-1", HOUR_AGO())];
+    model.extractJson.mockImplementation(
+      async (request: { onSkip?: (reason: string) => void }) => {
+        request.onSkip?.("the monthly AI cost cap is used up");
+        return null;
+      },
+    );
+    const info = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await extractFiledDocuments();
+
+    const line = info.mock.calls.map((call) => call.join(" ")).join("\n");
+    info.mockRestore();
+    expect(line).toContain("doc-9");
+    expect(line).toContain("the monthly AI cost cap is used up");
+    expect(line).not.toContain("launches on");
+  });
 });

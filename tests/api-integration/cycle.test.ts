@@ -221,6 +221,61 @@ describe("API integration: cycles", () => {
     });
   });
 
+  it("drops a task from its cycle when it moves to another team", async () => {
+    const { app, member, project, columns, task, enable } = await setup();
+    await enable({ cycleAutoRollover: false });
+    const [first] = (await db.select().from(schema.cycleTable)).sort(
+      (a, b) => a.number - b.number,
+    );
+    const stay = await task(1, columns.todo.id, "to-do");
+    const leave = await task(2, columns.todo.id, "to-do");
+    await db
+      .update(schema.taskTable)
+      .set({ cycleId: first.id, cycleAddedAt: first.startsAt })
+      .where(eq(schema.taskTable.projectId, project.id));
+    const { project: privateTeam } = await createProjectFixture({
+      workspaceId: member.workspace.id,
+      name: "Private team",
+    });
+    await db
+      .update(schema.projectTable)
+      .set({ isPrivate: true })
+      .where(eq(schema.projectTable.id, privateTeam.id));
+
+    const moved = await app.request(
+      `/api/task/move/${leave.id}`,
+      json("PUT", { destinationProjectId: privateTeam.id }),
+    );
+    expect(moved.status).toBe(200);
+
+    const [row] = await db
+      .select()
+      .from(schema.taskTable)
+      .where(eq(schema.taskTable.id, leave.id));
+    expect(row.cycleId).toBeNull();
+    expect(row.cycleAddedAt).toBeNull();
+    const [kept] = await db
+      .select()
+      .from(schema.taskTable)
+      .where(eq(schema.taskTable.id, stay.id));
+    expect(kept.cycleId).toBe(first.id);
+
+    const open = await (await app.request(`/api/cycle/${first.id}`)).json();
+    expect(open.progress.total).toBe(1);
+    await reconcileCycles(project.id, new Date(first.endsAt.getTime() + 1000));
+    const done = await (await app.request(`/api/cycle/${first.id}`)).json();
+    expect(done.summary).toEqual({
+      completed: 0,
+      addedAfterStart: 0,
+      carriedOver: 1,
+    });
+    const history = await db
+      .select()
+      .from(schema.activityTable)
+      .where(eq(schema.activityTable.taskId, leave.id));
+    expect(history.map((a) => a.type)).toContain("cycle_changed");
+  });
+
   it("hides a cycle and its summary from people outside the workspace", async () => {
     const { project, enable } = await setup();
     await enable();

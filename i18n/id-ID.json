@@ -1372,7 +1372,7 @@
 				"issue_opened": "Issue dibuka",
 				"issue_closed": "Issue ditutup"
 			},
-			"connectMore": "Hubungkan {{providers}} di <link>Integrasi</link> untuk mengotomatiskannya juga.",
+			"connectMore": "Hubungkan {{providers}} di <integrationsLink>Integrasi</integrationsLink> untuk mengotomatiskannya juga.",
 			"dontMove": "Jangan pindahkan",
 			"emptyDescription": "Otomatisasi memerlukan repositori GitHub, Gitea, atau GitLab yang terhubung.",
 			"emptyTitle": "Tidak ada repositori yang terhubung",
@@ -4804,7 +4804,8 @@
 				"scopeHint": "Pick projects to limit what the skill reads. Leave all unticked for every project you can open.",
 				"title": "My skills",
 				"tokens_other": "{{count}} tokens",
-				"interrupted": "The skill run stopped before it answered. Try again."
+				"interrupted": "The skill run stopped before it answered. Try again.",
+				"answerUnreadable": "The skill's answer was not a list of bullets that cite tickets, so it could not be shown. Add a line to the skill's prompt such as \"Answer as a short list of bullets, each citing a ticket.\""
 			},
 			"noSaved": "Nothing saved yet. Save a message from its menu to find it here.",
 			"openSaved": "Open message",

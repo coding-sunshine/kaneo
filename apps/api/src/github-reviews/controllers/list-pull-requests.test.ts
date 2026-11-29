@@ -25,6 +25,7 @@ const pull = (over: Partial<GithubSearchPull>) =>
     commits: { nodes: [] },
     headRefOid: sha,
     body: "",
+    authorAssociation: "MEMBER",
     reviews: {
       nodes: [
         { state: "COMMENTED", author: { login: "synthetic-reviewer" } },
@@ -86,7 +87,7 @@ describe("toSummary review signals", () => {
     expect(item).not.toHaveProperty("generatedAdditions");
   });
 
-  it("reads a risk block from the body or a member or bot, not from anyone else", () => {
+  it("reads a risk block from a trusted author's body, or a member or bot comment, not from anyone else", () => {
     const comment = (
       authorAssociation: string,
       author?: { __typename: string },
@@ -106,16 +107,18 @@ describe("toSummary review signals", () => {
     expect(comment("MEMBER")).toBe(3);
     expect(comment("COLLABORATOR")).toBe(3);
     expect(comment("NONE", { __typename: "Bot" })).toBe(3);
-    expect(
+    const body = (authorAssociation: string) =>
       toSummary(
         pull({
           body: extension,
-          comments: {
-            totalCount: 1,
-            nodes: [{ body: extension, authorAssociation: "NONE" }],
-          },
+          authorAssociation,
+          comments: { totalCount: 0, nodes: [] },
         }),
-      ).riskLevel,
-    ).toBe(3);
+      ).riskLevel;
+    expect(body("NONE")).toBeNull();
+    expect(body("CONTRIBUTOR")).toBeNull();
+    expect(body("MEMBER")).toBe(3);
+    expect(body("OWNER")).toBe(3);
+    expect(body("COLLABORATOR")).toBe(3);
   });
 });

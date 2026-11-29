@@ -19,6 +19,7 @@ Name | Description |
 | `KANEO_CLIENT_URL` | The URL of the web application.
 | `KANEO_API_URL` | Public API URL. Derived by the bundled image; set it explicitly for a separate API or host-native development. |
 | `CORS_ORIGINS` | Optional comma-separated list of allowed browser origins, for example `https://kaneo.example.com`. When omitted, HTTP CORS uses `KANEO_CLIENT_URL`. |
+| `HOST` | Optional address the API listens on, for example `127.0.0.1` for a host-native API that should not be reachable from the network. When unset, the API listens on every interface, which containers need. |
 
 The web container embeds only `KANEO_API_URL`, `KANEO_CLIENT_URL`, and
 `KANEO_TURNSTILE_SITE_KEY` into browser assets at startup. These values are public;

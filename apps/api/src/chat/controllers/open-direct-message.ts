@@ -27,10 +27,14 @@ export async function openDirectMessage(
     .where(
       and(
         eq(workspaceUserTable.workspaceId, workspaceId),
-        inArray(workspaceUserTable.userId, others),
+        inArray(workspaceUserTable.userId, [userId, ...others]),
       ),
     );
-  if (found.length !== others.length)
+  // Instance admins pass the route's workspace check without belonging to the
+  // workspace; a direct message must not make them part of it.
+  if (!found.some((row) => row.userId === userId))
+    throw new HTTPException(404, { message: "Workspace not found" });
+  if (found.length !== others.length + 1)
     throw new HTTPException(404, { message: "Member not found" });
 
   const memberIds = [userId, ...others].sort();

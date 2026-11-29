@@ -1636,7 +1636,7 @@
 				"issue_opened": "Issue 已開啟",
 				"issue_closed": "Issue 已關閉"
 			},
-			"connectMore": "在<link>整合</link>中連接 {{providers}}，也能為它們設定自動化。",
+			"connectMore": "在<integrationsLink>整合</integrationsLink>中連接 {{providers}}，也能為它們設定自動化。",
 			"dontMove": "不移動",
 			"emptyDescription": "自動化需要已連接的 GitHub、Gitea 或 GitLab Repo。",
 			"emptyTitle": "沒有已連接的 Repo",
@@ -4804,7 +4804,8 @@
 				"scopeHint": "Pick projects to limit what the skill reads. Leave all unticked for every project you can open.",
 				"title": "My skills",
 				"tokens_other": "{{count}} tokens",
-				"interrupted": "The skill run stopped before it answered. Try again."
+				"interrupted": "The skill run stopped before it answered. Try again.",
+				"answerUnreadable": "The skill's answer was not a list of bullets that cite tickets, so it could not be shown. Add a line to the skill's prompt such as \"Answer as a short list of bullets, each citing a ticket.\""
 			},
 			"noSaved": "Nothing saved yet. Save a message from its menu to find it here.",
 			"openSaved": "Open message",

@@ -2132,7 +2132,8 @@
 				"tokens_many": "{{count}} tokens",
 				"tokens_one": "{{count}} token",
 				"tokens_other": "{{count}} tokens",
-				"interrupted": "The skill run stopped before it answered. Try again."
+				"interrupted": "The skill run stopped before it answered. Try again.",
+				"answerUnreadable": "The skill's answer was not a list of bullets that cite tickets, so it could not be shown. Add a line to the skill's prompt such as \"Answer as a short list of bullets, each citing a ticket.\""
 			},
 			"noSaved": "Nothing saved yet. Save a message from its menu to find it here.",
 			"openSaved": "Open message",
@@ -4403,7 +4404,7 @@
 				"pr_opened": "Otwarto pull request"
 			},
 			"toastError": "Nie udało się zaktualizować reguły",
-			"connectMore": "Połącz {{providers}} w sekcji <link>Integracje</link>, aby je również zautomatyzować.",
+			"connectMore": "Połącz {{providers}} w sekcji <integrationsLink>Integracje</integrationsLink>, aby je również zautomatyzować.",
 			"dontMove": "Nie przenoś",
 			"emptyDescription": "Automatyzacje wymagają połączonego repozytorium GitHub, Gitea lub GitLab.",
 			"emptyTitle": "Brak połączonych repozytoriów",

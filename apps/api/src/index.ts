@@ -1219,6 +1219,8 @@ export async function startServer(
     {
       fetch: app.fetch,
       port,
+      // Unset listens on every interface, which containers need.
+      hostname: process.env.HOST || undefined,
     },
     () => {
       console.log(

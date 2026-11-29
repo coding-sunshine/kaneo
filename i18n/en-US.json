@@ -2498,7 +2498,7 @@
 			"emptyTitle": "No connected repositories",
 			"emptyDescription": "Automations need a connected GitHub, Gitea, or GitLab repository.",
 			"openIntegrations": "Open integrations",
-			"connectMore": "Connect {{providers}} in <link>Integrations</link> to automate them too."
+			"connectMore": "Connect {{providers}} in <integrationsLink>Integrations</integrationsLink> to automate them too."
 		},
 		"externalLinks": {
 			"resources": "Resources",
@@ -4873,7 +4873,8 @@
 				"dismiss": "Dismiss",
 				"empty": "Nothing found in the tickets this skill can read.",
 				"running": "Running skill…",
-				"interrupted": "The skill run stopped before it answered. Try again."
+				"interrupted": "The skill run stopped before it answered. Try again.",
+				"answerUnreadable": "The skill's answer was not a list of bullets that cite tickets, so it could not be shown. Add a line to the skill's prompt such as \"Answer as a short list of bullets, each citing a ticket.\""
 			},
 			"typingOne": "{{name}} is typing…",
 			"typingTwo": "{{first}} and {{second}} are typing…",

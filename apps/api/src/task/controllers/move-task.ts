@@ -5,6 +5,7 @@ import db from "../../database";
 import {
   assetTable,
   columnTable,
+  cycleTable,
   externalLinkTable,
   integrationTable,
   projectTable,
@@ -156,6 +157,9 @@ async function moveTask({
         columnId: resolvedColumn.id,
         number: nextTaskNumber,
         position: nextPosition,
+        // A cycle belongs to one team, and a move always changes the team.
+        cycleId: null,
+        cycleAddedAt: null,
       })
       .where(
         and(
@@ -169,6 +173,25 @@ async function moveTask({
       throw new HTTPException(409, {
         message: "Task was moved concurrently, please try again",
       });
+    }
+
+    if (existingTask.cycleId) {
+      const [cycle] = await tx
+        .select({ number: cycleTable.number })
+        .from(cycleTable)
+        .where(eq(cycleTable.id, existingTask.cycleId));
+      await createActivities(
+        [
+          {
+            taskId,
+            type: "cycle_changed",
+            userId: currentUserId,
+            content: null,
+            eventData: { fromCycle: cycle?.number ?? null, toCycle: null },
+          },
+        ],
+        tx,
+      );
     }
 
     let movedTask = updatedTask;

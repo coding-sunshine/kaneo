@@ -1619,7 +1619,7 @@
 				"issue_opened": "Issue のオープン",
 				"issue_closed": "Issue のクローズ"
 			},
-			"connectMore": "<link>連携</link>で {{providers}} を接続すると、こちらも自動化できます。",
+			"connectMore": "<integrationsLink>連携</integrationsLink>で {{providers}} を接続すると、こちらも自動化できます。",
 			"dontMove": "移動しない",
 			"emptyDescription": "自動化には、接続済みの GitHub、Gitea、GitLab のいずれかのリポジトリが必要です。",
 			"emptyTitle": "接続済みのリポジトリがありません",
@@ -4804,7 +4804,8 @@
 				"scopeHint": "Pick projects to limit what the skill reads. Leave all unticked for every project you can open.",
 				"title": "My skills",
 				"tokens_other": "{{count}} tokens",
-				"interrupted": "The skill run stopped before it answered. Try again."
+				"interrupted": "The skill run stopped before it answered. Try again.",
+				"answerUnreadable": "The skill's answer was not a list of bullets that cite tickets, so it could not be shown. Add a line to the skill's prompt such as \"Answer as a short list of bullets, each citing a ticket.\""
 			},
 			"noSaved": "Nothing saved yet. Save a message from its menu to find it here.",
 			"openSaved": "Open message",

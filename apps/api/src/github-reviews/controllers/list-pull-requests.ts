@@ -4,6 +4,7 @@ import { generatedLines } from "../generated-lines";
 import { findLinkedIssues } from "../linked-issues";
 import { findReviewOwners } from "../review-owners";
 import { parseRiskLevel } from "../risk-score";
+import { isTrustedAssociation } from "../trusted-association";
 import { toMergeState, toReviewFields } from "../review-fields";
 import { withGithubToken } from "../with-github-token";
 
@@ -32,16 +33,16 @@ function toChecks(state: string | undefined) {
   return "none" as const;
 }
 
-// OWNER is not MEMBER in GitHub's enum. COLLABORATOR is an invited writer.
-// A stranger is NONE, CONTRIBUTOR, FIRST_TIMER, FIRST_TIME_CONTRIBUTOR or MANNEQUIN.
-const TRUSTED_ASSOCIATION = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
-
 function riskTexts(pull: GithubSearchPull) {
   const comments = (pull.comments.nodes ?? []).filter((comment) => {
     if (comment.author?.__typename === "Bot") return true;
-    return TRUSTED_ASSOCIATION.has(comment.authorAssociation ?? "");
+    return isTrustedAssociation(comment.authorAssociation);
   });
-  return [pull.body ?? "", ...comments.map((comment) => comment.body)];
+  // A stranger's own description is as untrusted as their comment.
+  const body = isTrustedAssociation(pull.authorAssociation)
+    ? [pull.body ?? ""]
+    : [];
+  return [...body, ...comments.map((comment) => comment.body)];
 }
 
 function toGenerated(pull: GithubSearchPull) {
@@ -84,7 +85,7 @@ export function toSummary(pull: GithubSearchPull) {
     deletions: pull.deletions,
     labels: pull.labels?.nodes ?? [],
     ...toReviewFields(pull),
-    // ponytail: body plus trusted comments from the newest 100. Review bodies
+    // ponytail: a trusted author's body plus trusted comments from the newest 100. Review bodies
     // and older comments are not read. A stranger's comment never counts.
     riskLevel: parseRiskLevel(riskTexts(pull), pull.headRefOid ?? ""),
     reviewedBy: [
