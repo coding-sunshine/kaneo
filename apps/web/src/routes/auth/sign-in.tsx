@@ -78,6 +78,7 @@ function SignIn() {
   const providers = getProviders(config);
   const emailMethods = getEmailMethods(config);
   const [chosenMethod, setChosenMethod] = useState<EmailMethod | null>(null);
+  const [typedEmail, setTypedEmail] = useState(search.email);
   const emailMethod =
     chosenMethod && emailMethods.includes(chosenMethod)
       ? chosenMethod
@@ -189,7 +190,8 @@ function SignIn() {
       >
         {emailMethod === "code" ? (
           <EmailCodeForm
-            defaultEmail={search.email}
+            defaultEmail={typedEmail}
+            onEmailChange={setTypedEmail}
             captcha={captcha}
             disabled={busy}
             autoFocus={focusForm}
@@ -206,7 +208,8 @@ function SignIn() {
         ) : null}
         {emailMethod === "password" ? (
           <PasswordSignInForm
-            defaultEmail={search.email}
+            defaultEmail={typedEmail}
+            onEmailChange={setTypedEmail}
             canResetPassword={config?.hasSmtp}
             captcha={captcha}
             disabled={busy}

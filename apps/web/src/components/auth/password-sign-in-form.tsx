@@ -1,6 +1,6 @@
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod/v4";
@@ -36,6 +36,7 @@ type PasswordSignInFormProps = {
   autoFocus?: boolean;
   onSuccess: () => void;
   onTwoFactor: () => void;
+  onEmailChange?: (email: string) => void;
 };
 
 export function PasswordSignInForm({
@@ -46,6 +47,7 @@ export function PasswordSignInForm({
   autoFocus = false,
   onSuccess,
   onTwoFactor,
+  onEmailChange,
 }: PasswordSignInFormProps) {
   const { t } = useTranslation();
   const [isPending, setIsPending] = useState(false);
@@ -61,6 +63,13 @@ export function PasswordSignInForm({
     resolver: standardSchemaResolver(schema),
     defaultValues: { email: defaultEmail ?? "", password: "" },
   });
+
+  // The sign-in page swaps forms; it keeps what was typed for the next one.
+  useEffect(() => {
+    if (!onEmailChange) return;
+    const watcher = form.watch((values) => onEmailChange(values.email ?? ""));
+    return () => watcher.unsubscribe();
+  }, [form, onEmailChange]);
 
   const onSubmit = async ({ email, password }: PasswordSignInValues) => {
     if (captcha.pending) return;

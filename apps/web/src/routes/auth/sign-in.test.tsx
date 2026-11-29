@@ -72,6 +72,17 @@ describe("sign-in email methods", () => {
     expect(email()).toHaveFocus();
   });
 
+  it("keeps a typed email when swapping between the forms", () => {
+    render(<Page />);
+    fireEvent.change(email(), { target: { value: "typed@example.com" } });
+    fireEvent.click(screen.getByRole("button", toPassword));
+    expect(email()).toHaveValue("typed@example.com");
+
+    fireEvent.change(email(), { target: { value: "other@example.com" } });
+    fireEvent.click(screen.getByRole("button", toCode));
+    expect(email()).toHaveValue("other@example.com");
+  });
+
   it.each([{ hasSmtp: false }, { hasSmtp: true, disableEmailOtpSignIn: true }])(
     "shows only the password form for %j",
     (config) => {

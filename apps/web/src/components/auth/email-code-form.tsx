@@ -1,5 +1,5 @@
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod/v4";
@@ -32,6 +32,7 @@ type EmailCodeFormProps = {
   disabled?: boolean;
   autoFocus?: boolean;
   onSent: (values: { email: string; name?: string }) => void;
+  onEmailChange?: (email: string) => void;
 };
 
 export function EmailCodeForm({
@@ -41,6 +42,7 @@ export function EmailCodeForm({
   disabled = false,
   autoFocus = false,
   onSent,
+  onEmailChange,
 }: EmailCodeFormProps) {
   const { t } = useTranslation();
   const [isPending, setIsPending] = useState(false);
@@ -58,6 +60,13 @@ export function EmailCodeForm({
     resolver: standardSchemaResolver(schema),
     defaultValues: { name: "", email: defaultEmail ?? "" },
   });
+
+  // The sign-in page swaps forms; it keeps what was typed for the next one.
+  useEffect(() => {
+    if (!onEmailChange) return;
+    const watcher = form.watch((values) => onEmailChange(values.email ?? ""));
+    return () => watcher.unsubscribe();
+  }, [form, onEmailChange]);
 
   const onSubmit = async ({ name, email }: EmailCodeFormValues) => {
     if (captcha.pending) return;
