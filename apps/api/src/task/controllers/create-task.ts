@@ -345,6 +345,11 @@ async function createTask({
     type: "created",
     content: null,
   });
+  if (topicId)
+    await publishEvent("topic.tasks_changed", {
+      workspaceId: await getProjectWorkspaceId(projectId),
+      topicId,
+    });
   // The comment now lists this task, so its viewers refresh.
   if (sourceComment)
     await publishEvent("comment.updated", {

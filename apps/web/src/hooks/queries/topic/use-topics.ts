@@ -7,16 +7,7 @@ import {
   getTopicTasks,
 } from "@/fetchers/topic/topics";
 import { getTopicTaskStatements } from "@/fetchers/topic/task-statements";
-import { documentsKey } from "@/hooks/queries/document/use-documents";
-
-/**
- * Topics sit under the documents prefix: a decision changes a topic and the
- * documents on it together, so one invalidation refreshes both.
- */
-export const topicsKey = (workspaceId: string) => [
-  ...documentsKey(workspaceId),
-  "topics",
-];
+import { topicsKey } from "./topic-keys";
 
 export function useTopics(workspaceId: string, enabled = true) {
   return useQuery({

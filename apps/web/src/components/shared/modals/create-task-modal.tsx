@@ -60,7 +60,7 @@ import {
 } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import type { Topic } from "@/fetchers/topic/topics";
-import { topicsKey } from "@/hooks/queries/topic/use-topics";
+import { topicsKey } from "@/hooks/queries/topic/topic-keys";
 import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
 import { CreateTaskTemplatePicker } from "@/components/shared/modals/create-task-template-picker";
 import type { IssueTemplate } from "@/components/project/issue-templates/issue-template-dialog";

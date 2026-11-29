@@ -11,7 +11,7 @@ import {
   getTrackedFacts,
 } from "@/fetchers/topic/facts";
 import { documentsKey } from "@/hooks/queries/document/use-documents";
-import { topicsKey } from "./use-topics";
+import { topicsKey } from "./topic-keys";
 
 // Every key sits under the documents prefix: confirming a fact, deciding a
 // conflict or making a document current changes several of these at once.

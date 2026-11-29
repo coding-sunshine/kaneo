@@ -1,5 +1,6 @@
 import { workspaceStatusQueryKey } from "@/hooks/queries/workspace/use-workspace-archived";
 import { documentKey } from "@/hooks/queries/document/document-keys";
+import { topicsKey } from "@/hooks/queries/topic/topic-keys";
 import { windowId } from "@kaneo/libs";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
@@ -148,6 +149,7 @@ export function useUserWebSocket() {
             workspaceIds?: string[] | null;
             reason?: string;
             documentId?: string;
+            topicId?: string;
             userId?: unknown;
             name?: unknown;
             update?: unknown;
@@ -255,6 +257,21 @@ export function useUserWebSocket() {
               queryKey: documentKey(message.workspaceId, message.documentId),
               exact: true,
             });
+          // Issues went on a topic or came off it: the open topic page and
+          // any issue's list of topics are stale, the other topics are not.
+          if (
+            message.type === "TOPIC_TASKS_CHANGED" &&
+            message.workspaceId &&
+            message.topicId
+          ) {
+            const topics = topicsKey(message.workspaceId);
+            void queryClient.invalidateQueries({
+              queryKey: [...topics, message.topicId],
+            });
+            void queryClient.invalidateQueries({
+              queryKey: [...topics, "task"],
+            });
+          }
           if (
             message.type === "DOCUMENT_EDITING" &&
             typeof message.documentId === "string" &&

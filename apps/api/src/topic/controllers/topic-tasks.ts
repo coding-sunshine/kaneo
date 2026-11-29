@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import db from "../../database";
 import { projectTable, taskTable, taskTopicTable } from "../../database/schema";
+import { publishEvent } from "../../events";
 import { loadTask } from "../../document/controllers/share-with-task";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { getTopic, listTopics } from "./get-topic";
@@ -52,7 +53,8 @@ export async function listTopicTasks(
 }
 
 // Both sides must be open to the person: a topic or an issue they cannot open
-// answers like one that does not exist. Nobody is told about the link.
+// answers like one that does not exist. Nobody is notified; an open topic page
+// refreshes its list (topic.tasks_changed).
 export async function linkTaskTopic(
   workspaceId: string,
   id: string,
@@ -65,6 +67,7 @@ export async function linkTaskTopic(
     .insert(taskTopicTable)
     .values({ taskId, topicId: id })
     .onConflictDoNothing();
+  await publishEvent("topic.tasks_changed", { workspaceId, topicId: id });
   return { tasks: await tasksOfTopics(workspaceId, userId, [id]) };
 }
 
@@ -81,6 +84,7 @@ export async function unlinkTaskTopic(
     .where(
       and(eq(taskTopicTable.taskId, taskId), eq(taskTopicTable.topicId, id)),
     );
+  await publishEvent("topic.tasks_changed", { workspaceId, topicId: id });
   return { tasks: await tasksOfTopics(workspaceId, userId, [id]) };
 }
 

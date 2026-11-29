@@ -24,6 +24,7 @@ import {
   buildDocumentWorld,
   type DocumentWorld,
 } from "./helpers/document-access/build-document-world";
+import { createWorkspaceMember } from "./helpers/fixtures";
 
 type Socket = NodeWebSocket["wss"]["clients"] extends Set<infer S> ? S : never;
 const apiRequire = createRequire(
@@ -229,5 +230,76 @@ describe("API integration: live links between issues and documents", () => {
     // A private document's id never reaches the issue's team.
     expect(JSON.stringify(forAlpha)).not.toContain(world.docs.private);
     expect(of(forBeta, hint.type)).toEqual([]);
+  });
+});
+
+describe("API integration: live issues on a topic", () => {
+  // Team Beta's topic: `limited` cannot open it, and neither can a member of
+  // another workspace.
+  async function betaTopic() {
+    const { world } = await setup();
+    const { user: outsider } = await createWorkspaceMember();
+    users.set(tokenFor(outsider), outsider);
+    const response = await fetch(`http://${base}/api/topic`, {
+      method: "POST",
+      headers: {
+        authorization: tokenFor(world.owner),
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        workspaceId: world.ws,
+        name: "Beta rollout",
+        projectId: world.beta.id,
+      }),
+    });
+    expect(response.status).toBe(200);
+    const { id: topicId } = (await response.json()) as { id: string };
+    const [forOwner, forOpen, forLimited, forOutsider] = await Promise.all(
+      [world.owner, world.open, world.limited, outsider].map((user) =>
+        listen(user),
+      ),
+    );
+    const hint = {
+      type: "TOPIC_TASKS_CHANGED",
+      workspaceId: world.ws,
+      topicId,
+    };
+    return { world, topicId, hint, forOwner, forOpen, forLimited, forOutsider };
+  }
+
+  it("tells the topic's readers, and only them, when an issue is put on it or taken off", async () => {
+    const { world, topicId, hint, forOwner, forOpen, forLimited, forOutsider } =
+      await betaTopic();
+    const onTopic = `/topic/workspace/${world.ws}/${topicId}/task/${world.betaTask.id}`;
+
+    await request(world.owner, onTopic, "PUT", {});
+    await vi.waitFor(() => expect(of(forOpen, hint.type)).toEqual([hint]));
+    expect(of(forOwner, hint.type)).toEqual([hint]);
+    // The hint names the topic only: nothing about the issue.
+    expect(JSON.stringify(forOpen)).not.toContain(world.betaTask.id);
+
+    await request(world.owner, onTopic, "DELETE", {});
+    await vi.waitFor(() =>
+      expect(of(forOpen, hint.type)).toEqual([hint, hint]),
+    );
+    expect(of(forLimited, hint.type)).toEqual([]);
+    expect(of(forOutsider, hint.type)).toEqual([]);
+    expect(JSON.stringify(forLimited)).not.toContain(topicId);
+    expect(JSON.stringify(forOutsider)).not.toContain(topicId);
+  });
+
+  it("tells the topic's readers about an issue created on the topic", async () => {
+    const { world, topicId, hint, forOpen, forLimited } = await betaTopic();
+
+    await request(world.owner, `/task/${world.beta.id}`, "POST", {
+      title: "Rollout step",
+      description: "",
+      status: "to-do",
+      priority: "low",
+      topicId,
+    });
+
+    await vi.waitFor(() => expect(of(forOpen, hint.type)).toEqual([hint]));
+    expect(of(forLimited, hint.type)).toEqual([]);
   });
 });

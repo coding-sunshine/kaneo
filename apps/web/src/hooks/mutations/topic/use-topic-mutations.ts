@@ -15,7 +15,7 @@ import {
   updateTopic,
 } from "@/fetchers/topic/topics";
 import { documentsKey } from "@/hooks/queries/document/use-documents";
-import { topicsKey } from "@/hooks/queries/topic/use-topics";
+import { topicsKey } from "@/hooks/queries/topic/topic-keys";
 
 export function useCreateTopic(workspaceId: string) {
   const queryClient = useQueryClient();

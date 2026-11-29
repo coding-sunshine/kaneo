@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { proposeIssueFile } from "@/fetchers/document/issue-files";
 import { documentsKey } from "@/hooks/queries/document/use-documents";
-import { topicsKey } from "@/hooks/queries/topic/use-topics";
+import { topicsKey } from "@/hooks/queries/topic/topic-keys";
 
 /** A proposal adds a document to a topic and marks the file as proposed. */
 export function useProposeIssueFile(workspaceId: string) {

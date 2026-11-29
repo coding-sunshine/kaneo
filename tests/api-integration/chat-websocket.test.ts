@@ -277,6 +277,40 @@ describe("API integration: chat over WebSocket", () => {
     expect(JSON.stringify(forB.received)).not.toContain(priv.id);
   });
 
+  it("hints no unread change for a thread reply, which never counts as unread", async () => {
+    const { a, b, channels, workspaceId, priv, post } = await setup();
+    const reader = await subscribe(b, priv.id);
+    const forB = await subscribe(b, "user", "");
+    const hint = { type: "CHAT_UNREAD_CHANGED", workspaceId };
+    const hints = () =>
+      forB.received.filter(
+        (message) => (message as { type?: string }).type === hint.type,
+      );
+    const root = (await post(priv.id, "root")).json;
+    await vi.waitFor(() => expect(hints()).toEqual([hint]));
+
+    const reply = await request(a, `${channels}/${priv.id}/messages`, {
+      body: "in the thread",
+      parentId: root.id,
+    });
+    expect(reply.status).toBe(200);
+    await settleEvents();
+    // A later top-level message is the marker: the socket delivers in order,
+    // so a hint for the reply would land before the marker's.
+    await post(priv.id, "marker");
+    // The open channel still hears of the reply.
+    await vi.waitFor(() =>
+      expect(reader.received).toEqual([
+        created(priv.id),
+        created(priv.id),
+        created(priv.id),
+      ]),
+    );
+    await vi.waitFor(() => expect(hints().length).toBeGreaterThanOrEqual(2));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(hints()).toEqual([hint, hint]);
+  });
+
   it("tells nobody else when a member reads a channel", async () => {
     const { a, b, channels, pub, post } = await setup();
     await request(b, `${channels}/${pub.id}/join`, {});

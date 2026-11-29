@@ -49,6 +49,7 @@ import {
   findTaskProjects,
 } from "./link-change-recipients";
 import { InMemoryBroadcastAdapter } from "./in-memory-broadcast-adapter";
+import { findTopicReaders } from "./topic-readers";
 import { RedisBroadcastAdapter } from "./redis-broadcast-adapter";
 import { getProjectReadAccess } from "./project-read-access";
 
@@ -1327,6 +1328,21 @@ subscribeToEvent<ReaderHint>(
   },
 );
 
+// Issues went on a topic or came off it. Only people who can open the topic
+// hear of it, and only its id: they refetch, and the list leaves out any issue
+// they cannot open.
+subscribeToEvent<{ workspaceId: string; topicId: string }>(
+  "topic.tasks_changed",
+  async ({ workspaceId, topicId }) => {
+    for (const userId of await findTopicReaders(workspaceId, topicId))
+      broadcastToUser(userId, {
+        type: "TOPIC_TASKS_CHANGED",
+        workspaceId,
+        topicId,
+      });
+  },
+);
+
 // A new issue writes its links inside its own transaction, which has
 // committed by the time this event is out.
 subscribeToEvent<{ taskId?: string }>("task.created", async ({ taskId }) => {
@@ -1346,11 +1362,18 @@ subscribeToEvent<{
   });
 });
 
-subscribeToEvent<{ channelId: string; workspaceId: string; userId?: string }>(
+subscribeToEvent<{
+  channelId: string;
+  workspaceId: string;
+  userId?: string;
+  parentId?: string | null;
+}>(
   "chat.message_created",
-  async ({ channelId, workspaceId, userId }) => {
+  async ({ channelId, workspaceId, userId, parentId }) => {
     if (!channelId) return;
     await broadcastToChatChannel(channelId);
+    // A thread reply never counts as unread (countUnread), so no count moved.
+    if (parentId) return;
     // The hint names only the workspace, so it says nothing about the channel.
     for (const memberId of await findUnreadRecipients(channelId, userId))
       broadcastToUser(memberId, { type: "CHAT_UNREAD_CHANGED", workspaceId });

@@ -429,6 +429,28 @@ describe("user WebSocket lifecycle", () => {
     });
   });
 
+  it("reads an open topic's issues again when one is put on it or taken off", () => {
+    renderHook(useUserWebSocket);
+    act(() =>
+      TestSocket.instances[0]?.onmessage?.({
+        data: JSON.stringify({
+          type: "TOPIC_TASKS_CHANGED",
+          workspaceId: "workspace",
+          topicId: "topic-1",
+        }),
+      }),
+    );
+    // The topic page (its issues and their statements) and any issue's list
+    // of topics; the other topics stay cached.
+    expect(client.invalidateQueries).toHaveBeenCalledTimes(2);
+    expect(client.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ["documents", "workspace", "topics", "topic-1"],
+    });
+    expect(client.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ["documents", "workspace", "topics", "task"],
+    });
+  });
+
   it("shows who is typing in a document, and keeps no other document's name", () => {
     renderHook(useUserWebSocket);
     act(() =>
