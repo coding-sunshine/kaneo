@@ -236,6 +236,21 @@ export async function reconcileLinkedTasks(
 }
 
 /**
+ * Removes the events of tasks that no longer exist. Deleting a team or
+ * workspace cascades its tasks away without a task event, and the link rows
+ * have no foreign key to the task.
+ */
+export async function reconcileOrphanedLinks() {
+  if (!isAnyCalendarConfigured()) return;
+  const rows = await db
+    .selectDistinct({ taskId: calendarTaskEventTable.taskId })
+    .from(calendarTaskEventTable)
+    .leftJoin(taskTable, eq(taskTable.id, calendarTaskEventTable.taskId))
+    .where(isNull(taskTable.id));
+  for (const row of rows) await reconcileTask(row.taskId);
+}
+
+/**
  * Writes the person's upcoming assigned due dates and removes events for tasks
  * that no longer belong. Returns how many tasks have an event afterwards.
  */

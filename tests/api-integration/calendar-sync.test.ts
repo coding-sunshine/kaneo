@@ -11,6 +11,7 @@ import {
 import db, { schema } from "../../apps/api/src/database";
 import { publishEvent, settleEvents } from "../../apps/api/src/events";
 import { createApp } from "../../apps/api/src/index";
+import { deleteWorkspaceData } from "../../apps/api/src/workspace/lifecycle/delete-workspace-data";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
 import { resetTestDatabase } from "./helpers/database";
 import { createFakeCalendarProviders } from "./helpers/fake-calendar-providers";
@@ -620,6 +621,42 @@ describe("task due dates", () => {
       method: "DELETE",
     });
     expect(response.status).toBe(200);
+    await settleEvents();
+    expect(fake.events("google", "person@example.com")).toEqual([]);
+    expect(await db.select().from(schema.calendarTaskEventTable)).toEqual([]);
+  });
+
+  it("removes the events of every task when its team is deleted", async () => {
+    const member = await signedIn(
+      await createWorkspaceMember({ role: "owner" }),
+    );
+    await connect("google", "person@example.com");
+    const { projectId } = await createTask(member, {
+      dueDate: "2026-12-01T00:00:00.000Z",
+    });
+    await createTask(
+      member,
+      { dueDate: "2026-12-02T00:00:00.000Z" },
+      projectId,
+    );
+    expect(fake.events("google", "person@example.com")).toHaveLength(2);
+
+    const response = await app.request(`/api/project/${projectId}`, {
+      method: "DELETE",
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    await settleEvents();
+    expect(fake.events("google", "person@example.com")).toEqual([]);
+    expect(await db.select().from(schema.calendarTaskEventTable)).toEqual([]);
+  });
+
+  it("removes the events of every task when its workspace is deleted", async () => {
+    const member = await signedIn();
+    await connect("google", "person@example.com");
+    await createTask(member, { dueDate: "2026-12-01T00:00:00.000Z" });
+    expect(fake.events("google", "person@example.com")).toHaveLength(1);
+
+    await deleteWorkspaceData(member.workspace.id);
     await settleEvents();
     expect(fake.events("google", "person@example.com")).toEqual([]);
     expect(await db.select().from(schema.calendarTaskEventTable)).toEqual([]);

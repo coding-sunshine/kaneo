@@ -1,6 +1,7 @@
 import { subscribeToEvent } from "../events";
 import {
   reconcileLinkedTasks,
+  reconcileOrphanedLinks,
   reconcileTask,
   syncUserTasks,
 } from "./task-events";
@@ -33,6 +34,11 @@ subscribeToEvent<{ projectId?: string }>(
     if (projectId) await reconcileLinkedTasks({ projectId });
   },
 );
+
+// The tasks are already gone, so no task event follows.
+for (const eventName of ["project.deleted", "workspace.deleted"]) {
+  subscribeToEvent(eventName, reconcileOrphanedLinks);
+}
 
 subscribeToEvent<{ workspaceId?: string }>(
   "project_members.updated",
