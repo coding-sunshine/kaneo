@@ -17,8 +17,11 @@ function cached<T>(
   const key = `${platform}:${JSON.stringify(config)}`;
   let sender = cache.get(key);
   if (!sender) {
-    for (const old of cache.keys())
-      if (old.startsWith(`${platform}:`)) cache.delete(old);
+    for (const [old, stale] of cache)
+      if (old.startsWith(`${platform}:`)) {
+        stale.close?.();
+        cache.delete(old);
+      }
     sender = make(config);
     cache.set(key, sender);
   }

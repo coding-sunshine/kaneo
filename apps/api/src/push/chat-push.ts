@@ -11,7 +11,11 @@ import {
 import { findChatAlertRecipients } from "../chat/notifications/alert-recipients";
 import type { PushMessage } from "./push-message";
 import { chatPushText } from "./push-text";
+import { sendInBatches } from "./send-in-batches";
 import { pushSender } from "./senders";
+
+// Devices sent to at once; a big channel is sent in waves of this size.
+const SEND_BATCH_SIZE = 20;
 
 /**
  * Pushes a mention or a direct message to the phones and browsers of the
@@ -86,18 +90,16 @@ export async function sendChatPush(event: {
     },
   };
   const dead: string[] = [];
-  await Promise.all(
-    devices.map(async (device) => {
-      const send = pushSender(device.platform);
-      if (!send) return;
-      const result = await send(device.token, message);
-      // The push log: never the token or the text.
-      console.info(
-        `Push ${result} to ${device.platform} device ${device.id} for message ${event.messageId}`,
-      );
-      if (result === "dead") dead.push(device.id);
-    }),
-  );
+  await sendInBatches(devices, SEND_BATCH_SIZE, async (device) => {
+    const send = pushSender(device.platform);
+    if (!send) return;
+    const result = await send(device.token, message);
+    // The push log: never the token or the text.
+    console.info(
+      `Push ${result} to ${device.platform} device ${device.id} for message ${event.messageId}`,
+    );
+    if (result === "dead") dead.push(device.id);
+  });
   if (dead.length)
     await db.delete(pushDeviceTable).where(inArray(pushDeviceTable.id, dead));
 }

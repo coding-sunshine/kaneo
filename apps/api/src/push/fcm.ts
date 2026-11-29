@@ -10,9 +10,10 @@ const TIMEOUT_MS = 10_000;
 /** Sends through Firebase Cloud Messaging (HTTP v1) with a service account. */
 export function createFcmSender(config: FcmConfig): PushSender {
   let access: { token: string; expiresAt: number } | null = null;
+  // Parallel first sends share one token request.
+  let pending: Promise<string> | null = null;
 
-  const accessToken = async () => {
-    if (access && Date.now() < access.expiresAt) return access.token;
+  const fetchToken = async () => {
     const iat = Math.floor(Date.now() / 1000);
     const assertion = signJwt(
       "RS256",
@@ -44,6 +45,15 @@ export function createFcmSender(config: FcmConfig): PushSender {
     const ttl = Math.max(60, (body.expires_in ?? 3600) - 60);
     access = { token: body.access_token, expiresAt: Date.now() + ttl * 1000 };
     return access.token;
+  };
+
+  const accessToken = () => {
+    if (access && Date.now() < access.expiresAt)
+      return Promise.resolve(access.token);
+    pending ??= fetchToken().finally(() => {
+      pending = null;
+    });
+    return pending;
   };
 
   return async (token, message) => {

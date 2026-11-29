@@ -17,7 +17,10 @@ export type PushMessage = {
 /** "dead" means the provider says the token will never work again. */
 export type PushResult = "sent" | "dead" | "failed";
 
-export type PushSender = (
+export type PushSender = ((
   token: string,
   message: PushMessage,
-) => Promise<PushResult>;
+) => Promise<PushResult>) & {
+  /** Releases a held connection when the sender is replaced. */
+  close?: () => void;
+};

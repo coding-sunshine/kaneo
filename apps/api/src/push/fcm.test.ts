@@ -166,4 +166,22 @@ describe("FCM sender", () => {
     expect(tokensIssued).toBe(2);
     expect(sends()[1]?.headers.authorization).toBe("Bearer access-2");
   });
+
+  it("fetches one access token for ten parallel first sends", async () => {
+    const send = createFcmSender(config());
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => send(`device-${i}`, message)),
+    );
+    expect(results).toEqual(Array(10).fill("sent"));
+    expect(tokensIssued).toBe(1);
+  });
+
+  it("does not keep a failed token fetch cached", async () => {
+    sendReplies = [{ status: 500 }, { status: 500 }];
+    const bad = createFcmSender({ ...config(), tokenUri: `${origin}/missing` });
+    expect(await bad("device-1", message)).toBe("failed");
+    // A rejected fetch is not cached: the next send asks again.
+    expect(await bad("device-2", message)).toBe("failed");
+    expect(seen.filter((s) => s.url === "/missing")).toHaveLength(2);
+  });
 });

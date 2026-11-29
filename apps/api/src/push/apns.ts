@@ -46,7 +46,7 @@ export function createApnsSender(config: ApnsConfig): PushSender {
     return next;
   };
 
-  return (token, message) =>
+  const send: PushSender = (token, message) =>
     new Promise((resolve) => {
       const payload = JSON.stringify({
         aps: {
@@ -93,4 +93,11 @@ export function createApnsSender(config: ApnsConfig): PushSender {
       });
       request.end(payload);
     });
+
+  return Object.assign(send, {
+    close: () => {
+      session?.close();
+      session = null;
+    },
+  });
 }
