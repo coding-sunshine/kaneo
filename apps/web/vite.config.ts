@@ -138,7 +138,40 @@ export default defineConfig({
     // Generate maps only for private symbolication, then delete after upload.
     // "hidden" alone still writes publicly servable .map files.
     sourcemap: uploadSourceMaps ? "hidden" : false,
-    rollupOptions: {},
+    rollupOptions: {
+      output: {
+        // Route-level lazy loading stays; this only merges the hundreds of
+        // tiny shared chunks a cold load would otherwise fetch one by one.
+        codeSplitting: {
+          groups: [
+            // What the entry already imports statically, in a few files
+            // instead of one per module.
+            {
+              name: "vendor",
+              test: /[\\/]node_modules[\\/]/,
+              tags: ["$initial"],
+              priority: 40,
+            },
+            { name: "app", tags: ["$initial"], priority: 30 },
+            // Each icon compiles to a few hundred bytes.
+            {
+              name: "icons",
+              test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
+              priority: 20,
+            },
+            // Code shared by lazy routes, grouped by the routes that use it;
+            // a group too small to be worth a request joins its neighbour.
+            {
+              name: "shared",
+              minShareCount: 2,
+              entriesAware: true,
+              entriesAwareMergeThreshold: 20_000,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
     commonjsOptions: {
       include: [/better-auth/, /node_modules/],
       transformMixedEsModules: true,
