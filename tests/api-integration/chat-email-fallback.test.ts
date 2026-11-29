@@ -1,5 +1,5 @@
 import * as email from "@kaneo/email";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { chatPresenceTable } from "../../apps/api/src/database/schema";
@@ -129,6 +129,30 @@ describe("API integration: email for unread chat", () => {
     const [, , second] = sent.mock.calls[1] ?? [];
     expect(second?.message).toContain("also the changelog");
     expect(second?.message).not.toContain("release notes");
+  });
+
+  it("does not list an emailed message again when its Inbox row has microseconds", async () => {
+    const { reader, direct, post } = await setup();
+    // Postgres keeps microseconds; a JS Date keeps only milliseconds.
+    const pinMicros = async (messageId: string, iso: string) =>
+      db
+        .update(schema.notificationTable)
+        .set({ createdAt: sql`${iso}::timestamptz` })
+        .where(eq(schema.notificationTable.resourceId, messageId));
+    const first = await post(direct.id, "first direct message");
+    await pinMicros(first.id, "2026-01-05T10:00:00.000789Z");
+
+    await sendChatEmailFallbacks(at(11));
+    expect(emailsTo(reader)).toHaveLength(1);
+    expect(emailsTo(reader)[0]?.[2]?.message).toContain("first direct message");
+
+    const second = await post(direct.id, "second direct message", 15);
+    await pinMicros(second.id, "2026-01-05T10:15:00.000456Z");
+    await sendChatEmailFallbacks(at(72));
+    expect(emailsTo(reader)).toHaveLength(2);
+    const [, , next] = emailsTo(reader)[1] ?? [];
+    expect(next?.message).toContain("second direct message");
+    expect(next?.message).not.toContain("first direct message");
   });
 
   it("sends nothing for a message read in the channel, or to someone active", async () => {

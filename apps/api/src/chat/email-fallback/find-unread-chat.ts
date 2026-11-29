@@ -97,10 +97,9 @@ export function findUnreadChat(
               chatEmailFallbackTable.lastSentAt,
               new Date(now.getTime() - MIN_EMAIL_GAP_MS),
             ),
-            gt(
-              notificationTable.createdAt,
-              chatEmailFallbackTable.emailedThrough,
-            ),
+            // emailed_through round-trips through a JS Date (milliseconds),
+            // so compare at that precision or the newest emailed row matches.
+            sql`date_trunc('milliseconds', ${notificationTable.createdAt}) > ${chatEmailFallbackTable.emailedThrough}`,
           ),
         ),
         notExists(
