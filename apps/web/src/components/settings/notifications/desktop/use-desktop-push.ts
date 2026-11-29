@@ -1,29 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import i18n from "i18next";
 import getWebPushKey from "@/fetchers/push/get-web-push-key";
-import registerWebPush, {
-  type WebPushSubscriptionJson,
-} from "@/fetchers/push/register-web-push";
+import registerWebPush from "@/fetchers/push/register-web-push";
 import unregisterWebPush from "@/fetchers/push/unregister-web-push";
 import { base64UrlBytes } from "@/lib/push/base64-url-bytes";
+import {
+  currentWebPushSubscription as currentSubscription,
+  webPushJson as asJson,
+  webPushSupported as supported,
+} from "@/lib/push/web-push-browser";
 import { toast } from "@/lib/toast";
 import { desktopPushState } from "./desktop-push-state";
 
-const supported = () =>
-  typeof window !== "undefined" &&
-  "serviceWorker" in navigator &&
-  "PushManager" in window &&
-  "Notification" in window;
-
 const subscriptionKey = ["web-push-subscription"];
-
-async function currentSubscription() {
-  const registration = await navigator.serviceWorker.ready;
-  return registration.pushManager.getSubscription();
-}
-
-const asJson = (subscription: PushSubscription) =>
-  subscription.toJSON() as WebPushSubscriptionJson;
 
 /** This browser's desktop push: whether it is on, and turning it on or off. */
 export function useDesktopPush() {

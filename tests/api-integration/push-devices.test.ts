@@ -15,7 +15,10 @@ import { pushDeviceTable } from "../../apps/api/src/database/schema";
 import { settleEvents } from "../../apps/api/src/events";
 import { createApp } from "../../apps/api/src/index";
 import { mockAnonymousSession, mockAuthenticatedSession } from "./helpers/auth";
-import { signUpWithSession } from "./helpers/auth-session";
+import {
+  signIn as signInWithPassword,
+  signUpWithSession,
+} from "./helpers/auth-session";
 import { resetTestDatabase } from "./helpers/database";
 import { startFakePushServices } from "./helpers/fake-push-services";
 import { createWorkspaceMember } from "./helpers/fixtures";
@@ -241,6 +244,56 @@ describe("API integration: push devices", () => {
     });
     expect(signedOut.status).toBe(200);
     expect(await devices()).toHaveLength(0);
+  });
+
+  it("moves a browser to the new sign-in when it registers again, keeping one row", async () => {
+    const { app } = createApp();
+    const email = "push-again@example.test";
+    const { userId, cookies: first } = await signUpWithSession(app, {
+      email,
+      name: "Push Again",
+    });
+    const second = await signInWithPassword(app, email);
+    const subscription = {
+      endpoint: "https://push.example.test/browser-1",
+      keys: {
+        p256dh: Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 7)]).toString(
+          "base64url",
+        ),
+        auth: Buffer.alloc(16, 3).toString("base64url"),
+      },
+    };
+    const register = (cookie: string) =>
+      app.request("/api/push/device", {
+        method: "PUT",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ platform: "web", subscription }),
+      });
+    const sessionIds = async () =>
+      (
+        await db
+          .select({ id: schema.sessionTable.id })
+          .from(schema.sessionTable)
+          .where(eq(schema.sessionTable.userId, userId))
+      ).map((row) => row.id);
+
+    expect((await register(first)).status).toBe(200);
+    const [firstRow] = await devices();
+    expect((await register(second)).status).toBe(200);
+    const rows = await devices();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.id).toBe(firstRow?.id);
+    expect(rows[0]?.sessionId).not.toBe(firstRow?.sessionId);
+    expect(await sessionIds()).toContain(rows[0]?.sessionId);
+
+    // Signing out the first sign-in leaves the browser on the second one.
+    const signedOut = await app.request("/api/auth/sign-out", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: first },
+      body: "{}",
+    });
+    expect(signedOut.status).toBe(200);
+    expect(await devices()).toHaveLength(1);
   });
 
   it("drops the device when its session ends", async () => {

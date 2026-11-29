@@ -5,6 +5,7 @@ import { needsTwoFactorSetup } from "@/components/auth/two-factor-state";
 import { GlobalShortcuts } from "@/components/shortcuts/global-shortcuts";
 import { useTrackSignup } from "@/hooks/use-track-signup";
 import { useUserWebSocket } from "@/hooks/use-user-websocket";
+import { useWebPushRenewal } from "@/hooks/use-web-push-renewal";
 import { authClient } from "@/lib/auth-client";
 import { getCachedSession } from "@/lib/cached-session";
 
@@ -56,6 +57,7 @@ export const Route = createFileRoute("/_layout/_authenticated")({
 function AuthenticatedLayout() {
   const { session } = Route.useRouteContext();
   useUserWebSocket();
+  useWebPushRenewal();
   useTrackSignup(session?.user);
   return (
     <>
