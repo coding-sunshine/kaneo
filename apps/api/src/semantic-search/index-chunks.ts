@@ -44,7 +44,7 @@ const staleOf = (hash: SQL<string>) =>
 const afterMark = (at: SQL, id: SQL, mark: Mark) =>
   sql`(${at}, ${id}) > (${mark.lastAt}::timestamp, ${mark.lastId})`;
 
-function changedMessages(workspaceId: string, mark: Mark) {
+function changedMessages(workspaceId: string, mark: Mark | null) {
   const at = sql`coalesce(${chatMessageTable.editedAt}, ${chatMessageTable.createdAt})`;
   const hash = md5(messageText);
   return db
@@ -71,7 +71,11 @@ function changedMessages(workspaceId: string, mark: Mark) {
         isNull(chatChannelTable.directKey),
         aiEnabledChannel(),
         sql`length(trim(${chatMessageTable.body})) > 0`,
-        afterMark(at, sql`${chatMessageTable.id}`, mark),
+        // No mark: messages never embedded, which the mark has already passed
+        // (a channel whose AI was turned back on).
+        mark
+          ? afterMark(at, sql`${chatMessageTable.id}`, mark)
+          : isNull(semanticChunkTable.id),
       ),
     )
     .orderBy(asc(at), asc(chatMessageTable.id))
@@ -162,6 +166,31 @@ async function indexKind(workspaceId: string, kind: Kind) {
   );
   const last = rows.at(-1);
   if (!last) return 0;
+  const count = await embedRows(workspaceId, kind, rows);
+  const mark = { lastAt: last.at, lastId: last.sourceId };
+  await db
+    .insert(semanticIndexStateTable)
+    .values({ workspaceId, kind, ...mark })
+    .onConflictDoUpdate({
+      target: [
+        semanticIndexStateTable.workspaceId,
+        semanticIndexStateTable.kind,
+      ],
+      set: mark,
+    });
+  return count;
+}
+
+/** Embeds one batch of messages the mark passed without an embedding. */
+async function backfillMessages(workspaceId: string) {
+  return embedRows(
+    workspaceId,
+    "message",
+    await changedMessages(workspaceId, null),
+  );
+}
+
+async function embedRows(workspaceId: string, kind: Kind, rows: Row[]) {
   const stale = rows.filter((row) => row.stale);
   const vectors = await embed(stale.map((row) => row.text));
   const column = COLUMN[kind];
@@ -182,17 +211,6 @@ async function indexKind(workspaceId: string, kind: Kind) {
         set: { contentHash: row.hash, embedding, indexedAt },
       });
   }
-  const mark = { lastAt: last.at, lastId: last.sourceId };
-  await db
-    .insert(semanticIndexStateTable)
-    .values({ workspaceId, kind, ...mark })
-    .onConflictDoUpdate({
-      target: [
-        semanticIndexStateTable.workspaceId,
-        semanticIndexStateTable.kind,
-      ],
-      set: mark,
-    });
   return stale.length;
 }
 
@@ -238,6 +256,7 @@ export async function indexSemanticChunks() {
     if (!(await embeddingEgressAllowed(workspace.id))) continue;
     for (const kind of Object.keys(COLUMN) as Kind[])
       indexed += await indexKind(workspace.id, kind);
+    indexed += await backfillMessages(workspace.id);
   }
   return { indexed };
 }

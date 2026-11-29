@@ -350,6 +350,28 @@ describe("API integration: semantic search", () => {
     expect(chunks).toEqual([]);
   });
 
+  it("backfills a channel whose AI is turned back on, though its messages are behind the watermark", async () => {
+    const { x, reason } = await setup();
+    await indexSemanticChunks();
+    const embedded = () =>
+      db
+        .select()
+        .from(semanticChunkTable)
+        .where(eq(semanticChunkTable.messageId, reason.id));
+    expect(await embedded()).toHaveLength(1);
+    const setAi = (aiDisabled: boolean) =>
+      db
+        .update(chatChannelTable)
+        .set({ aiDisabled })
+        .where(eq(chatChannelTable.id, x.id));
+    await setAi(true);
+    await indexSemanticChunks();
+    expect(await embedded()).toEqual([]);
+    await setAi(false);
+    await indexSemanticChunks();
+    expect(await embedded()).toHaveLength(1);
+  });
+
   it("is off for a workspace until an admin turns it on, and embeds nothing", async () => {
     const { owner, ws } = await setup({ on: false });
     expect(await indexSemanticChunks()).toEqual({ indexed: 0 });
