@@ -217,6 +217,42 @@ describe("API integration: email for unread chat", () => {
     expect(emailsTo(reader)[0]?.[2]?.message).toContain("before hours");
   });
 
+  it("does not let rows held by quiet hours crowd another person out of the run's cap", async () => {
+    const { author, reader, direct, post, preferences } = await setup();
+    expect(
+      (
+        await preferences(reader, {
+          scheduleEnabled: true,
+          scheduleTimezone: "UTC",
+          scheduleDays: [3],
+          scheduleStart: "12:00",
+          scheduleEnd: "18:00",
+        })
+      ).status,
+    ).toBe(200);
+    expect((await preferences(author, { emailEnabled: true })).status).toBe(
+      200,
+    );
+    const held = await post(direct.id, "held", 0);
+    const [row] = await db
+      .select()
+      .from(schema.notificationTable)
+      .where(eq(schema.notificationTable.resourceId, held.id));
+    await db.insert(schema.notificationTable).values(
+      Array.from({ length: 599 }, (_, index) => ({
+        ...(row as typeof row),
+        id: `held-${index}`,
+        createdAt: at(index % 5),
+      })),
+    );
+    await post(direct.id, "due for author", 6, reader);
+
+    await sendChatEmailFallbacks(at(30));
+    expect(emailsTo(reader)).toHaveLength(0);
+    expect(emailsTo(author)).toHaveLength(1);
+    expect(emailsTo(author)[0]?.[2]?.message).toContain("due for author");
+  });
+
   it("sends none once 'Email for unread chat' is off, and that switch is the caller's own", async () => {
     const { author, reader, direct, post, preferences, as } = await setup();
     const off = await preferences(reader, { chatEmailEnabled: false });

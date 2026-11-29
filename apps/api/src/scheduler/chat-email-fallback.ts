@@ -42,7 +42,15 @@ export async function sendChatEmailFallbacks(
   let degraded = false;
   const settledAt = new Date(now.getTime() - chatEmailDelayMs());
   const byUser = new Map<string, UnreadChat[]>();
-  for (const row of await findUnreadChat(now, settledAt, limit))
+  const held = (
+    await db
+      .select()
+      .from(userNotificationPreferenceTable)
+      .where(eq(userNotificationPreferenceTable.scheduleEnabled, true))
+  )
+    .filter((preference) => !isWithinNotificationSchedule(preference, now))
+    .map((preference) => preference.userId);
+  for (const row of await findUnreadChat(now, settledAt, limit, held))
     byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), row]);
   for (const [userId, rows] of byUser) {
     try {

@@ -6,6 +6,7 @@ import {
   isNull,
   lte,
   notExists,
+  notInArray,
   or,
   sql,
 } from "drizzle-orm";
@@ -28,7 +29,7 @@ const CHAT_TYPES = ["chat_direct_message", "chat_mention"];
 const LOOKBACK_MS = 7 * 24 * 60 * 60_000;
 export const MIN_EMAIL_GAP_MS = 60 * 60_000;
 // Rows read per run, oldest first; the rest wait for the next minute. Rows
-// held by quiet hours are read again each run, so this bounds that work.
+// held by quiet hours are left out of the read, so they cannot crowd others out.
 export const MAX_ROWS_PER_RUN = 500;
 
 /**
@@ -36,12 +37,14 @@ export const MAX_ROWS_PER_RUN = 500;
  * `settledAt`, for people not seen since then, who turned email on and left
  * chat email on, were not emailed in the last hour, and have not had this row
  * emailed already. Muted channels and messages read in the channel drop out.
+ * `heldUserIds` are people in quiet hours right now; their rows are skipped.
  * Read access is checked by the caller, row by row.
  */
 export function findUnreadChat(
   now: Date,
   settledAt: Date,
   limit = MAX_ROWS_PER_RUN,
+  heldUserIds: string[] = [],
 ) {
   const author = userTable;
   return db
@@ -79,6 +82,9 @@ export function findUnreadChat(
     )
     .where(
       and(
+        heldUserIds.length
+          ? notInArray(notificationTable.userId, heldUserIds)
+          : undefined,
         inArray(notificationTable.type, CHAT_TYPES),
         eq(notificationTable.resourceType, "chat_message"),
         sql`${notificationTable.isRead} is not true`,
