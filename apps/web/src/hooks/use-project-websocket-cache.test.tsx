@@ -204,6 +204,17 @@ describe("board realtime races", () => {
     });
   });
 
+  it.each(["TASK_CREATED", "TASK_UPDATED", "TASK_DELETED", "TASK_MOVED"])(
+    "refreshes the sidebar triage counts after %s",
+    (type) => {
+      renderHook(() => useProjectWebSocket("p"));
+      Socket.current.message(type, { taskId: "a" });
+      expect(mocks.client.invalidateQueries).toHaveBeenCalledWith({
+        queryKey: ["triage-counts"],
+      });
+    },
+  );
+
   it.each(["TASK_UPDATED", "COMMENT_UPDATED", "TASK_DOCUMENTS_UPDATED"])(
     "reads the documents linked with an issue again after %s",
     (type) => {

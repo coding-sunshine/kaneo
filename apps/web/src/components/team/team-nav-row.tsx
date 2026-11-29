@@ -31,8 +31,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import icons from "@/constants/project-icons";
-import { useGetTasks } from "@/hooks/queries/task/use-get-tasks";
-import { triageTasks } from "@/lib/status-category";
+import { useTriageCount } from "@/hooks/queries/task/use-triage-counts";
 import { teamColor } from "@/lib/team-color";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 
@@ -140,8 +139,7 @@ function ProjectSubNav({
   cyclesEnabled: boolean;
 }) {
   const { t } = useTranslation();
-  const { data } = useGetTasks(projectId, { refetchOnMount: false });
-  const triageCount = data ? triageTasks(data).length : 0;
+  const { data: triageCount = 0 } = useTriageCount(workspaceId, projectId);
   return (
     <SidebarMenuSub className="mx-0 translate-x-0 gap-px border-0 py-0.5 pr-0 pl-4">
       <SidebarMenuSubItem>

@@ -14,6 +14,7 @@ export function useSnoozeTask(projectId: string) {
     }) => snoozeTask(taskId, snoozedUntil),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["triage-counts"] });
     },
   });
 }

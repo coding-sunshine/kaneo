@@ -316,6 +316,7 @@ export function useProjectWebSocket(projectId: string) {
               ["task"],
               ["task-relations"],
               ["external-links"],
+              ["triage-counts"],
             ]) {
               queryClient.invalidateQueries({ queryKey });
             }
@@ -390,6 +391,20 @@ export function useProjectWebSocket(projectId: string) {
             );
             return;
           }
+          // The sidebar's triage counts load no board, so no patch reaches
+          // them. A message held while the board pages arrives here on replay,
+          // or ends in the reconcile below.
+          if (
+            [
+              "TASK_UPDATED",
+              "TASK_CREATED",
+              "TASK_DELETED",
+              "TASK_MOVED",
+              "TASKS_REORDERED",
+              "PROJECT_UPDATED",
+            ].includes(message.type)
+          )
+            void queryClient.invalidateQueries({ queryKey: ["triage-counts"] });
           if (message.type === "TASKS_REORDERED") {
             for (const change of Array.isArray(message.tasks)
               ? message.tasks
@@ -674,6 +689,7 @@ export function useProjectWebSocket(projectId: string) {
           void queryClient.invalidateQueries({
             queryKey: ["tasks", projectId],
           });
+          void queryClient.invalidateQueries({ queryKey: ["triage-counts"] });
           void queryClient.invalidateQueries({
             queryKey: ["task-relations", "project", projectId],
           });
@@ -706,6 +722,7 @@ export function useProjectWebSocket(projectId: string) {
           void queryClient.invalidateQueries({
             queryKey: ["tasks", projectId],
           });
+          void queryClient.invalidateQueries({ queryKey: ["triage-counts"] });
           // A relation change missed while the socket was down reaches the
           // list's hierarchy through no message, so it is refetched too.
           void queryClient.invalidateQueries({

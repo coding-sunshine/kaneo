@@ -1599,6 +1599,36 @@
           "projectIcon"
         ]
       },
+      "TriageCounts": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TriageCount"
+            }
+          }
+        },
+        "required": [
+          "counts"
+        ]
+      },
+      "TriageCount": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "description": "Unsnoozed, unarchived tasks in the team's Triage column."
+          }
+        },
+        "required": [
+          "projectId",
+          "count"
+        ]
+      },
       "BoardResponse": {
         "type": "object",
         "properties": {
@@ -21107,6 +21137,82 @@
           },
           "400": {
             "description": "Invalid workspace ID or since timestamp",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing project:read or task:read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/task/triage-counts": {
+      "get": {
+        "operationId": "listTriageCounts",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Count tasks waiting in triage",
+        "description": "Get, for each team in the workspace the caller can open, how many tasks wait in its Triage column, not counting archived tasks or tasks snoozed until later. Teams with none, and teams the caller cannot open, are left out.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Triage counts per team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageCounts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid workspace ID",
             "content": {
               "application/json": {
                 "schema": {

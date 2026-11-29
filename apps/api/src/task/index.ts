@@ -44,6 +44,7 @@ import getAssignedTasks from "./controllers/get-assigned-tasks";
 import getDoneTasks from "./controllers/get-done-tasks";
 import getTaskByTicketId from "./controllers/get-task-by-ticket-id";
 import getTaskStatusSpans from "./controllers/get-task-status-spans";
+import getTriageCounts from "./controllers/get-triage-counts";
 import getTask from "./controllers/get-task";
 import getTasks from "./controllers/get-tasks";
 import importTasks from "./controllers/import-tasks";
@@ -101,6 +102,7 @@ import {
   taskSchema,
   taskStatusSpansSchema,
   taskWithAssigneeSchema,
+  triageCountsSchema,
 } from "./response";
 import {
   assignedTasksQuery,
@@ -123,6 +125,7 @@ import {
   taskParam,
   ticketIdParam,
   ticketIdQuery,
+  triageCountsQuery,
   updateAssigneeBody,
   updateDescriptionBody,
   updateDueDateBody,
@@ -173,6 +176,27 @@ const listDoneTasksRoute = createRoute({
   responses: {
     200: jsonResponse("Tasks the caller completed", doneTasksSchema),
     400: errorResponse("Invalid workspace ID or since timestamp"),
+    403: errorResponse("Missing project:read or task:read permission"),
+    404: errorResponse("Workspace not found"),
+  },
+});
+
+const listTriageCountsRoute = createRoute({
+  method: "get",
+  operationId: "listTriageCounts",
+  path: "/triage-counts",
+  tags: ["Tasks"],
+  summary: "Count tasks waiting in triage",
+  description:
+    "Get, for each team in the workspace the caller can open, how many tasks wait in its Triage column, not counting archived tasks or tasks snoozed until later. Teams with none, and teams the caller cannot open, are left out.",
+  middleware: [
+    workspaceAccess.fromQuery(),
+    requireWorkspacePermission({ project: ["read"], task: ["read"] }),
+  ] as const,
+  request: { query: triageCountsQuery },
+  responses: {
+    200: jsonResponse("Triage counts per team", triageCountsSchema),
+    400: errorResponse("Invalid workspace ID"),
     403: errorResponse("Missing project:read or task:read permission"),
     404: errorResponse("Workspace not found"),
   },
@@ -1187,6 +1211,10 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       await getDoneTasks(workspaceId, c.get("userId"), new Date(since)),
       200,
     );
+  })
+  .openapi(listTriageCountsRoute, async (c) => {
+    const { workspaceId } = c.req.valid("query");
+    return c.json(await getTriageCounts(workspaceId, c.get("userId")), 200);
   })
   .openapi(listTasksRoute, async (c) => {
     const { projectId } = c.req.valid("param");

@@ -50,6 +50,10 @@ export const assignedTasksQuery = z.object({
   }),
 });
 
+export const triageCountsQuery = z.object({
+  workspaceId: z.string().min(1),
+});
+
 export const doneTasksQuery = z.object({
   workspaceId: z.string().min(1),
   since: z.iso.datetime({ offset: true }).openapi({

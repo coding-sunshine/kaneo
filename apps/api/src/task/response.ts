@@ -418,6 +418,22 @@ export const assignedTasksSchema = z
   })
   .openapi("AssignedTasks");
 
+export const triageCountsSchema = z
+  .object({
+    counts: z.array(
+      z
+        .object({
+          projectId: z.string(),
+          count: z.number().int().openapi({
+            description:
+              "Unsnoozed, unarchived tasks in the team's Triage column.",
+          }),
+        })
+        .openapi("TriageCount"),
+    ),
+  })
+  .openapi("TriageCounts");
+
 export const doneTasksSchema = z
   .object({
     tasks: z.array(
