@@ -50,8 +50,14 @@ self.addEventListener("notificationclick", (event) => {
         const open = windows.find(
           (client) => new URL(client.url).origin === self.location.origin,
         );
-        if (open) return open.focus().then(() => open.navigate(url));
-        return self.clients.openWindow(url);
+        if (!open) return self.clients.openWindow(url);
+        // navigate() rejects on a tab this worker does not control yet
+        // (opened before it installed), so open the message in a new one.
+        // Navigate first: a click allows one focus() or openWindow(), not both.
+        return open.navigate(url).then(
+          (client) => (client ? client.focus() : self.clients.openWindow(url)),
+          () => self.clients.openWindow(url),
+        );
       }),
   );
 });
