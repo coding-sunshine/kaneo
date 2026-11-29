@@ -6893,7 +6893,8 @@
 			}
 		},
 		"entity": {
-			"task": "Zadanie"
+			"task": "Zadanie",
+			"unavailable": "Issue not available"
 		},
 		"calendar": {
 			"pageTitle": "{{name}} / kalendarz",

@@ -1,5 +1,6 @@
+import { inArray } from "drizzle-orm";
 import db from "../../database";
-import { agentProposalTable } from "../../database/schema";
+import { agentProposalTable, projectTable } from "../../database/schema";
 import { canPostProjectUpdate } from "../proposals/can-post-project-update";
 import type { ProposalTurn } from "../proposals/create-proposal";
 import { workProjectName } from "../proposals/create-proposal";
@@ -20,6 +21,7 @@ import {
 type Task = {
   id: string;
   title: string;
+  number: number | null;
   workspaceId: string;
   projectId: string;
 };
@@ -31,8 +33,10 @@ const clientUrl = () => process.env.KANEO_CLIENT_URL || "http://localhost:5173";
 /**
  * Lays the model's picks out as a digest draft for the person running it.
  * Every ticket is read as that person: one they cannot open, or one of
- * another workspace, is left out with its note, so its title never reaches
- * the draft.
+ * another workspace, is left out with its note. The rest are written as
+ * references (key and link), never titles: the posted update is read by
+ * people who may not open every team, and each reader's view resolves the
+ * title only for tickets that reader can open.
  */
 export async function proposeDigest(
   turn: ProposalTurn,
@@ -63,16 +67,40 @@ export async function proposeDigest(
     }
     return readable.get(taskId) ?? null;
   };
+  for (const { key } of DIGEST_SECTIONS)
+    for (const { taskId } of args[key]) await read(taskId);
+  const included = [...readable.values()].filter(
+    (task): task is Task => task !== null,
+  );
+  // Only teams of tickets this person just opened.
+  const teamIds = [...new Set(included.map((task) => task.projectId))];
+  const slugs = new Map(
+    teamIds.length
+      ? (
+          await db
+            .select({ id: projectTable.id, slug: projectTable.slug })
+            .from(projectTable)
+            .where(inArray(projectTable.id, teamIds))
+        ).map((team) => [team.id, team.slug.toUpperCase()])
+      : [],
+  );
   const sections = {} as DigestSections;
   for (const { key } of DIGEST_SECTIONS) {
     const lines: DigestLine[] = [];
     for (const { taskId, note } of args[key]) {
-      const task = await read(taskId);
+      const task = readable.get(taskId);
       if (!task) continue;
+      const slug = slugs.get(task.projectId);
       lines.push({
-        title: task.title,
+        key: slug && task.number !== null ? `${slug}-${task.number}` : "",
         url: `${clientUrl()}/dashboard/workspace/${turn.workspaceId}/project/${task.projectId}/task/${task.id}`,
-        note,
+        taskId: task.id,
+        // A note that repeats the title would carry it to every reader.
+        note:
+          task.title.trim() &&
+          note?.toLowerCase().includes(task.title.trim().toLowerCase())
+            ? undefined
+            : note,
       });
     }
     sections[key] = lines;
@@ -84,9 +112,6 @@ export async function proposeDigest(
     health: digestHealth(sections),
     body,
   };
-  const included = [...readable.values()].filter(
-    (task): task is Task => task !== null,
-  );
   const [row] = await db
     .insert(agentProposalTable)
     .values({

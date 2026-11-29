@@ -5374,7 +5374,8 @@
 			}
 		},
 		"entity": {
-			"task": "任务"
+			"task": "任务",
+			"unavailable": "Issue not available"
 		},
 		"relations": {
 			"title": "关联",

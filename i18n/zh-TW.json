@@ -5374,7 +5374,8 @@
 			}
 		},
 		"entity": {
-			"task": "任務"
+			"task": "任務",
+			"unavailable": "Issue not available"
 		},
 		"relations": {
 			"title": "關聯",

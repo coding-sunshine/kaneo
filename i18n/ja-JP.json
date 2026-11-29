@@ -5374,7 +5374,8 @@
 			}
 		},
 		"entity": {
-			"task": "タスク"
+			"task": "タスク",
+			"unavailable": "Issue not available"
 		},
 		"relations": {
 			"title": "関連",

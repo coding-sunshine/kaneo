@@ -149,7 +149,7 @@ describe("API integration: weekly digest loop", () => {
       .from(schema.notificationTable)
       .where(eq(schema.notificationTable.userId, user.id));
 
-  it("drafts the digest with the four fixed headings and a ticket link on every line", async () => {
+  it("drafts the digest with the four fixed headings and a ticket reference on every line", async () => {
     await runDigest();
     const [draft, ...rest] = await drafts(lead);
     expect(rest).toEqual([]);
@@ -161,10 +161,12 @@ describe("API integration: weekly digest loop", () => {
     const lines = body.split("\n").filter((line) => line.startsWith("- "));
     expect(lines).toHaveLength(2);
     for (const line of lines)
-      expect(line).toMatch(/\]\(http[^)]+\/task\/[^)]+\)/);
-    expect(body).toContain("Search ships to everyone");
+      expect(line).toMatch(/^- <kaneo-issue-link url="http[^"]+\/task\/[^"]+"/);
     expect(body).toContain(`/task/${shipped.id}`);
-    expect(body).toContain("Pick a billing vendor");
+    expect(body).toContain(`task-id="${decision.id}"`);
+    // Titles are left to each reader's view.
+    expect(body).not.toContain("Search ships to everyone");
+    expect(body).not.toContain("Pick a billing vendor");
     expect(await updates()).toEqual([]);
   });
 

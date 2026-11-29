@@ -27,7 +27,9 @@ const lines = z
         .trim()
         .max(300)
         .optional()
-        .describe("One short line on the ticket"),
+        .describe(
+          "One short line on the ticket. Do not repeat its title: readers see the ticket by its key",
+        ),
     }),
   )
   .max(25);

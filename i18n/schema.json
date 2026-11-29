@@ -22474,9 +22474,12 @@
 					"properties": {
 						"task": {
 							"type": "string"
+						},
+						"unavailable": {
+							"type": "string"
 						}
 					},
-					"required": ["task"]
+					"required": ["task", "unavailable"]
 				},
 				"relations": {
 					"type": "object",

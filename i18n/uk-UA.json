@@ -5641,7 +5641,8 @@
 			}
 		},
 		"entity": {
-			"task": "Завдання"
+			"task": "Завдання",
+			"unavailable": "Issue not available"
 		},
 		"relations": {
 			"title": "Зв'язки",

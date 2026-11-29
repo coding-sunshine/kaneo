@@ -5374,7 +5374,8 @@
 			}
 		},
 		"entity": {
-			"task": "작업"
+			"task": "작업",
+			"unavailable": "Issue not available"
 		},
 		"relations": {
 			"title": "관계",

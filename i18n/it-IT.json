@@ -5552,7 +5552,8 @@
 			}
 		},
 		"entity": {
-			"task": "Attività"
+			"task": "Attività",
+			"unavailable": "Issue not available"
 		},
 		"relations": {
 			"title": "Relazioni",

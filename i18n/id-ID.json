@@ -5374,7 +5374,8 @@
 			}
 		},
 		"entity": {
-			"task": "Tugas"
+			"task": "Tugas",
+			"unavailable": "Issue not available"
 		},
 		"relations": {
 			"title": "Relasi",

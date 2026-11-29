@@ -5463,7 +5463,8 @@
 			}
 		},
 		"entity": {
-			"task": "Talep"
+			"task": "Talep",
+			"unavailable": "Issue not available"
 		},
 		"relations": {
 			"title": "İlişkiler",

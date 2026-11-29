@@ -148,4 +148,36 @@ describe("createBaseExtensions", () => {
       ].join("\n"),
     );
   });
+
+  it("reads an issue link inside a list item, with or without a note after it", () => {
+    const link = (id: string, key: string) =>
+      `<kaneo-issue-link url="https://kaneo.app/dashboard/workspace/w1/project/p1/task/${id}" issue-key="${key}" task-id="${id}"></kaneo-issue-link>`;
+    const instance = createEditor();
+    instance.commands.setContent(
+      [
+        "## Shipped",
+        `- ${link("t1", "WEB-3")} — Live for all teams`,
+        `- ${link("t2", "X-7")}`,
+      ].join("\n"),
+      { contentType: "markdown" },
+    );
+
+    const links: Record<string, unknown>[] = [];
+    instance.state.doc.descendants((node) => {
+      if (node.type.name === "kaneoIssueLink") links.push(node.attrs);
+    });
+    expect(links).toEqual([
+      {
+        url: "https://kaneo.app/dashboard/workspace/w1/project/p1/task/t1",
+        issueKey: "WEB-3",
+        taskId: "t1",
+      },
+      {
+        url: "https://kaneo.app/dashboard/workspace/w1/project/p1/task/t2",
+        issueKey: "X-7",
+        taskId: "t2",
+      },
+    ]);
+    expect(instance.getText()).toContain("Live for all teams");
+  });
 });

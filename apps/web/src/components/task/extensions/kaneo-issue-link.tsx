@@ -23,7 +23,7 @@ function KaneoIssueLinkView({ node }: NodeViewProps) {
   const taskRoute = parseTaskRouteFromUrl(url);
   const taskId = taskIdAttr || taskRoute?.taskId || "";
 
-  const { data: task } = useQuery({
+  const { data: task, isError } = useQuery({
     queryKey: ["task", taskId, "kaneo-issue-link"],
     queryFn: () => getTask(taskId),
     enabled: Boolean(taskId),
@@ -49,7 +49,12 @@ function KaneoIssueLinkView({ node }: NodeViewProps) {
   const resolvedIssueKey =
     issueKey ||
     (projectSlug && task?.number ? `${projectSlug}-${task.number}` : "");
-  const title = task?.title || issueKey || t("tasks:entity.task");
+  // A ticket this reader cannot load (no access, deleted) shows no title.
+  const title =
+    task?.title ||
+    (isError
+      ? t("tasks:entity.unavailable")
+      : issueKey || t("tasks:entity.task"));
   const status = task?.status
     ? t(`tasks:status.${task.status}`)
     : t("tasks:status.to-do");
@@ -80,27 +85,29 @@ function KaneoIssueLinkView({ node }: NodeViewProps) {
             <span className="kaneo-issue-link-title">{title}</span>
           </a>
         </HoverCardTrigger>
-        <HoverCardContent
-          side="top"
-          align="start"
-          sideOffset={8}
-          className="kaneo-issue-link-preview"
-        >
-          <div className="kaneo-issue-link-preview-top">
-            <span className="kaneo-issue-link-preview-key">
-              {resolvedIssueKey || t("tasks:entity.task")}
-            </span>
-            <span className="kaneo-issue-link-preview-assignee">
-              {assignee}
-            </span>
-          </div>
-          <p className="kaneo-issue-link-preview-title">{title}</p>
-          <div className="kaneo-issue-link-preview-meta">
-            <span>{status}</span>
-            <span>·</span>
-            <span>{priority}</span>
-          </div>
-        </HoverCardContent>
+        {task ? (
+          <HoverCardContent
+            side="top"
+            align="start"
+            sideOffset={8}
+            className="kaneo-issue-link-preview"
+          >
+            <div className="kaneo-issue-link-preview-top">
+              <span className="kaneo-issue-link-preview-key">
+                {resolvedIssueKey || t("tasks:entity.task")}
+              </span>
+              <span className="kaneo-issue-link-preview-assignee">
+                {assignee}
+              </span>
+            </div>
+            <p className="kaneo-issue-link-preview-title">{title}</p>
+            <div className="kaneo-issue-link-preview-meta">
+              <span>{status}</span>
+              <span>·</span>
+              <span>{priority}</span>
+            </div>
+          </HoverCardContent>
+        ) : null}
       </HoverCard>
     </NodeViewWrapper>
   );
