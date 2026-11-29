@@ -26640,9 +26640,6 @@
 								"private": {
 									"type": "string"
 								},
-								"off": {
-									"type": "string"
-								},
 								"window": {
 									"type": "string"
 								},
@@ -26681,7 +26678,6 @@
 								"open",
 								"title",
 								"private",
-								"off",
 								"window",
 								"includeDirectMessages",
 								"run",
