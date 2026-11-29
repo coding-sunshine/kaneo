@@ -173,6 +173,10 @@ const issueHashBefore = sql<string>`md5(${taskTable.title} || E'\\n' || coalesce
   where ${activityTable.taskId} = ${taskTable.id} and ${activityTable.type} = 'comment'
 ), ''))`;
 
+// The owner's rule of 2026-11-29: nothing of an issue in a private team, its
+// text or its files, goes to the model.
+const notPrivate = eq(projectTable.isPrivate, false);
+
 // The hash is taken with the words, not from the list of the run: words that
 // came in since then are sent once, under their own hash.
 async function issueSource(taskId: string) {
@@ -186,7 +190,7 @@ async function issueSource(taskId: string) {
     // The join is for the hash: a query on one table names its columns
     // without the table, and the hash then finds no comment of the issue.
     .innerJoin(projectTable, eq(projectTable.id, taskTable.projectId))
-    .where(eq(taskTable.id, taskId));
+    .where(and(eq(taskTable.id, taskId), notPrivate));
   if (!task) return null;
   const comments = await db
     .select({ content: activityTable.content })
@@ -290,7 +294,7 @@ async function workspaceQueue(
           ),
         ),
       )
-      .where(eq(projectTable.workspaceId, workspaceId))
+      .where(and(eq(projectTable.workspaceId, workspaceId), notPrivate))
       .orderBy(asc(taskTable.id), desc(taskExtractionTable.createdAt)),
   );
   // A record written before spaces were collapsed takes the new hash, with no
@@ -359,6 +363,7 @@ async function workspaceQueue(
       .where(
         and(
           eq(projectTable.workspaceId, workspaceId),
+          notPrivate,
           // Files attached to the issue, and pictures (kind `image`) attached
           // or inside its description or a comment, which the model writes out.
           inArray(assetTable.kind, ["attachment", "image"]),

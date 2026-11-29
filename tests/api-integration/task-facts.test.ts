@@ -16,6 +16,7 @@ import {
   aiUsageTable,
   assetTable,
   notificationTable,
+  projectTable,
   taskExtractionProgressTable,
   taskExtractionTable,
   taskTable,
@@ -285,6 +286,28 @@ describe("API integration: facts found in issues", () => {
 
       await run();
       expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("sends nothing of an issue in a private team to the model, neither its text nor its files", async () => {
+      const { world } = await setup();
+      await describeIssue(world.betaTask.id, LAUNCH);
+      await attach(world, { filename: "notes.md", mimeType: "text/markdown" });
+      readObject.mockImplementation(async () => ({
+        body: new Response(PRICE).body,
+      }));
+      await db
+        .update(projectTable)
+        .set({ isPrivate: true })
+        .where(eq(projectTable.id, world.beta.id));
+      await run();
+
+      const sent = prompts(fetchMock);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).not.toContain("Beta issue");
+      expect(readObject).not.toHaveBeenCalled();
+      expect((await records()).map((row) => [row.taskId, row.assetId])).toEqual(
+        [[world.alphaTask.id, null]],
+      );
     });
 
     it("reads an issue again after a new comment and does not propose the same fact twice", async () => {
