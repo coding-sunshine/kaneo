@@ -165,8 +165,10 @@ export function useUserWebSocket() {
             const mayMatchPageLoad =
               firstSnapshotPending && !droppedBeforeSnapshot;
             firstSnapshotPending = false;
-            evictInaccessibleWorkspaceCache(queryClient, workspaceIds);
+            // A snapshot naming the workspaces the page just loaded has
+            // nothing to evict, and evicting would refetch notifications.
             const refresh = () => {
+              evictInaccessibleWorkspaceCache(queryClient, workspaceIds);
               void queryClient.invalidateQueries({
                 queryKey: ["workspace-status"],
               });

@@ -139,6 +139,9 @@ describe("user WebSocket first workspace snapshot", () => {
       socket.snapshot(["w2", "w1"]);
     });
     expect(refetched()).toEqual(none);
+    // Eviction resets notifications, which would fetch them a second time.
+    expect(client.resetQueries).not.toHaveBeenCalled();
+    expect(client.removeQueries).not.toHaveBeenCalled();
   });
 
   it.each([
