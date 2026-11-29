@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { schema } from "../database";
 import type { DbOrTx } from "./db-or-tx";
 import type { ProjectAccessMode } from "./project-access-mode";
@@ -20,6 +20,28 @@ export async function replaceMemberProjectAccess(
   },
 ): Promise<void> {
   const { workspaceId, userId, projectAccess } = access;
+
+  // Choosing teams can take open teams away. Every assign holds the team row
+  // FOR KEY SHARE across its check and its write, and only FOR UPDATE
+  // conflicts with that: an assign under way commits first and the caller's
+  // unassign then sees it; a later one waits and then finds the row gone.
+  // Every open team, in id order, as assigners take them. It also waits for
+  // a privacy change under way and reads the flag after it, so no row lands
+  // on a team that just went private.
+  const openTeams =
+    projectAccess === "all"
+      ? []
+      : await database
+          .select({ id: projects.id })
+          .from(projects)
+          .where(
+            and(
+              eq(projects.workspaceId, workspaceId),
+              eq(projects.isPrivate, false),
+            ),
+          )
+          .orderBy(asc(projects.id))
+          .for("update");
 
   if (projectAccess === "all") {
     await database
@@ -56,19 +78,8 @@ export async function replaceMemberProjectAccess(
 
   if (projectAccess === "all" || access.projectIds.length === 0) return;
 
-  // The row lock waits for a change of a team's privacy that is under way and
-  // reads the flag after it, so no row lands on a team that just went private.
-  const open = await database
-    .select({ id: projects.id })
-    .from(projects)
-    .where(
-      and(
-        eq(projects.workspaceId, workspaceId),
-        inArray(projects.id, [...access.projectIds]),
-        eq(projects.isPrivate, false),
-      ),
-    )
-    .for("key share");
+  const chosen = new Set(access.projectIds);
+  const open = openTeams.filter(({ id }) => chosen.has(id));
   if (open.length === 0) return;
 
   await database
