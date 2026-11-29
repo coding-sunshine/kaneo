@@ -131,7 +131,6 @@ function evictPrivateQueries(
       "time-entries",
       "billing",
       "workspace-users",
-      "workspace-user",
       "active-workspace-users",
       "workspace-roles",
       "workspace-capabilities",

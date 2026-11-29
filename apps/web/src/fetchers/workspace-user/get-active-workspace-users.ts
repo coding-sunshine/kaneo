@@ -11,6 +11,8 @@ async function getActiveWorkspaceUsers({
     query: {
       organizationId: workspaceId,
     },
+    // A read: without this, better-auth refetches the full organization.
+    fetchOptions: { disableSignal: true },
   });
 
   if (error) {

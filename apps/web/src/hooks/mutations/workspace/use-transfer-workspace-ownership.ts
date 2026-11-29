@@ -56,7 +56,7 @@ function useTransferWorkspaceOwnership() {
         queryKey: ["workspace-users", variables.workspaceId],
       });
       queryClient.invalidateQueries({
-        queryKey: ["workspace-user", "active"],
+        queryKey: ["active-workspace-users"],
       });
       queryClient.invalidateQueries({
         queryKey: ["workspace-capabilities", variables.workspaceId],

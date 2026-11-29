@@ -6,5 +6,8 @@ export function useGetBilling(workspaceId: string | undefined) {
     queryKey: ["billing", workspaceId],
     queryFn: () => getBilling(workspaceId as string),
     enabled: Boolean(workspaceId),
+    // Home asks with the route's id before the sidebar knows the workspace;
+    // the sidebar's later key must reuse that answer, not fetch it again.
+    staleTime: 30_000,
   });
 }

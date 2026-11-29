@@ -23,6 +23,7 @@ async function getWorkspaceUsers({
       sortBy,
       sortDirection,
     },
+    fetchOptions: { disableSignal: true },
   });
 
   if (error) {

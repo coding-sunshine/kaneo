@@ -14,6 +14,7 @@ import { authClient } from "@/lib/auth-client";
 import { collabRegistry } from "@/lib/document-collab/collab-registry";
 import { documentEditors } from "@/lib/document-editors";
 import { reconcileProjectAccess } from "@/lib/reconcile-project-access";
+import { matchesLoadedWorkspaces } from "@/lib/matches-loaded-workspaces";
 import { ringIncomingCall } from "@/lib/ring-incoming-call";
 
 export function getUserWsUrl() {
@@ -25,6 +26,25 @@ export function getUserWsUrl() {
 const MAX_RETRY_DELAY = 30_000;
 const BASE_DELAY = 1000;
 const WS_PING_INTERVAL_MS = 30_000;
+
+// The server opens every socket with a workspace snapshot so a client catches
+// up on access changes it missed while offline. The page's first snapshot
+// arrives just after the page loaded the same state, so when it names the
+// workspaces already loaded it needs no refetch. Any later snapshot does.
+let firstSnapshotPending = true;
+
+function whenWorkspacesLoaded(
+  then: (loaded: { id: string }[] | null | undefined) => void,
+) {
+  const list = authClient.$store.atoms?.listOrganizations;
+  const current = list?.get();
+  if (!list || !current?.isPending) return then(current?.data);
+  const stop = list.listen((next) => {
+    if (next.isPending) return;
+    stop();
+    then(next.data);
+  });
+}
 
 /**
  * Maintains a user-scoped WebSocket connection for receiving user-targeted
@@ -50,6 +70,7 @@ export function useUserWebSocket() {
     let activeSocket: WebSocket | null = null;
     let retryDelay = BASE_DELAY;
     let wasDown = false;
+    let droppedBeforeSnapshot = false;
     let retryTimeout: ReturnType<typeof setTimeout> | null = null;
     let pingInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -140,13 +161,29 @@ export function useUserWebSocket() {
             Array.isArray(message.workspaceIds) &&
             message.workspaceIds.every((id) => typeof id === "string")
           ) {
-            evictInaccessibleWorkspaceCache(queryClient, message.workspaceIds);
-            void queryClient.invalidateQueries({
-              queryKey: ["workspace-status"],
-            });
-            for (const workspaceId of message.workspaceIds)
-              reconcileProjectAccess(queryClient, workspaceId, () => !disposed);
-            refreshOrganizationState();
+            const workspaceIds = message.workspaceIds;
+            const mayMatchPageLoad =
+              firstSnapshotPending && !droppedBeforeSnapshot;
+            firstSnapshotPending = false;
+            evictInaccessibleWorkspaceCache(queryClient, workspaceIds);
+            const refresh = () => {
+              void queryClient.invalidateQueries({
+                queryKey: ["workspace-status"],
+              });
+              for (const workspaceId of workspaceIds)
+                reconcileProjectAccess(
+                  queryClient,
+                  workspaceId,
+                  () => !disposed,
+                );
+              refreshOrganizationState();
+            };
+            if (!mayMatchPageLoad) refresh();
+            else
+              whenWorkspacesLoaded((loaded) => {
+                if (!disposed && !matchesLoadedWorkspaces(workspaceIds, loaded))
+                  refresh();
+              });
             const path = pathnameRef.current;
             const current =
               /^\/dashboard\/settings\/(workspace|projects)(\/|$)/.test(path)
@@ -195,6 +232,7 @@ export function useUserWebSocket() {
               ["projects", workspaceId],
               ["assigned-tasks", workspaceId],
               ["done-tasks", workspaceId],
+              ["triage-counts", workspaceId],
               ["search", { workspaceId }],
               ["workspace-activity", workspaceId],
               ["labels", workspaceId],
@@ -266,6 +304,7 @@ export function useUserWebSocket() {
       ws.onclose = (event) => {
         if (disposed || activeSocket !== ws) return;
         wasDown = true;
+        droppedBeforeSnapshot = true;
         clearPing();
         activeSocket = null;
         // 4001 reaches only the sockets of a session the provider ended.

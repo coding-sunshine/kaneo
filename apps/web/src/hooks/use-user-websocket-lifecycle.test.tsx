@@ -382,6 +382,7 @@ describe("user WebSocket lifecycle", () => {
     for (const queryKey of [
       ["projects", "workspace"],
       ["assigned-tasks", "workspace"],
+      ["triage-counts", "workspace"],
       ["search", { workspaceId: "workspace" }],
       ["workspace-activity", "workspace"],
       ["notifications"],

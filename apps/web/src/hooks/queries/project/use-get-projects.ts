@@ -20,12 +20,16 @@ function useGetProjects(
       ? ["projects", workspaceId, "including-archived"]
       : ["projects", workspaceId],
     enabled: enabled && !!workspaceId,
+    // Views that learn the workspace id after Home loaded the list (sidebar,
+    // shortcuts, favorites) reuse it instead of asking again.
+    staleTime: 5_000,
     // Home and the sidebar show statistics without a project socket.
     ...(refreshWhileVisible
       ? {
           refetchInterval: 30_000,
           refetchOnWindowFocus: "always" as const,
-          refetchOnMount: "always" as const,
+          // A view that mounts refreshes a list older than the stale time.
+          refetchOnMount: true,
         }
       : {}),
   });

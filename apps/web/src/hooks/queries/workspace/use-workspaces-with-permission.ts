@@ -33,6 +33,7 @@ export function useWorkspacesWithPermission(
           const res = await authClient.organization.hasPermission({
             organizationId,
             permissions,
+            fetchOptions: { disableSignal: true },
           });
           if (res.error) throw new Error(res.error.message);
           return res.data?.success === true ? organizationId : null;

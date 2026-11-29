@@ -39,10 +39,10 @@ function useUpdateWorkspaceUserRole() {
       queryClient.invalidateQueries({
         queryKey: ["workspace-users", variables.workspaceId],
       });
-      // useGetActiveWorkspaceUser is keyed ["workspace-user", "active", ...]
+      // useGetActiveWorkspaceUser reads ["active-workspace-users", ...]
       // and drives sidebar/role badges for the current user.
       queryClient.invalidateQueries({
-        queryKey: ["workspace-user", "active"],
+        queryKey: ["active-workspace-users"],
       });
       // The active user's role may have changed; capability cache is keyed
       // by (workspaceId, role) so we drop the per-workspace cache.

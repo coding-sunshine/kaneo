@@ -78,6 +78,7 @@ export function useWorkspacePermission() {
           const res = await authClient.organization.hasPermission({
             organizationId: workspaceId,
             permissions,
+            fetchOptions: { disableSignal: true },
           });
           return res.data?.success === true;
         } catch (error) {

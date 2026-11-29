@@ -40,6 +40,7 @@ function useGetWorkspaceUsers({
         query: {
           organizationId: workspaceId,
         },
+        fetchOptions: { disableSignal: true },
       });
 
       if (error) {
