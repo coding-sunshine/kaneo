@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { chatMessageTable, chatThreadReplyTable } from "../../database/schema";
 import { publishEvent } from "../../events";
@@ -10,6 +11,14 @@ import { findThreadRoot } from "./find-thread-root";
 import { loadChannel } from "./load-channel";
 import { deleteDraft } from "./save-draft";
 import { selectMessages } from "./select-messages";
+
+// Postgres foreign_key_violation, possibly wrapped by the driver layer.
+function isForeignKeyViolation(error: unknown): boolean {
+  const { code, cause } = (error ?? {}) as { code?: string; cause?: unknown };
+  return (
+    code === "23503" || (cause !== undefined && isForeignKeyViolation(cause))
+  );
+}
 
 export async function postMessage(
   workspaceId: string,
@@ -24,18 +33,25 @@ export async function postMessage(
   const parentId = replyTo
     ? await findThreadRoot(channelId, replyTo)
     : undefined;
-  const created = await db.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(chatMessageTable)
-      .values({ channelId, userId, body })
-      .returning({ id: chatMessageTable.id });
-    if (row && parentId)
-      await tx
-        .insert(chatThreadReplyTable)
-        .values({ messageId: row.id, parentId });
-    if (row) await syncMessageReferences(tx, workspaceId, row.id, body);
-    return row;
-  });
+  const created = await db
+    .transaction(async (tx) => {
+      const [row] = await tx
+        .insert(chatMessageTable)
+        .values({ channelId, userId, body })
+        .returning({ id: chatMessageTable.id });
+      if (row && parentId)
+        await tx
+          .insert(chatThreadReplyTable)
+          .values({ messageId: row.id, parentId });
+      if (row) await syncMessageReferences(tx, workspaceId, row.id, body);
+      return row;
+    })
+    // The parent was deleted after it was found: the reply has nothing to go under.
+    .catch((error) => {
+      if (parentId && isForeignKeyViolation(error))
+        throw new HTTPException(404, { message: "Message not found" });
+      throw error;
+    });
   const [message] = await selectMessages().where(
     eq(chatMessageTable.id, created?.id ?? ""),
   );

@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import { chatMessageTable } from "../../apps/api/src/database/schema";
 import { settleEvents, subscribeToEvent } from "../../apps/api/src/events";
@@ -13,6 +13,29 @@ const json = (method: string, body?: unknown) => ({
   headers: { "content-type": "application/json" },
   body: body === undefined ? undefined : JSON.stringify(body),
 });
+
+// Lets a test delete the parent right after the reply path has found it.
+const afterLookup = vi.hoisted(() => ({
+  run: undefined as undefined | (() => Promise<void>),
+}));
+vi.mock(
+  "../../apps/api/src/chat/controllers/find-thread-root",
+  async (load) => {
+    const real =
+      await load<
+        typeof import("../../apps/api/src/chat/controllers/find-thread-root")
+      >();
+    return {
+      findThreadRoot: async (
+        ...args: Parameters<typeof real.findThreadRoot>
+      ) => {
+        const root = await real.findThreadRoot(...args);
+        await afterLookup.run?.();
+        return root;
+      },
+    };
+  },
+);
 
 type Seeded = Awaited<ReturnType<typeof createWorkspaceMember>>;
 type Message = {
@@ -171,6 +194,26 @@ describe("API integration: chat threads", () => {
       .from(chatMessageTable)
       .where(eq(chatMessageTable.channelId, pub.id));
     expect(rows).toHaveLength(1);
+  });
+
+  it("answers 404 when the parent is deleted while the reply is posted", async () => {
+    const { author, pub, parent, post } = await setup();
+    afterLookup.run = async () => {
+      await db
+        .delete(chatMessageTable)
+        .where(eq(chatMessageTable.id, parent.id));
+    };
+    try {
+      const res = await post(author, pub.id, "too late", parent.id);
+      expect(res.status, await res.clone().text()).toBe(404);
+    } finally {
+      afterLookup.run = undefined;
+    }
+    const rows = await db
+      .select({ id: chatMessageTable.id })
+      .from(chatMessageTable)
+      .where(eq(chatMessageTable.channelId, pub.id));
+    expect(rows).toHaveLength(0);
   });
 
   it("gives everyone who cannot read the channel the channel's own answer", async () => {
