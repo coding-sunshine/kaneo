@@ -33406,7 +33406,7 @@
           "Chat"
         ],
         "summary": "Update channel",
-        "description": "Rename, set the topic, archive and unarchive, or turn AI off and on. Members only; in a direct message only AI can be switched.",
+        "description": "Rename, set the topic, archive and unarchive, or turn AI off and on. Members only; in a direct message only AI can be switched. Any member can turn a channel's AI off; only the channel's creator or a workspace admin can turn it back on.",
         "parameters": [
           {
             "schema": {
@@ -33479,7 +33479,7 @@
             }
           },
           "403": {
-            "description": "Not a channel member, or a direct message, whose members are fixed",
+            "description": "Not a channel member, a direct message, whose members are fixed, or turning AI back on without being the channel's creator or a workspace admin",
             "content": {
               "application/json": {
                 "schema": {

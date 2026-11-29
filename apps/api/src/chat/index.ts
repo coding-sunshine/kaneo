@@ -189,12 +189,14 @@ const updateRoute = createRoute({
   tags,
   summary: "Update channel",
   description:
-    "Rename, set the topic, archive and unarchive, or turn AI off and on. Members only; in a direct message only AI can be switched.",
+    "Rename, set the topic, archive and unarchive, or turn AI off and on. Members only; in a direct message only AI can be switched. Any member can turn a channel's AI off; only the channel's creator or a workspace admin can turn it back on.",
   middleware: [...write] as const,
   request: { params: channelParam, body: body(updateChannelBody) },
   responses: {
     200: jsonResponse("Channel updated", channelDetailSchema),
-    403: fixed,
+    403: errorResponse(
+      "Not a channel member, a direct message, whose members are fixed, or turning AI back on without being the channel's creator or a workspace admin",
+    ),
     404: notFound,
   },
 });
@@ -875,6 +877,7 @@ const chat = apiRouter()
         channelId,
         c.get("userId"),
         c.req.valid("json"),
+        () => hasWorkspacePermission(c, { workspace: ["manage_settings"] }),
       ),
       200,
     );
