@@ -90,6 +90,9 @@ vi.mock("@/hooks/queries/file-library/use-files", () => ({
         : files,
       isLoading: false,
       isError: false,
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      fetchNextPage: vi.fn(),
     };
   },
 }));

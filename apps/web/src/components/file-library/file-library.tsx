@@ -2,6 +2,7 @@ import { Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FileLibraryRow } from "@/components/file-library/file-library-row";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFiles } from "@/hooks/queries/file-library/use-files";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -11,7 +12,14 @@ export function FileLibrary({ workspaceId }: { workspaceId: string }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const query = useDebouncedValue(search.trim(), 250) || undefined;
-  const { data: files = [], isLoading, isError } = useFiles(workspaceId, query);
+  const {
+    data: files = [],
+    isLoading,
+    isError,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = useFiles(workspaceId, query);
 
   const status = isError
     ? t("navigation:files.loadFailed")
@@ -58,6 +66,20 @@ export function FileLibrary({ workspaceId }: { workspaceId: string }) {
           ))}
         </ul>
       )}
+      {hasNextPage && !isError ? (
+        <div className="flex justify-center py-4">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isFetchingNextPage}
+            onClick={() => fetchNextPage()}
+          >
+            {isFetchingNextPage
+              ? t("navigation:files.loadingMore")
+              : t("navigation:files.loadMore")}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
