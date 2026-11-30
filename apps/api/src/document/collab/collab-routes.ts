@@ -86,6 +86,9 @@ export const updateCollabRoute = createRoute({
     200: jsonResponse("Merged", collabAppliedSchema),
     400: errorResponse("Not a Yjs update"),
     ...refused,
+    413: errorResponse(
+      "The state would pass its size cap even when compacted (COEDIT_TOO_LARGE): nothing was stored",
+    ),
   },
 });
 

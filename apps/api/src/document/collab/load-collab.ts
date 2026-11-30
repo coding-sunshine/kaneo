@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import db from "../../database";
 import { documentCollabStateTable } from "../../database/schema";
 import { loadDocument } from "../controllers/load-document";
+import { forgetReaders } from "../reader-audience";
 import { assertCoeditingOn } from "./coediting-config";
 import { toBase64 } from "./yjs-update";
 
@@ -15,6 +16,9 @@ export async function loadCollab(
   assertCoeditingOn();
   const doc = await loadDocument(workspaceId, documentId, userId);
   const contentHash = doc.contentHash ?? "";
+  // Someone let in since the audience was kept hears changes from now on;
+  // dropped before the read so nothing between the two is lost to them.
+  forgetReaders({ documentId });
   const [row] = await db
     .select()
     .from(documentCollabStateTable)

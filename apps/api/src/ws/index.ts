@@ -15,6 +15,7 @@ import {
 } from "../database/schema";
 import { publishEvent, subscribeToEvent } from "../events";
 import type { LinkChange } from "../task-document/sync-links";
+import { readersOf } from "../document/reader-audience";
 import type { ReaderHint } from "../document/reader-hint";
 import { findInaccessibleProjectIds } from "../project-access/find-inaccessible-project-ids";
 import { filterUsersWithProjectAccess } from "../project-access/filter-users-with-project-access";
@@ -1318,12 +1319,11 @@ async function announceLinkChange({
 subscribeToEvent<LinkChange>("task_document.links_changed", announceLinkChange);
 
 // Live document hints (who is typing, co-editing changes) reach only the
-// people who can open the document at the time of delivery.
+// people who can open the document, as of at most READER_TTL_MS ago.
 subscribeToEvent<ReaderHint>(
   "document.reader_hint",
   async ({ workspaceId, documentId, exceptUserId, message }) => {
-    const [readers] = await findDocumentReaders(workspaceId, [documentId]);
-    for (const readerId of readers?.userIds ?? [])
+    for (const readerId of await readersOf(workspaceId, documentId))
       if (readerId !== exceptUserId) broadcastToUser(readerId, message);
   },
 );
