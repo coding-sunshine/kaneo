@@ -122,6 +122,18 @@ async function setup() {
     expect(response.status, await response.clone().text()).toBe(200);
     await settleEvents();
   };
+  const remove = async (
+    channelId: string,
+    messageId: string,
+    member: Seeded = author,
+  ) => {
+    const response = await as(member)(
+      `${channels}/${channelId}/messages/${messageId}`,
+      json("DELETE"),
+    );
+    expect(response.status, await response.clone().text()).toBe(200);
+    await settleEvents();
+  };
   const openDirect = async (member: Seeded, others: Seeded[]) =>
     (await (
       await as(member)(
@@ -163,6 +175,7 @@ async function setup() {
     mute,
     post,
     edit,
+    remove,
     openDirect,
     notifyNew,
   };
@@ -315,6 +328,53 @@ describe("API integration: chat notification cost", () => {
         )
         .sort(),
     ).toEqual(["author again", "from other"]);
+  });
+
+  it("moves a direct message row to the newest unread message left when the shown one is deleted", async () => {
+    const { author, reader, ws, as, post, remove, openDirect } = await setup();
+    const direct = await openDirect(author, [reader]);
+    const first = await post(direct.id, "first");
+    const second = await post(direct.id, "second");
+    const third = await post(direct.id, "third");
+
+    await remove(direct.id, third.id);
+    let rows = await rowsFor(reader.user.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      isRead: false,
+      resourceId: second.id,
+      eventData: expect.objectContaining({
+        messageId: second.id,
+        messagePreview: "second",
+        count: 2,
+      }),
+    });
+
+    // Deleting an older message leaves the row as it is.
+    await remove(direct.id, first.id);
+    rows = await rowsFor(reader.user.id);
+    expect(rows[0]).toMatchObject({ resourceId: second.id });
+
+    await remove(direct.id, second.id);
+    expect(await rowsFor(reader.user.id)).toEqual([]);
+
+    // A message read in the channel is not brought back.
+    await post(direct.id, "seen");
+    const read = await as(reader)(
+      `/api/chat/workspace/${ws}/channels/${direct.id}/read`,
+      json("POST"),
+    );
+    expect(read.status).toBe(200);
+    await post(direct.id, "unseen");
+    const last = await post(direct.id, "latest");
+    expect((await rowsFor(reader.user.id))[0]?.eventData).toMatchObject({
+      count: 3,
+    });
+    await remove(direct.id, last.id);
+    expect((await rowsFor(reader.user.id))[0]?.eventData).toMatchObject({
+      messagePreview: "unseen",
+      count: 1,
+    });
   });
 
   it("refreshes a row's preview on edit and adds a row for a newly mentioned person", async () => {

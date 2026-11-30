@@ -10,6 +10,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import db from "../../database";
 import {
   chatChannelMemberTable,
@@ -31,6 +32,50 @@ export const MIN_EMAIL_GAP_MS = 60 * 60_000;
 // Rows read per run, oldest first; the rest wait for the next minute. Rows
 // held by quiet hours are left out of the read, so they cannot crowd others out.
 export const MAX_ROWS_PER_RUN = 500;
+// Messages of one direct message run that an email lists by name.
+export const RUN_LINES = 5;
+
+export type DirectRun = {
+  total: number;
+  messages: { messageId: string; body: string }[];
+};
+
+/**
+ * For a direct message row, the messages its run counts that are still unread
+ * in the channel and newer than the last email: how many, and the newest few,
+ * oldest first. The shown message always counts.
+ */
+function directRun() {
+  const run = alias(chatMessageTable, "run_message");
+  const member = chatChannelMemberTable;
+  return sql<DirectRun | null>`case when ${notificationTable.type} = 'chat_direct_message' then (
+    select json_build_object(
+      'total', count(*),
+      'messages', coalesce(json_agg(json_build_object('messageId', unread.id, 'body', unread.body) order by unread.created_at) filter (where unread.position <= ${RUN_LINES}), '[]')
+    )
+    from (
+      select ${run.id} as id, ${run.body} as body, ${run.createdAt} as created_at,
+        row_number() over (order by ${run.createdAt} desc) as position
+      from ${chatMessageTable} ${run}
+      where ${run.channelId} = ${chatMessageTable.channelId}
+        and ${run.userId} = ${chatMessageTable.userId}
+        and ${run.createdAt} <= ${chatMessageTable.createdAt}
+        and (
+          ${run.id} = ${chatMessageTable.id}
+          or ${chatEmailFallbackTable.emailedThrough} is null
+          or date_trunc('milliseconds', ${run.createdAt}) > ${chatEmailFallbackTable.emailedThrough}
+        )
+        and not exists (
+          select 1 from ${member}
+          where ${member.channelId} = ${run.channelId}
+            and ${member.userId} = ${notificationTable.userId}
+            and ${member.lastReadAt} >= ${run.createdAt}
+        )
+      order by ${run.createdAt} desc
+      limit coalesce((${notificationTable.eventData}->>'count')::int, 1)
+    ) unread
+  ) end`;
+}
 
 /**
  * Inbox rows for direct messages and mentions that are still unread after
@@ -61,6 +106,7 @@ export function findUnreadChat(
       authorName: author.name,
       previousSentAt: chatEmailFallbackTable.lastSentAt,
       previousThrough: chatEmailFallbackTable.emailedThrough,
+      run: directRun(),
     })
     .from(notificationTable)
     .innerJoin(

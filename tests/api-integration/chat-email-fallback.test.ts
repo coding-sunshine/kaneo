@@ -2,7 +2,11 @@ import * as email from "@kaneo/email";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
-import { chatPresenceTable } from "../../apps/api/src/database/schema";
+import {
+  chatChannelMemberTable,
+  chatMessageTable,
+  chatPresenceTable,
+} from "../../apps/api/src/database/schema";
 import { settleEvents } from "../../apps/api/src/events";
 import { createApp } from "../../apps/api/src/index";
 import { sendChatEmailFallbacks } from "../../apps/api/src/scheduler/chat-email-fallback";
@@ -62,6 +66,12 @@ async function setup({ emailOn = true } = {}) {
       json("POST", { userIds: [reader.user.id] }),
     )
   ).json()) as { id: string };
+  // Opening the conversation counts as reading it; start that on the test
+  // clock so messages pinned to it stay unread.
+  await db
+    .update(chatChannelMemberTable)
+    .set({ lastReadAt: at(-60) })
+    .where(eq(chatChannelMemberTable.channelId, direct.id));
   // Posts as `member` and pins the Inbox row it made to `offset` minutes.
   const post = async (
     channelId: string,
@@ -82,13 +92,31 @@ async function setup({ emailOn = true } = {}) {
       .where(eq(schema.notificationTable.resourceId, message.id));
     return message;
   };
+  // Moves a message onto the rows' clock, for runs checked against an email
+  // already sent.
+  const pinSent = (messageId: string, offset: number) =>
+    db
+      .update(chatMessageTable)
+      .set({ createdAt: at(offset) })
+      .where(eq(chatMessageTable.id, messageId));
   const preferences = (member: Seeded, body: Record<string, unknown>) =>
     as(member)("/api/notification-preferences", json("PUT", body));
   if (emailOn)
     expect((await preferences(reader, { emailEnabled: true })).status).toBe(
       200,
     );
-  return { author, reader, ws, app, channels, as, direct, post, preferences };
+  return {
+    author,
+    reader,
+    ws,
+    app,
+    channels,
+    as,
+    direct,
+    post,
+    pinSent,
+    preferences,
+  };
 }
 
 const emailsTo = (member: Seeded) =>
@@ -101,8 +129,9 @@ describe("API integration: email for unread chat", () => {
   });
 
   it("emails a direct message left unread past the delay, with a link, at most once an hour", async () => {
-    const { reader, ws, direct, post } = await setup();
+    const { reader, ws, direct, post, pinSent } = await setup();
     const first = await post(direct.id, "can you check the release notes?");
+    await pinSent(first.id, 0);
 
     await sendChatEmailFallbacks(at(5));
     expect(sent).not.toHaveBeenCalled();
@@ -121,7 +150,7 @@ describe("API integration: email for unread chat", () => {
     expect(sent).toHaveBeenCalledTimes(1);
 
     // A newer one waits for the hour to pass, then comes alone.
-    await post(direct.id, "also the changelog", 15);
+    await pinSent((await post(direct.id, "also the changelog", 15)).id, 15);
     await sendChatEmailFallbacks(at(40));
     expect(sent).toHaveBeenCalledTimes(1);
     await sendChatEmailFallbacks(at(72));
@@ -132,7 +161,7 @@ describe("API integration: email for unread chat", () => {
   });
 
   it("does not list an emailed message again when its Inbox row has microseconds", async () => {
-    const { reader, direct, post } = await setup();
+    const { reader, direct, post, pinSent } = await setup();
     // Postgres keeps microseconds; a JS Date keeps only milliseconds.
     const pinMicros = async (messageId: string, iso: string) =>
       db
@@ -141,6 +170,7 @@ describe("API integration: email for unread chat", () => {
         .where(eq(schema.notificationTable.resourceId, messageId));
     const first = await post(direct.id, "first direct message");
     await pinMicros(first.id, "2026-01-05T10:00:00.000789Z");
+    await pinSent(first.id, 0);
 
     await sendChatEmailFallbacks(at(11));
     expect(emailsTo(reader)).toHaveLength(1);
@@ -148,11 +178,31 @@ describe("API integration: email for unread chat", () => {
 
     const second = await post(direct.id, "second direct message", 15);
     await pinMicros(second.id, "2026-01-05T10:15:00.000456Z");
+    await pinSent(second.id, 15);
     await sendChatEmailFallbacks(at(72));
     expect(emailsTo(reader)).toHaveLength(2);
     const [, , next] = emailsTo(reader)[1] ?? [];
     expect(next?.message).toContain("second direct message");
     expect(next?.message).not.toContain("first direct message");
+  });
+
+  it("lists each unread direct message of a run, the newest five, then how many more", async () => {
+    const { reader, direct, post } = await setup();
+    for (let index = 1; index <= 7; index++)
+      await post(direct.id, `note ${index}`, index - 1);
+
+    await sendChatEmailFallbacks(at(30));
+    expect(emailsTo(reader)).toHaveLength(1);
+    const [, title, data] = emailsTo(reader)[0] ?? [];
+    expect(title).toBe("You have 7 unread messages");
+    expect(data?.message.split("\n")).toEqual([
+      "Author in a direct message: note 3",
+      "Author in a direct message: note 4",
+      "Author in a direct message: note 5",
+      "Author in a direct message: note 6",
+      "Author in a direct message: note 7",
+      "and 2 more",
+    ]);
   });
 
   it("sends nothing for a message read in the channel, or to someone active", async () => {

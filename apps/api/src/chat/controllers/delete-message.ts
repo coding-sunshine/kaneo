@@ -7,11 +7,14 @@ import {
 } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
+import { announceRows } from "../notifications/insert-alert-rows";
+import { repointDirectRows } from "../notifications/repoint-direct-rows";
 import { loadOwnMessage } from "./load-message";
 
 // A hard delete: rows keyed to the message cascade with it, and the stored
 // objects of its files are queued for cleanup in the same transaction. The
-// first message of a thread takes its replies with it.
+// first message of a thread takes its replies with it. Inbox rows that show a
+// deleted direct message move to the run's newest message left.
 export async function deleteMessage(
   workspaceId: string,
   channelId: string,
@@ -19,7 +22,7 @@ export async function deleteMessage(
   userId: string,
 ) {
   await loadOwnMessage(workspaceId, channelId, messageId, userId, "post");
-  await db.transaction(async (tx) => {
+  const rows = await db.transaction(async (tx) => {
     const replies = await tx
       .select({ id: chatThreadReplyTable.messageId })
       .from(chatThreadReplyTable)
@@ -29,12 +32,15 @@ export async function deleteMessage(
       .select({ objectKey: chatMessageFileTable.objectKey })
       .from(chatMessageFileTable)
       .where(inArray(chatMessageFileTable.messageId, ids));
+    const moved = await repointDirectRows(tx, channelId, ids);
     await tx.delete(chatMessageTable).where(inArray(chatMessageTable.id, ids));
     await queueStorageCleanup(
       tx,
       files.map((file) => file.objectKey),
     );
+    return moved;
   });
+  await announceRows(rows);
   await publishEvent("chat.message_deleted", {
     workspaceId,
     channelId,
