@@ -159,6 +159,7 @@ const emailIntake = apiRouter()
         c.req.valid("param").taskId,
         c.get("userId"),
         c.req.valid("json").content,
+        c.req.header("idempotency-key")?.trim() || undefined,
       ),
       200,
     ),

@@ -13,7 +13,7 @@ import { nextTaskPosition } from "../task/controllers/next-task-position";
 import { ensureTriageColumn } from "../team-automation/ensure-triage-column";
 import { addressedTokens, type EmailIntakeConfig } from "./config";
 import { hashIntakeToken, sameIntakeToken } from "./intake-token";
-import { parseEmail } from "./parse-email";
+import { type ParsedEmail, parseEmail } from "./parse-email";
 import { stripQuotedReply } from "./strip-quoted-reply";
 
 const MAX_TITLE = 200;
@@ -38,12 +38,29 @@ function ownAddress(config: EmailIntakeConfig, address: string) {
  * that ticket. The sender is a stranger, so their text is stored as written
  * and never resolves mentions, links or references with anyone's access.
  */
-export async function ingestEmail(
+export function ingestEmail(raw: Buffer, config: EmailIntakeConfig) {
+  return fileEmail(parseEmail(raw), raw, config);
+}
+
+/**
+ * Files a notice for mail too large to read, from its headers alone, so the
+ * team learns it arrived and was deleted.
+ */
+export function ingestOversizedEmail(
+  headers: Buffer,
+  config: EmailIntakeConfig,
+  maxBytes: number,
+) {
+  const text = `This email was larger than ${maxBytes / 1024 / 1024} MB, so it was deleted without being read. Ask the sender to send it again with smaller attachments.`;
+  return fileEmail({ ...parseEmail(headers), text }, headers, config);
+}
+
+async function fileEmail(
+  email: ParsedEmail,
   raw: Buffer,
   config: EmailIntakeConfig,
 ): Promise<IngestResult> {
   const result: IngestResult = { tickets: [], replies: [] };
-  const email = parseEmail(raw);
   if (!email.from || email.automated || ownAddress(config, email.from.address))
     return result;
   const tokens = addressedTokens(config, email.recipients);
@@ -92,9 +109,9 @@ export async function ingestEmail(
               eq(taskTable.projectId, projectId),
               // Only ids this server made: a sender picks their own
               // Message-ID, so matching those would let anyone who knows one
-              // post into another requester's ticket.
+              // post into another requester's ticket. Any status: a failed
+              // send deletes its row, so one left "pending" may have gone out.
               eq(emailIntakeMessageTable.direction, "outbound"),
-              eq(emailIntakeMessageTable.status, "sent"),
               inArray(emailIntakeMessageTable.messageId, email.inReplyTo),
             ),
           )

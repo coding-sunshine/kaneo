@@ -7,7 +7,7 @@ import {
   it,
   vi,
 } from "vite-plus/test";
-import db, { schema } from "../../apps/api/src/database";
+import db, { getDatabase, schema } from "../../apps/api/src/database";
 import {
   emailIntakeFailureTable,
   emailIntakeMessageTable,
@@ -81,10 +81,15 @@ async function world() {
     mockAuthenticatedSession(user);
     return {
       get: (path: string) => app.request(`/api/email-intake${path}`),
-      send: (method: string, path: string, body?: unknown) =>
+      send: (
+        method: string,
+        path: string,
+        body?: unknown,
+        headers: Record<string, string> = {},
+      ) =>
         app.request(`/api/email-intake${path}`, {
           method,
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...headers },
           body: body === undefined ? undefined : JSON.stringify(body),
         }),
     };
@@ -106,6 +111,51 @@ async function tasksOf(projectId: string) {
     .select()
     .from(schema.taskTable)
     .where(eq(schema.taskTable.projectId, projectId));
+}
+
+async function emailedTicket(w: World, address: string) {
+  await mailbox([
+    mail(
+      [
+        "From: sam@example.test",
+        `To: ${address}`,
+        "Subject: Help",
+        "Message-ID: <help@example.test>",
+      ],
+      "please",
+    ),
+  ]);
+  await pollIntakeMailbox();
+  const [ticket] = await tasksOf(w.project.id);
+  if (!ticket) throw new Error("The email was not filed");
+  return ticket;
+}
+
+async function commentsOn(taskId: string) {
+  return db
+    .select()
+    .from(schema.activityTable)
+    .where(
+      and(
+        eq(schema.activityTable.taskId, taskId),
+        eq(schema.activityTable.type, "comment"),
+      ),
+    )
+    .orderBy(schema.activityTable.createdAt);
+}
+
+// Marking an outbound reply "sent" fails, the way a dropped database
+// connection would. Restore the returned spy at the end of the test.
+function failMarkingSent() {
+  const database = getDatabase();
+  const update = database.update.bind(database);
+  return vi.spyOn(database, "update").mockImplementation(((
+    table: Parameters<typeof update>[0],
+  ) => {
+    if (table === emailIntakeMessageTable)
+      throw new Error("database unavailable");
+    return update(table);
+  }) as typeof database.update);
 }
 
 describe("API integration: email intake", () => {
@@ -437,7 +487,7 @@ describe("API integration: email intake", () => {
     );
   });
 
-  it("deletes oversized mail unread and never files bounces", async () => {
+  it("deletes oversized mail unread, leaves the team a notice, and never files bounces", async () => {
     turnOnMailbox();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const w = await world();
@@ -467,7 +517,10 @@ describe("API integration: email intake", () => {
       ),
     ]);
     await pollIntakeMailbox();
-    expect(await tasksOf(w.project.id)).toEqual([]);
+    const [notice, ...others] = await tasksOf(w.project.id);
+    expect(others).toEqual([]);
+    expect(notice).toMatchObject({ title: "Huge secret", status: "triage" });
+    expect(notice?.description).toContain("larger than 5 MB");
     expect(server.remaining()).toEqual([]);
     expect(server.commands).not.toContain("RETR 1");
     const lines = warn.mock.calls.map((call) => call.join(" "));
@@ -597,5 +650,167 @@ describe("API integration: email intake", () => {
     expect((await reply(w.owner)).status).toBe(200);
     await w.as(w.owner).send("DELETE", `/project/${w.project.id}`);
     expect((await reply(w.owner)).status).toBe(409);
+  });
+
+  it("notes an oversized answer on the ticket it answers", async () => {
+    turnOnMailbox();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const w = await world();
+    const address = await enable(w);
+    const ticket = await emailedTicket(w, address);
+    await w
+      .as(w.owner)
+      .send("POST", `/task/${ticket.id}/reply`, { content: "Send logs." });
+    const server = await mailbox([
+      mail(
+        [
+          "From: sam@example.test",
+          `To: ${address}`,
+          "Subject: Re: Help",
+          "Message-ID: <logs@example.test>",
+          `In-Reply-To: ${sentTicketReplies[0]?.messageId}`,
+        ],
+        "x".repeat(5 * 1024 * 1024 + 1),
+      ),
+    ]);
+    await pollIntakeMailbox();
+    expect(server.remaining()).toEqual([]);
+    expect(server.commands).not.toContain("RETR 1");
+    expect((await tasksOf(w.project.id)).map((task) => task.id)).toEqual([
+      ticket.id,
+    ]);
+    const [, answer] = await commentsOn(ticket.id);
+    expect(answer).toMatchObject({ externalSource: "email", userId: null });
+    expect(answer?.content).toContain("larger than 5 MB");
+  });
+
+  it("keeps the comment and answers 200 when the mail was accepted but recording it fails", async () => {
+    turnOnMailbox();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const w = await world();
+    const ticket = await emailedTicket(w, await enable(w));
+    const marking = failMarkingSent();
+    try {
+      const reply = await w
+        .as(w.owner)
+        .send("POST", `/task/${ticket.id}/reply`, { content: "Sent anyway." });
+      expect(reply.status).toBe(200);
+      expect(sentTicketReplies).toHaveLength(1);
+      const comments = await commentsOn(ticket.id);
+      expect(comments.map((row) => row.content)).toEqual(["Sent anyway."]);
+      expect(await reply.json()).toEqual({
+        to: "sam@example.test",
+        commentId: comments[0]?.id,
+      });
+    } finally {
+      marking.mockRestore();
+    }
+  });
+
+  it("threads the requester's answer onto the ticket when marking the reply sent failed", async () => {
+    turnOnMailbox();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const w = await world();
+    const address = await enable(w);
+    const ticket = await emailedTicket(w, address);
+    const marking = failMarkingSent();
+    try {
+      await w
+        .as(w.owner)
+        .send("POST", `/task/${ticket.id}/reply`, { content: "Try again." });
+    } finally {
+      marking.mockRestore();
+    }
+    expect(sentTicketReplies).toHaveLength(1);
+    await mailbox([
+      mail(
+        [
+          "From: sam@example.test",
+          `To: ${address}`,
+          "Subject: Re: Help",
+          "Message-ID: <answer@example.test>",
+          `In-Reply-To: ${sentTicketReplies[0]?.messageId}`,
+        ],
+        "It works now.",
+      ),
+    ]);
+    await pollIntakeMailbox();
+    expect((await tasksOf(w.project.id)).map((task) => task.id)).toEqual([
+      ticket.id,
+    ]);
+    const answers = (await commentsOn(ticket.id)).filter(
+      (row) => row.externalSource === "email",
+    );
+    expect(answers.map((row) => row.content)).toEqual(["It works now."]);
+  });
+
+  it("sends a reply retried with the same Idempotency-Key once", async () => {
+    turnOnMailbox();
+    const w = await world();
+    const ticket = await emailedTicket(w, await enable(w));
+    const reply = (user: User, content: string, key?: string) =>
+      w
+        .as(user)
+        .send(
+          "POST",
+          `/task/${ticket.id}/reply`,
+          { content },
+          key ? { "idempotency-key": key } : {},
+        );
+
+    const first = await reply(w.owner, "On it.", "key-1");
+    const retried = await reply(w.owner, "On it.", "key-1");
+    expect([first.status, retried.status]).toEqual([200, 200]);
+    expect(await retried.json()).toEqual(await first.json());
+    expect(sentTicketReplies).toHaveLength(1);
+    expect((await commentsOn(ticket.id)).map((row) => row.content)).toEqual([
+      "On it.",
+    ]);
+
+    // Two copies in flight at once still send once.
+    const racing = await Promise.all([
+      reply(w.owner, "Racing.", "key-2"),
+      reply(w.owner, "Racing.", "key-2"),
+    ]);
+    const statuses = racing.map((response) => response.status).sort();
+    expect(statuses[0]).toBe(200);
+    expect([200, 409]).toContain(statuses[1]);
+    expect(sentTicketReplies).toHaveLength(2);
+
+    // A key is the sender's own: someone else's request with it still sends.
+    const member = await addWorkspaceMember(w.workspaceId, "member");
+    expect((await reply(member, "Me too.", "key-1")).status).toBe(200);
+    expect(sentTicketReplies).toHaveLength(3);
+
+    // Without a key, every request sends, as before.
+    expect((await reply(w.owner, "Ok.")).status).toBe(200);
+    expect((await reply(w.owner, "Ok.")).status).toBe(200);
+    expect(sentTicketReplies).toHaveLength(5);
+  });
+
+  it("sends a keyed reply again after the first attempt failed", async () => {
+    turnOnMailbox();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const w = await world();
+    const ticket = await emailedTicket(w, await enable(w));
+    const reply = () =>
+      w
+        .as(w.owner)
+        .send(
+          "POST",
+          `/task/${ticket.id}/reply`,
+          { content: "Again." },
+          { "idempotency-key": "retry-key" },
+        );
+    ticketReplyTransport.failWith = Object.assign(new Error("rejected"), {
+      code: "EENVELOPE",
+    });
+    expect((await reply()).status).toBe(502);
+    ticketReplyTransport.failWith = null;
+    expect((await reply()).status).toBe(200);
+    expect(sentTicketReplies).toHaveLength(1);
+    expect((await commentsOn(ticket.id)).map((row) => row.content)).toEqual([
+      "Again.",
+    ]);
   });
 });

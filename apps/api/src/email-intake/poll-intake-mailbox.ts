@@ -7,7 +7,7 @@ import {
   EMAIL_INTAKE_ENV_HINT,
   readEmailIntakeConfig,
 } from "./config";
-import { ingestEmail } from "./ingest-email";
+import { ingestEmail, ingestOversizedEmail } from "./ingest-email";
 import { parseEmail } from "./parse-email";
 import { openPop3 } from "./pop3-client";
 
@@ -84,26 +84,31 @@ export async function pollIntakeMailbox() {
         );
         for (const { number, uid } of listed) {
           if (skipped.has(uid) || failed.has(uid)) continue;
-          // Checked before reading anything: one huge message must not
-          // exhaust memory or the parser.
-          if ((await mailbox.size(number)) > MAX_EMAIL_BYTES) {
-            console.warn(
-              `Deleted an intake email over ${MAX_EMAIL_BYTES} bytes without reading it (uid ${uid})`,
-            );
-            await mailbox.remove(number);
-            continue;
-          }
-          const headers = parseEmail(await mailbox.headers(number));
-          if (addressedTokens(config, headers.recipients).length === 0) {
+          // Checked before reading the body: one huge message must not
+          // exhaust memory or the parser. It is deleted, and its headers
+          // leave the team a notice in its place.
+          const oversized = (await mailbox.size(number)) > MAX_EMAIL_BYTES;
+          const head = await mailbox.headers(number);
+          const headers = parseEmail(head);
+          if (
+            !oversized &&
+            addressedTokens(config, headers.recipients).length === 0
+          ) {
             if (skipped.size >= MAX_SKIPPED) skipped.clear();
             skipped.add(uid);
             continue;
           }
-          const raw = await mailbox.retrieve(number);
+          const raw = oversized ? null : await mailbox.retrieve(number);
           try {
-            const result = await ingestEmail(raw, config);
+            const result = raw
+              ? await ingestEmail(raw, config)
+              : await ingestOversizedEmail(head, config, MAX_EMAIL_BYTES);
             filed += result.tickets.length + result.replies.length;
             await mailbox.remove(number);
+            if (!raw)
+              console.warn(
+                `Deleted an intake email over ${MAX_EMAIL_BYTES} bytes without reading it (uid ${uid})`,
+              );
             await db
               .delete(emailIntakeFailureTable)
               .where(eq(emailIntakeFailureTable.uid, uid));

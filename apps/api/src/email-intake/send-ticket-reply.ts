@@ -1,10 +1,12 @@
+import { createHash } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
 import { getSmtpErrorDetails, sendTicketReplyEmail } from "@kaneo/email";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, gte } from "drizzle-orm";
 import createComment from "../activity/controllers/create-comment";
 import deleteComment from "../activity/controllers/delete-comment";
 import db from "../database";
 import {
+  activityTable,
   emailIntakeMessageTable,
   emailIntakeTable,
   taskTable,
@@ -41,13 +43,66 @@ export async function getTicketThread(taskId: string) {
 }
 
 /**
+ * The answer to a request whose Idempotency-Key was used before. The row
+ * does not link its comment, so the comment is the sender's first one on the
+ * ticket after the row with the same text.
+ */
+async function earlierReply(
+  projectId: string,
+  messageId: string,
+  taskId: string,
+  userId: string,
+  content: string,
+) {
+  const [earlier] = await db
+    .select({
+      status: emailIntakeMessageTable.status,
+      address: emailIntakeMessageTable.address,
+      createdAt: emailIntakeMessageTable.createdAt,
+    })
+    .from(emailIntakeMessageTable)
+    .where(
+      and(
+        eq(emailIntakeMessageTable.projectId, projectId),
+        eq(emailIntakeMessageTable.messageId, messageId),
+      ),
+    );
+  const [comment] =
+    earlier?.status === "sent"
+      ? await db
+          .select({ id: activityTable.id })
+          .from(activityTable)
+          .where(
+            and(
+              eq(activityTable.taskId, taskId),
+              eq(activityTable.userId, userId),
+              eq(activityTable.type, "comment"),
+              eq(activityTable.content, content),
+              gte(activityTable.createdAt, earlier.createdAt),
+            ),
+          )
+          .orderBy(asc(activityTable.createdAt))
+          .limit(1)
+      : [];
+  if (earlier && comment) return { to: earlier.address, commentId: comment.id };
+  throw new ApiError(409, {
+    message:
+      "A reply with this Idempotency-Key is still being sent or was changed since.",
+    code: "EMAIL_REPLY_IN_PROGRESS",
+  });
+}
+
+/**
  * Emails a team member's answer to the ticket's requester, in their thread,
- * and records it as the member's comment on the ticket.
+ * and records it as the member's comment on the ticket. Requests that share
+ * an idempotency key send once: the key decides the reply's Message-ID,
+ * which is unique per team.
  */
 export async function sendTicketReply(
   taskId: string,
   userId: string,
   content: string,
+  idempotencyKey?: string,
 ) {
   const config = readEmailIntakeConfig();
   if (!config) throw intakeOff();
@@ -78,7 +133,14 @@ export async function sendTicketReply(
   const subject = /^re:/i.test(requester.subject)
     ? requester.subject
     : `Re: ${requester.subject}`;
-  const messageId = `<${createId()}@${config.domain}>`;
+  // The team token keeps a guessable key from giving a guessable Message-ID:
+  // replies thread onto these ids, so strangers must not know them.
+  const messageId = idempotencyKey
+    ? `<${createHash("sha256")
+        .update(JSON.stringify([task.token, taskId, userId, idempotencyKey]))
+        .digest("hex")
+        .slice(0, 40)}@${config.domain}>`
+    : `<${createId()}@${config.domain}>`;
   const ids = messages.map((message) => message.messageId);
 
   // Record the reply first, so a reply that went out always has its comment.
@@ -94,8 +156,10 @@ export async function sendTicketReply(
       name: requester.name,
       subject,
     })
+    .onConflictDoNothing()
     .returning({ id: emailIntakeMessageTable.id });
-  if (!pending) throw new Error("Failed to record the ticket reply");
+  if (!pending)
+    return earlierReply(task.projectId, messageId, taskId, userId, content);
   const withdraw = async (commentId?: string) => {
     if (commentId) await deleteComment(userId, commentId);
     await db
@@ -135,9 +199,19 @@ export async function sendTicketReply(
     });
   }
 
-  await db
-    .update(emailIntakeMessageTable)
-    .set({ status: "sent" })
-    .where(eq(emailIntakeMessageTable.id, pending.id));
+  // Accepted: nodemailer resolves only once the server took the message, so
+  // from here on the comment stays and the request succeeds. A row left
+  // "pending" still threads the requester's answer.
+  try {
+    await db
+      .update(emailIntakeMessageTable)
+      .set({ status: "sent" })
+      .where(eq(emailIntakeMessageTable.id, pending.id));
+  } catch (error) {
+    console.error(
+      "Sent a ticket reply but could not mark it sent",
+      error instanceof Error ? error.message : error,
+    );
+  }
   return { to: requester.address, commentId };
 }
