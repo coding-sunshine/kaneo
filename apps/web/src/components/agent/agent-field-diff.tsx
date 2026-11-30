@@ -40,8 +40,9 @@ export function AgentFieldDiff({
           {t("navigation:agent.proposal.empty")}
         </span>
       );
-    // A project update body is markdown, rendered as posted updates are.
-    if (field === "update")
+    // Project update and comment bodies are markdown, rendered as posted
+    // ones are, so links in a proposed comment can be followed.
+    if (field === "update" || field === "comment")
       return (
         <div className="min-w-0 basis-full">
           <CommentEditor value={text} readOnly />
