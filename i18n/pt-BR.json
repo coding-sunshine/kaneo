@@ -8553,7 +8553,12 @@
 			"title": "Chat",
 			"unknownAuthor": "Someone",
 			"unread": "{{count}} unread",
-			"you": "You"
+			"you": "You",
+			"noReplies": "No replies yet.",
+			"replies_many": "{{count}} replies",
+			"replies_one": "{{count}} reply",
+			"replies_other": "{{count}} replies",
+			"thread": "Thread"
 		},
 		"documents": {
 			"edited": "Edited {{when}}",

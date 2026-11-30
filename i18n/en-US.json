@@ -8413,7 +8413,11 @@
 			"archived": "This channel is archived.",
 			"readOnly": "You can read this channel but not post in it.",
 			"edited": "edited",
-			"unknownAuthor": "Someone"
+			"unknownAuthor": "Someone",
+			"thread": "Thread",
+			"replies_one": "{{count}} reply",
+			"replies_other": "{{count}} replies",
+			"noReplies": "No replies yet."
 		}
 	}
 }

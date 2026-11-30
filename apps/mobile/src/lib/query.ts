@@ -45,6 +45,7 @@ export const qk = {
   chatChannels: (workspaceId: string) => ["chatChannels", workspaceId] as const,
   chatChannel: (id: string) => ["chatChannel", id] as const,
   chatMessages: (id: string) => ["chatMessages", id] as const,
+  chatReplies: (messageId: string) => ["chatReplies", messageId] as const,
   search: (workspaceId: string, q: string, type: string) =>
     ["search", workspaceId, q, type] as const,
 };

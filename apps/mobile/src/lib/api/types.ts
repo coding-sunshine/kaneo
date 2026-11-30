@@ -515,5 +515,7 @@ export type ChatMessage = {
   body: string;
   editedAt: string | null;
   createdAt: string;
+  parentId?: string | null;
+  replyCount?: number;
   files: { id: string; filename: string; mimeType: string; size: number }[];
 };

@@ -392,6 +392,10 @@ export const api = {
     get<ChatMessage[]>(
       `api/chat/workspace/${workspaceId}/channels/${channelId}/messages`,
     ),
+  chatReplies: (workspaceId: string, channelId: string, messageId: string) =>
+    get<ChatMessage[]>(
+      `api/chat/workspace/${workspaceId}/channels/${channelId}/messages/${messageId}/replies`,
+    ),
   postChatMessage: (workspaceId: string, channelId: string, body: string) =>
     post<ChatMessage>(
       `api/chat/workspace/${workspaceId}/channels/${channelId}/messages`,

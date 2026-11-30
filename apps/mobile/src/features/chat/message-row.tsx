@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { Avatar } from "@/components/avatar";
 import { MarkdownText } from "@/components/markdown";
 import { Txt } from "@/components/text";
+import { Touch } from "@/components/ui";
 import type { ChatMessage } from "@/lib/api/types";
 import { relativeShort } from "@/lib/format";
 import { inset, useColors } from "@/theme";
@@ -13,11 +14,14 @@ export function MessageRow({
   message,
   showAuthor,
   highlighted = false,
+  onOpenThread,
 }: {
   message: ChatMessage;
   showAuthor: boolean;
   /** The message a tapped push opened on. */
   highlighted?: boolean;
+  /** Given for timeline rows; opens the replies under the message. */
+  onOpenThread?: () => void;
 }) {
   const { t } = useTranslation(["mobile"]);
   const c = useColors();
@@ -64,6 +68,13 @@ export function MessageRow({
             </Txt>
           </View>
         ))}
+        {onOpenThread && message.replyCount ? (
+          <Touch accessibilityRole="button" onPress={onOpenThread}>
+            <Txt variant="meta" tone="link" weight="semibold">
+              {t("mobile:chat.replies", { count: message.replyCount })}
+            </Txt>
+          </Touch>
+        ) : null}
         {message.editedAt ? (
           <Txt variant="caption" tone="faint">
             {t("mobile:chat.edited")}

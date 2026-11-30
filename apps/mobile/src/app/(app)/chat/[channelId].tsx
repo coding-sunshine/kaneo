@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -19,6 +19,7 @@ import { ChatHint } from "@/features/chat/chat-hint";
 import { channelTitle } from "@/features/chat/channel-title";
 import { groupMessages } from "@/features/chat/message-groups";
 import { MessageRow } from "@/features/chat/message-row";
+import { threadRoute } from "@/features/chat/thread-route";
 import { userMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import type { ChatMessage } from "@/lib/api/types";
@@ -32,6 +33,7 @@ import { inset, useColors } from "@/theme";
 export default function ChatChannelScreen() {
   const { t } = useTranslation(["mobile"]);
   const c = useColors();
+  const router = useRouter();
   const client = useQueryClient();
   const toast = useToast();
   const session = useSession();
@@ -182,6 +184,14 @@ export default function ChatChannelScreen() {
                 message={item.message}
                 showAuthor={item.showAuthor}
                 highlighted={item.message.id === messageId}
+                onOpenThread={() => {
+                  const route = threadRoute(
+                    item.message,
+                    channelId,
+                    workspaceId,
+                  );
+                  if (route) router.push(route);
+                }}
               />
             )}
             // Rows past the first render have no layout yet: get closer, then retry.

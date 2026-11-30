@@ -34928,6 +34928,30 @@
 						},
 						"unknownAuthor": {
 							"type": "string"
+						},
+						"thread": {
+							"type": "string"
+						},
+						"replies_one": {
+							"type": "string"
+						},
+						"replies_zero": {
+							"type": "string"
+						},
+						"replies_two": {
+							"type": "string"
+						},
+						"replies_few": {
+							"type": "string"
+						},
+						"replies_many": {
+							"type": "string"
+						},
+						"replies_other": {
+							"type": "string"
+						},
+						"noReplies": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -34944,7 +34968,9 @@
 						"archived",
 						"readOnly",
 						"edited",
-						"unknownAuthor"
+						"unknownAuthor",
+						"thread",
+						"noReplies"
 					]
 				}
 			},
