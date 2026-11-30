@@ -13,6 +13,7 @@ import {
 } from "../database/schema";
 import { ApiError } from "../errors/api-error";
 import { readEmailIntakeConfig, teamIntakeAddress } from "./config";
+import { replyTag } from "./intake-token";
 import { intakeOff } from "./team-intake";
 
 /** The requester of an emailed ticket: whoever wrote to the team last. */
@@ -107,7 +108,10 @@ export async function sendTicketReply(
   const config = readEmailIntakeConfig();
   if (!config) throw intakeOff();
   const [task] = await db
-    .select({ projectId: taskTable.projectId, token: emailIntakeTable.token })
+    .select({
+      projectId: taskTable.projectId,
+      tokenHash: emailIntakeTable.tokenHash,
+    })
     .from(taskTable)
     .leftJoin(
       emailIntakeTable,
@@ -116,7 +120,7 @@ export async function sendTicketReply(
     .where(eq(taskTable.id, taskId));
   if (!task)
     throw new ApiError(404, { message: "Task not found", code: "NOT_FOUND" });
-  if (!task.token)
+  if (!task.tokenHash)
     throw new ApiError(409, {
       message:
         "Email intake is off for this team, so replies have no address to come back to.",
@@ -133,11 +137,13 @@ export async function sendTicketReply(
   const subject = /^re:/i.test(requester.subject)
     ? requester.subject
     : `Re: ${requester.subject}`;
-  // The team token keeps a guessable key from giving a guessable Message-ID:
-  // replies thread onto these ids, so strangers must not know them.
+  // The secret token hash keeps a guessable key from giving a guessable
+  // Message-ID: replies thread onto these ids, so strangers must not know them.
   const messageId = idempotencyKey
     ? `<${createHash("sha256")
-        .update(JSON.stringify([task.token, taskId, userId, idempotencyKey]))
+        .update(
+          JSON.stringify([task.tokenHash, taskId, userId, idempotencyKey]),
+        )
         .digest("hex")
         .slice(0, 40)}@${config.domain}>`
     : `<${createId()}@${config.domain}>`;
@@ -173,7 +179,7 @@ export async function sendTicketReply(
     commentId = (await createComment(taskId, userId, content)).id;
     sent = await sendTicketReplyEmail({
       to: requester.address,
-      replyTo: teamIntakeAddress(config, task.token),
+      replyTo: teamIntakeAddress(config, replyTag(task.tokenHash)),
       subject,
       text: content,
       messageId,

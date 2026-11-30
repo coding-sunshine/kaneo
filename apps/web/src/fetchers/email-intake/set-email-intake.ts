@@ -1,7 +1,7 @@
 import { client } from "@kaneo/libs";
 import { HttpError } from "@/lib/http-error";
 
-/** Turns the team's email intake on (keeping its address) or off. */
+/** Turns the team's email intake on (keeping an existing address) or off. */
 async function setEmailIntake(projectId: string, enabled: boolean) {
   const route = client["email-intake"].project[":projectId"];
   const request = { param: { projectId } };

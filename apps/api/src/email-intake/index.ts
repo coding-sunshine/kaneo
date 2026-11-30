@@ -9,6 +9,7 @@ import { workspaceAccess } from "../utils/workspace-access-middleware";
 import {
   emailIntakeSchema,
   emailReplyBody,
+  emailReplyHeaders,
   emailReplySchema,
   emailThreadSchema,
   projectIdParam,
@@ -19,6 +20,7 @@ import {
   disableTeamIntake,
   enableTeamIntake,
   getTeamIntake,
+  rotateTeamIntake,
 } from "./team-intake";
 
 const tags = ["Email intake"];
@@ -31,7 +33,7 @@ const getRoute = createRoute({
   tags,
   summary: "Get a team's email intake",
   description:
-    "Whether the instance has an intake mailbox and the team's intake address. Mail to the address becomes a Triage ticket, so the address is shown only to people who can change the team.",
+    "Whether the instance has an intake mailbox and whether intake is on for the team. The address itself is not returned: it is shown once, when intake is turned on or the address is rotated.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["update"] }),
@@ -50,7 +52,7 @@ const enableRoute = createRoute({
   tags,
   summary: "Turn on a team's email intake",
   description:
-    "Give the team an intake address and a Triage status. Running it again keeps the current address.",
+    "Give the team an intake address and a Triage status. The response carries the address once; running it again keeps the address and returns null for it.",
   middleware: [
     workspaceAccess.fromProject("projectId"),
     requireWorkspacePermission({ project: ["update"] }),
@@ -61,6 +63,26 @@ const enableRoute = createRoute({
     403: noTeamAccess,
     404: errorResponse("Team not found"),
     409: errorResponse("This instance has no intake mailbox"),
+  },
+});
+
+const rotateRoute = createRoute({
+  method: "post",
+  operationId: "rotateEmailIntake",
+  path: "/project/{projectId}/rotate",
+  tags,
+  summary: "Rotate a team's intake address",
+  description:
+    "Replace the team's intake address and return the new one, once. Mail to the old address is no longer filed.",
+  middleware: [
+    workspaceAccess.fromProject("projectId"),
+    requireWorkspacePermission({ project: ["update"] }),
+  ] as const,
+  request: { params: projectIdParam },
+  responses: {
+    200: jsonResponse("The team's email intake", emailIntakeSchema),
+    403: noTeamAccess,
+    409: errorResponse("Email intake is off for the team or the instance"),
   },
 });
 
@@ -116,6 +138,7 @@ const replyRoute = createRoute({
   ] as const,
   request: {
     params: taskIdParam,
+    headers: emailReplyHeaders,
     body: {
       required: true,
       content: { "application/json": { schema: emailReplyBody } },
@@ -136,6 +159,9 @@ const emailIntake = apiRouter()
   )
   .openapi(enableRoute, async (c) =>
     c.json(await enableTeamIntake(c.req.valid("param").projectId), 200),
+  )
+  .openapi(rotateRoute, async (c) =>
+    c.json(await rotateTeamIntake(c.req.valid("param").projectId), 200),
   )
   .openapi(disableRoute, async (c) =>
     c.json(await disableTeamIntake(c.req.valid("param").projectId), 200),
@@ -159,7 +185,7 @@ const emailIntake = apiRouter()
         c.req.valid("param").taskId,
         c.get("userId"),
         c.req.valid("json").content,
-        c.req.header("idempotency-key")?.trim() || undefined,
+        c.req.valid("header")["idempotency-key"]?.trim() || undefined,
       ),
       200,
     ),

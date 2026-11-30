@@ -12669,6 +12669,9 @@
 								"prSummary": {
 									"type": "string"
 								},
+								"prRisk": {
+									"type": "string"
+								},
 								"threadTicket": {
 									"type": "string"
 								},
@@ -12688,6 +12691,7 @@
 								"triage",
 								"writing",
 								"prSummary",
+								"prRisk",
 								"threadTicket",
 								"decision",
 								"chatAssistant"
@@ -13442,6 +13446,15 @@
 								},
 								"failed": {
 									"type": "string"
+								},
+								"shownOnce": {
+									"type": "string"
+								},
+								"hidden": {
+									"type": "string"
+								},
+								"rotate": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -13455,7 +13468,10 @@
 								"copied",
 								"copyFailed",
 								"repliesOff",
-								"failed"
+								"failed",
+								"shownOnce",
+								"hidden",
+								"rotate"
 							]
 						},
 						"ai": {
@@ -20126,6 +20142,12 @@
 						"loadFailed": {
 							"type": "string"
 						},
+						"loadMore": {
+							"type": "string"
+						},
+						"loadingMore": {
+							"type": "string"
+						},
 						"deletedUser": {
 							"type": "string"
 						},
@@ -20144,6 +20166,8 @@
 						"noMatches",
 						"loading",
 						"loadFailed",
+						"loadMore",
+						"loadingMore",
 						"deletedUser",
 						"untitled",
 						"directMessage"
@@ -27636,14 +27660,30 @@
 								"quick": {
 									"type": "string"
 								},
+								"riskLow": {
+									"type": "string"
+								},
+								"riskMedium": {
+									"type": "string"
+								},
 								"riskHigh": {
 									"type": "string"
 								},
 								"riskVeryHigh": {
 									"type": "string"
+								},
+								"riskScoredByAi": {
+									"type": "string"
 								}
 							},
-							"required": ["quick", "riskHigh", "riskVeryHigh"]
+							"required": [
+								"quick",
+								"riskLow",
+								"riskMedium",
+								"riskHigh",
+								"riskVeryHigh",
+								"riskScoredByAi"
+							]
 						},
 						"count_one": {
 							"type": "string"

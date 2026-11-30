@@ -12,7 +12,7 @@ import { claimTaskNumber } from "../task/controllers/claim-task-numbers";
 import { nextTaskPosition } from "../task/controllers/next-task-position";
 import { ensureTriageColumn } from "../team-automation/ensure-triage-column";
 import { addressedTokens, type EmailIntakeConfig } from "./config";
-import { hashIntakeToken, sameIntakeToken } from "./intake-token";
+import { hashIntakeToken, replyTag } from "./intake-token";
 import { type ParsedEmail, parseEmail } from "./parse-email";
 import { stripQuotedReply } from "./strip-quoted-reply";
 
@@ -55,6 +55,34 @@ export function ingestOversizedEmail(
   return fileEmail({ ...parseEmail(headers), text }, headers, config);
 }
 
+/**
+ * Teams whose reply address (see replyTag) got the message as an answer to a
+ * reply the team sent. The tag must be the team's own: a reply's Message-ID
+ * alone does not let mail in through another team's address.
+ */
+async function answeredTeams(tags: string[], inReplyTo: string[]) {
+  if (inReplyTo.length === 0) return [];
+  const rows = await db
+    .selectDistinct({
+      projectId: emailIntakeTable.projectId,
+      tokenHash: emailIntakeTable.tokenHash,
+    })
+    .from(emailIntakeMessageTable)
+    .innerJoin(
+      emailIntakeTable,
+      eq(emailIntakeTable.projectId, emailIntakeMessageTable.projectId),
+    )
+    .where(
+      and(
+        eq(emailIntakeMessageTable.direction, "outbound"),
+        inArray(emailIntakeMessageTable.messageId, inReplyTo),
+      ),
+    );
+  return rows
+    .filter((row) => tags.includes(replyTag(row.tokenHash)))
+    .map((row) => row.projectId);
+}
+
 async function fileEmail(
   email: ParsedEmail,
   raw: Buffer,
@@ -66,23 +94,27 @@ async function fileEmail(
   const tokens = addressedTokens(config, email.recipients);
   if (tokens.length === 0) return result;
 
-  const rows = await db
-    .select({
-      projectId: emailIntakeTable.projectId,
-      token: emailIntakeTable.token,
-    })
+  // Only the token's hash is stored, so the lookup hashes what was sent to.
+  const teams = await db
+    .select({ projectId: emailIntakeTable.projectId })
     .from(emailIntakeTable)
     .where(inArray(emailIntakeTable.tokenHash, tokens.map(hashIntakeToken)));
-  const intakes = rows.filter((row) =>
-    tokens.some((token) => sameIntakeToken(row.token, token)),
-  );
+  const answered = await answeredTeams(tokens, email.inReplyTo);
+  const intakes = [
+    ...teams.map(({ projectId }) => ({ projectId, replyOnly: false })),
+    ...answered
+      .filter(
+        (projectId) => !teams.some((team) => team.projectId === projectId),
+      )
+      .map((projectId) => ({ projectId, replyOnly: true })),
+  ];
   const messageId =
     email.messageId ??
     `<${createHash("sha256").update(raw).digest("hex")}@missing-message-id>`;
   const from = email.from;
   const subject = email.subject.slice(0, MAX_TITLE);
 
-  for (const { projectId } of intakes) {
+  for (const { projectId, replyOnly } of intakes) {
     const [seen] = await db
       .select({ id: emailIntakeMessageTable.id })
       .from(emailIntakeMessageTable)
@@ -117,6 +149,8 @@ async function fileEmail(
           )
           .limit(1)
       : [];
+    // A reply address takes answers only and never opens a ticket.
+    if (!thread && replyOnly) continue;
     const record = {
       projectId,
       messageId,

@@ -3263,7 +3263,10 @@
 				"failed": "Could not change email intake",
 				"off": "Email intake is off on this instance. An administrator needs to add the intake mailbox settings on the server.",
 				"repliesOff": "This instance cannot send email yet, so replies from tickets will not be delivered until SMTP is set up.",
-				"title": "Email intake"
+				"title": "Email intake",
+				"hidden": "Intake is on. The address was shown once, when it was created, and can't be shown again. Rotate it to get a new address; the current one stops working.",
+				"rotate": "Rotate address",
+				"shownOnce": "Copy the address now. It is shown only this once."
 			},
 			"ai": {
 				"autoApply": "Apply AI triage suggestions automatically",
@@ -3348,7 +3351,8 @@
 				"threadTicket": "Tickets from threads",
 				"triage": "Triage suggestions",
 				"writing": "Writing help",
-				"chatAssistant": "Chat assistant"
+				"chatAssistant": "Chat assistant",
+				"prRisk": "Pull request risk scores"
 			},
 			"invalid": "Enter a whole number of tokens, or leave the field empty.",
 			"loadError": "AI usage could not be loaded.",
@@ -5081,7 +5085,9 @@
 			"search": "Search files",
 			"searchPlaceholder": "Search by file name",
 			"title": "Files",
-			"untitled": "Untitled"
+			"untitled": "Untitled",
+			"loadingMore": "Loading…",
+			"loadMore": "Load more"
 		}
 	},
 	"notifications": {
@@ -7245,7 +7251,10 @@
 			"chips": {
 				"quick": "Quick",
 				"riskHigh": "High risk",
-				"riskVeryHigh": "Very high risk"
+				"riskVeryHigh": "Very high risk",
+				"riskLow": "Low risk",
+				"riskMedium": "Medium risk",
+				"riskScoredByAi": "{{reason}}\nScored by AI"
 			},
 			"workMenu": {
 				"configure": "Configure coding tools…",

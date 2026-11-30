@@ -1,4 +1,5 @@
-import { and, eq } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, eq, sql } from "drizzle-orm";
 import {
   afterEach,
   beforeEach,
@@ -11,6 +12,7 @@ import db, { getDatabase, schema } from "../../apps/api/src/database";
 import {
   emailIntakeFailureTable,
   emailIntakeMessageTable,
+  emailIntakeTable,
 } from "../../apps/api/src/database/schema";
 import { createFakePop3Server } from "../../apps/api/src/email-intake/fake-pop3-server";
 import { pollIntakeMailbox } from "../../apps/api/src/email-intake/poll-intake-mailbox";
@@ -181,6 +183,7 @@ describe("API integration: email intake", () => {
     expect(await read.json()).toEqual({
       available: false,
       repliesAvailable: false,
+      enabled: false,
       address: null,
     });
     const enabled = await w.as(w.owner).send("PUT", `/project/${w.project.id}`);
@@ -201,8 +204,9 @@ describe("API integration: email intake", () => {
     const w = await world();
     const address = await enable(w);
     expect(address).toMatch(/^help\+[0-9a-f]{32}@intake\.example\.test$/);
-    // Turning it on again keeps the address.
-    expect(await enable(w)).toBe(address);
+    // Turning it on again keeps the address but does not show it again.
+    const again = await w.as(w.owner).send("PUT", `/project/${w.project.id}`);
+    expect(await again.json()).toMatchObject({ enabled: true, address: null });
 
     const unrelated = mail(
       ["From: app@example.test", "To: someone@example.test", "Subject: Reset"],
@@ -257,9 +261,13 @@ describe("API integration: email intake", () => {
     expect(reply.status).toBe(200);
     expect(sentTicketReplies).toHaveLength(1);
     const sent = sentTicketReplies[0];
+    expect(sent?.replyTo).not.toBe(address);
     expect(sent).toMatchObject({
       to: "sam@example.test",
-      replyTo: address,
+      // A reply-only address: the team address is not stored to send it.
+      replyTo: expect.stringMatching(
+        /^help\+[0-9a-f]{32}@intake\.example\.test$/,
+      ),
       subject: "Re: Printer is on fire",
       text: "Unplug it.",
       inReplyTo: "<first@example.test>",
@@ -282,7 +290,7 @@ describe("API integration: email intake", () => {
     const answer = mail(
       [
         "From: Sam Requester <sam@example.test>",
-        `To: ${address}`,
+        `To: ${sent?.replyTo}`,
         "Subject: Re: Printer is on fire",
         "Message-ID: <second@example.test>",
         `In-Reply-To: ${sent?.messageId}`,
@@ -400,6 +408,8 @@ describe("API integration: email intake", () => {
     const outsider = await createWorkspaceMember({ role: "owner" });
     const path = `/project/${w.project.id}`;
 
+    const rotate = `${path}/rotate`;
+
     expect((await w.as(viewer).send("PUT", path)).status).toBe(403);
     expect((await w.as(member).send("PUT", path)).status).toBe(403);
     await enable(w);
@@ -407,6 +417,8 @@ describe("API integration: email intake", () => {
       expect((await w.as(viewer).send(method, path)).status).toBe(403);
       expect((await w.as(member).send(method, path)).status).toBe(403);
     }
+    expect((await w.as(viewer).send("POST", rotate)).status).toBe(403);
+    expect((await w.as(member).send("POST", rotate)).status).toBe(403);
 
     // A guest of the team is held to the guest limits whatever their role.
     const guest = await addWorkspaceMember(w.workspaceId, "admin");
@@ -417,6 +429,7 @@ describe("API integration: email intake", () => {
       .where(eq(schema.workspaceMemberAccessTable.userId, guest.id));
     for (const method of ["GET", "PUT", "DELETE"])
       expect((await w.as(guest).send(method, path)).status).toBe(403);
+    expect((await w.as(guest).send("POST", rotate)).status).toBe(403);
 
     // Anyone kept out of the team, member or manager, is refused with the
     // answer for a team that does not exist (the repo's hidden-team rule).
@@ -435,13 +448,141 @@ describe("API integration: email intake", () => {
         expect(hidden.status).toBe(unknown.status);
         expect(await hidden.json()).toEqual(await unknown.json());
       }
+      const hidden = await w.as(restricted).send("POST", rotate);
+      const unknown = await w
+        .as(restricted)
+        .send("POST", "/project/no-such-team/rotate");
+      expect(hidden.status).toBe(404);
+      expect(await hidden.json()).toEqual(await unknown.json());
     }
 
     expect((await w.as(outsider.user).get(path)).status).toBe(404);
     expect((await w.as(outsider.user).send("PUT", path)).status).toBe(404);
+    expect((await w.as(outsider.user).send("POST", rotate)).status).toBe(404);
     expect(await (await w.as(w.owner).get(path)).json()).toMatchObject({
-      address: expect.stringMatching(/^help\+[0-9a-f]{32}@/),
+      enabled: true,
+      address: null,
     });
+  });
+
+  it("stores only the token's hash and shows the address once, on turning on or rotating", async () => {
+    turnOnMailbox();
+    const w = await world();
+    const path = `/project/${w.project.id}`;
+    const columns = await db.execute(
+      sql`select column_name from information_schema.columns where table_name = 'email_intake'`,
+    );
+    expect(columns.rows.map((row) => row.column_name)).not.toContain("token");
+
+    expect((await w.as(w.owner).send("POST", `${path}/rotate`)).status).toBe(
+      409,
+    );
+    const first = await enable(w);
+    const token = first.slice("help+".length, first.indexOf("@"));
+    const [row] = await db
+      .select()
+      .from(emailIntakeTable)
+      .where(eq(emailIntakeTable.projectId, w.project.id));
+    expect(row?.tokenHash).toBe(
+      createHash("sha256").update(token).digest("hex"),
+    );
+    expect(JSON.stringify(row)).not.toContain(token);
+    expect(await (await w.as(w.owner).get(path)).json()).toMatchObject({
+      enabled: true,
+      address: null,
+    });
+
+    const rotated = await w.as(w.owner).send("POST", `${path}/rotate`);
+    expect(rotated.status).toBe(200);
+    const { address: second } = (await rotated.json()) as { address: string };
+    expect(second).toMatch(/^help\+[0-9a-f]{32}@intake\.example\.test$/);
+    expect(second).not.toBe(first);
+    expect(await (await w.as(w.owner).get(path)).json()).toMatchObject({
+      enabled: true,
+      address: null,
+    });
+
+    // Mail is matched by hashing the token it was sent to.
+    await mailbox([
+      mail(["From: sam@example.test", `To: ${first}`, "Subject: Old"], "x"),
+      mail(["From: sam@example.test", `To: ${second}`, "Subject: New"], "y"),
+    ]);
+    await pollIntakeMailbox();
+    expect((await tasksOf(w.project.id)).map((task) => task.title)).toEqual([
+      "New",
+    ]);
+  });
+
+  it("files mail to a reply address only as an answer to its own team's reply", async () => {
+    turnOnMailbox();
+    const w = await world();
+    const ticket = await emailedTicket(w, await enable(w));
+    const { project: other } = await createProjectFixture({
+      workspaceId: w.workspaceId,
+      slug: "ops",
+    });
+    await w.as(w.owner).send("PUT", `/project/${other.id}`);
+    await w
+      .as(w.owner)
+      .send("POST", `/task/${ticket.id}/reply`, { content: "On it." });
+    const sent = sentTicketReplies[0];
+    if (!sent) throw new Error("The reply was not sent");
+    const [otherTask] = await db
+      .insert(schema.taskTable)
+      .values({
+        projectId: other.id,
+        title: "Ops ticket",
+        status: "triage",
+        number: 1,
+        position: 1,
+      })
+      .returning();
+    await db.insert(emailIntakeMessageTable).values({
+      projectId: other.id,
+      taskId: otherTask?.id ?? "",
+      messageId: "<ops-reply@intake.example.test>",
+      direction: "outbound",
+      address: "sam@example.test",
+      subject: "Re: Ops",
+    });
+
+    const toReplyAddress = (id: string, inReplyTo?: string) =>
+      mail(
+        [
+          "From: sam@example.test",
+          `To: ${sent.replyTo}`,
+          "Subject: Re: Help",
+          `Message-ID: <${id}@example.test>`,
+          ...(inReplyTo ? [`In-Reply-To: ${inReplyTo}`] : []),
+        ],
+        id,
+      );
+    await mailbox([
+      // Not an answer: the reply address never opens a ticket.
+      toReplyAddress("fresh"),
+      // Another team's reply through this team's reply address.
+      toReplyAddress("crossed", "<ops-reply@intake.example.test>"),
+      toReplyAddress("answer", sent.messageId),
+    ]);
+    await pollIntakeMailbox();
+    expect((await tasksOf(w.project.id)).map((task) => task.id)).toEqual([
+      ticket.id,
+    ]);
+    expect(await commentsOn(otherTask?.id ?? "")).toEqual([]);
+    const answers = (await commentsOn(ticket.id)).filter(
+      (row) => row.externalSource === "email",
+    );
+    expect(answers.map((row) => row.content)).toEqual(["answer"]);
+
+    // Turned off, the team's reply address files nothing.
+    await w.as(w.owner).send("DELETE", `/project/${w.project.id}`);
+    await mailbox([toReplyAddress("late", sent.messageId)]);
+    await pollIntakeMailbox();
+    expect(
+      (await commentsOn(ticket.id)).filter(
+        (row) => row.externalSource === "email",
+      ),
+    ).toHaveLength(1);
   });
 
   it("threads a reply only onto a Message-ID this server sent", async () => {

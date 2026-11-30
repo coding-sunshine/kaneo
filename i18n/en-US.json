@@ -3110,6 +3110,7 @@
 				"triage": "Triage suggestions",
 				"writing": "Writing help",
 				"prSummary": "Pull request summaries",
+				"prRisk": "Pull request risk scores",
 				"threadTicket": "Tickets from threads",
 				"decision": "Decisions from threads",
 				"chatAssistant": "Chat assistant"
@@ -3294,7 +3295,10 @@
 				"copied": "Address copied",
 				"copyFailed": "Could not copy the address",
 				"repliesOff": "This instance cannot send email yet, so replies from tickets will not be delivered until SMTP is set up.",
-				"failed": "Could not change email intake"
+				"failed": "Could not change email intake",
+				"shownOnce": "Copy the address now. It is shown only this once.",
+				"hidden": "Intake is on. The address was shown once, when it was created, and can't be shown again. Rotate it to get a new address; the current one stops working.",
+				"rotate": "Rotate address"
 			},
 			"ai": {
 				"autoApply": "Apply AI triage suggestions automatically",
@@ -4911,6 +4915,8 @@
 			"noMatches": "No file names contain “{{query}}”.",
 			"loading": "Loading files…",
 			"loadFailed": "Files could not be loaded.",
+			"loadMore": "Load more",
+			"loadingMore": "Loading…",
 			"deletedUser": "Deleted user",
 			"untitled": "Untitled",
 			"directMessage": "Direct message"
@@ -6648,8 +6654,11 @@
 			},
 			"chips": {
 				"quick": "Quick",
+				"riskLow": "Low risk",
+				"riskMedium": "Medium risk",
 				"riskHigh": "High risk",
-				"riskVeryHigh": "Very high risk"
+				"riskVeryHigh": "Very high risk",
+				"riskScoredByAi": "{{reason}}\nScored by AI"
 			},
 			"count_one": "{{count}} review",
 			"count_other": "{{count}} reviews",

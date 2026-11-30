@@ -74,7 +74,39 @@ describe("TaskEmailReply", () => {
       screen.getByRole("button", { name: "tasks:detail.emailReply.send" }),
     );
     await waitFor(() =>
-      expect(state.reply).toHaveBeenCalledWith("task-1", "Unplug it."),
+      expect(state.reply).toHaveBeenCalledWith(
+        "task-1",
+        "Unplug it.",
+        expect.stringMatching(/^[0-9a-f]{32}$/),
+      ),
     );
+  });
+
+  it("retries a failed submit with its key and gives the next reply a new one", async () => {
+    state.thread = { address: "sam@example.test", name: null, subject: "Hi" };
+    state.reply
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({ to: "sam@example.test", commentId: "c1" });
+    show();
+    const box = screen.getByLabelText(
+      "tasks:detail.emailReply.label sam@example.test",
+    );
+    const sendButton = screen.getByRole("button", {
+      name: "tasks:detail.emailReply.send",
+    });
+    fireEvent.change(box, { target: { value: "Unplug it." } });
+    fireEvent.click(sendButton);
+    await waitFor(() => expect(state.reply).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sendButton).toHaveProperty("disabled", false));
+    fireEvent.click(sendButton);
+    await waitFor(() => expect(state.reply).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(box).toHaveProperty("value", ""));
+
+    fireEvent.change(box, { target: { value: "Thanks." } });
+    fireEvent.click(sendButton);
+    await waitFor(() => expect(state.reply).toHaveBeenCalledTimes(3));
+    const keys = state.reply.mock.calls.map((call) => call[2]);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 });

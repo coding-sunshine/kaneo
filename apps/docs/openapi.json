@@ -3063,17 +3063,22 @@
             "type": "boolean",
             "description": "Whether this instance can send email (SMTP) for replies."
           },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether intake is on for the team."
+          },
           "address": {
             "type": [
               "string",
               "null"
             ],
-            "description": "The team's intake address, or null when intake is off for the team."
+            "description": "The team's intake address. Only its hash is stored, so the address is returned once: by the call that turns intake on or rotates the address. Every other response has null."
           }
         },
         "required": [
           "available",
           "repliesAvailable",
+          "enabled",
           "address"
         ]
       },
@@ -29397,7 +29402,7 @@
           "Email intake"
         ],
         "summary": "Get a team's email intake",
-        "description": "Whether the instance has an intake mailbox and the team's intake address. Mail to the address becomes a Triage ticket, so the address is shown only to people who can change the team.",
+        "description": "Whether the instance has an intake mailbox and whether intake is on for the team. The address itself is not returned: it is shown once, when intake is turned on or the address is rotated.",
         "parameters": [
           {
             "schema": {
@@ -29450,7 +29455,7 @@
           "Email intake"
         ],
         "summary": "Turn on a team's email intake",
-        "description": "Give the team an intake address and a Triage status. Running it again keeps the current address.",
+        "description": "Give the team an intake address and a Triage status. The response carries the address once; running it again keeps the address and returns null for it.",
         "parameters": [
           {
             "schema": {
@@ -29571,6 +29576,71 @@
         }
       }
     },
+    "/email-intake/project/{projectId}/rotate": {
+      "post": {
+        "operationId": "rotateEmailIntake",
+        "tags": [
+          "Email intake"
+        ],
+        "summary": "Rotate a team's intake address",
+        "description": "Replace the team's intake address and return the new one, once. Mail to the old address is no longer filed.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The team's email intake",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailIntake"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing permission for this team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email intake is off for the team or the instance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
     "/email-intake/task/{taskId}": {
       "get": {
         "operationId": "getTicketEmailThread",
@@ -29642,6 +29712,16 @@
             "required": true,
             "name": "taskId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Any string, one per reply the user submits. Retrying with the same key, text and sender sends the email once and returns the first answer."
+            },
+            "required": false,
+            "description": "Any string, one per reply the user submits. Retrying with the same key, text and sender sends the email once and returns the first answer.",
+            "name": "idempotency-key",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -42954,6 +43034,16 @@
               }
             }
           },
+          "413": {
+            "description": "The state would pass its size cap even when compacted (COEDIT_TOO_LARGE): nothing was stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
@@ -55023,6 +55113,29 @@
                             "minimum": 1,
                             "maximum": 4
                           },
+                          "aiRisk": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "level": {
+                                "type": "string",
+                                "enum": [
+                                  "low",
+                                  "medium",
+                                  "high"
+                                ]
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "level",
+                              "reason"
+                            ]
+                          },
                           "reviewedBy": {
                             "type": "array",
                             "items": {
@@ -55355,6 +55468,29 @@
                             "minimum": 1,
                             "maximum": 4
                           },
+                          "aiRisk": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "level": {
+                                "type": "string",
+                                "enum": [
+                                  "low",
+                                  "medium",
+                                  "high"
+                                ]
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "level",
+                              "reason"
+                            ]
+                          },
                           "reviewedBy": {
                             "type": "array",
                             "items": {
@@ -55686,6 +55822,29 @@
                             ],
                             "minimum": 1,
                             "maximum": 4
+                          },
+                          "aiRisk": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "level": {
+                                "type": "string",
+                                "enum": [
+                                  "low",
+                                  "medium",
+                                  "high"
+                                ]
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "level",
+                              "reason"
+                            ]
                           },
                           "reviewedBy": {
                             "type": "array",
