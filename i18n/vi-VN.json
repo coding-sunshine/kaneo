@@ -2043,28 +2043,28 @@
 			"webhookEvents": "Bật các sự kiện push, issue, comment và merge request."
 		},
 		"calendarFeeds": {
-			"title": "Calendar feeds",
+			"title": "Nguồn cấp lịch",
 			"subtitle": "Subscribe to scheduled project tasks in your calendar app.",
 			"labels": "Chỉ bao gồm nhãn",
 			"selectLabels": "Thêm nhãn",
-			"noLabels": "No labels found.",
-			"timeZoneHint": "All-day dates use {{timeZone}}.",
+			"noLabels": "Không tìm thấy nhãn nào.",
+			"timeZoneHint": "Các ngày cả ngày dùng múi giờ {{timeZone}}.",
 			"accessHint": "Anyone with a feed link can read the matching task titles, descriptions, and dates. Revoke a link to stop future access.",
-			"create": "Create feed",
-			"creating": "Creating…",
-			"created": "Calendar feed created.",
-			"createError": "Could not create the calendar feed.",
+			"create": "Tạo nguồn cấp",
+			"creating": "Đang tạo…",
+			"created": "Đã tạo nguồn cấp lịch.",
+			"createError": "Không thể tạo nguồn cấp lịch.",
 			"activeFeeds": "Nguồn cấp",
 			"allScheduledTasks": "Tất cả công việc đã lên lịch",
 			"subscribeHint": "Thêm liên kết vào ứng dụng lịch dưới dạng đăng ký. Cập nhật sẽ xuất hiện khi ứng dụng làm mới nguồn cấp.",
-			"copy": "Copy link",
-			"copyError": "Could not copy the link. Select the URL and copy it manually.",
-			"revoke": "Revoke",
-			"revoked": "Calendar feed revoked.",
-			"revokeError": "Could not revoke the calendar feed.",
-			"loadError": "Could not load calendar feeds or labels. Please try again.",
-			"deletedLabel": "Deleted label",
-			"permissionRequired": "You need project-sharing permission to manage calendar feeds.",
+			"copy": "Sao chép liên kết",
+			"copyError": "Không thể sao chép liên kết. Hãy chọn URL và sao chép thủ công.",
+			"revoke": "Thu hồi",
+			"revoked": "Đã thu hồi nguồn cấp lịch.",
+			"revokeError": "Không thể thu hồi nguồn cấp lịch.",
+			"loadError": "Không thể tải nguồn cấp lịch hoặc nhãn. Vui lòng thử lại.",
+			"deletedLabel": "Nhãn đã xóa",
+			"permissionRequired": "Bạn cần quyền chia sẻ dự án để quản lý nguồn cấp lịch.",
 			"copiedLabel": "Đã sao chép",
 			"dialogDescription": "Các công việc có ngày bắt đầu hoặc ngày đến hạn sẽ xuất hiện trong nguồn cấp.",
 			"dialogTitle": "Nguồn cấp lịch mới",
@@ -3345,37 +3345,37 @@
 			"title": "AI"
 		},
 		"calendarSync": {
-			"accountsDescription": "A connection belongs to you alone. Nobody else in your workspaces can see your calendar.",
-			"accountsTitle": "Calendars",
-			"connect": "Connect",
-			"connected": "Connected",
-			"connectedNoEmail": "Connected account",
+			"accountsDescription": "Kết nối này chỉ thuộc về bạn. Không ai khác trong không gian làm việc của bạn có thể xem lịch của bạn.",
+			"accountsTitle": "Lịch",
+			"connect": "Kết nối",
+			"connected": "Đã kết nối",
+			"connectedNoEmail": "Tài khoản đã kết nối",
 			"descriptions": {
-				"google": "Syncs with the main calendar of a Google account.",
-				"microsoft": "Syncs with the calendar of a Microsoft 365 or Outlook.com account."
+				"google": "Đồng bộ với lịch chính của tài khoản Google.",
+				"microsoft": "Đồng bộ với lịch của tài khoản Microsoft 365 hoặc Outlook.com."
 			},
-			"disconnect": "Disconnect",
-			"disconnected": "Calendar disconnected",
-			"dueDatesTitle": "Due dates",
-			"howItWorks": "Events from your calendar show up on each team's calendar view. Due dates of issues assigned to you go into your calendar as all-day events.",
-			"loadFailed": "Couldn't load your calendar connections.",
-			"navLabel": "Calendar",
-			"needsReconnect": "Reconnect needed",
-			"needsReconnectDescription": "The calendar stopped accepting access. Reconnect to keep syncing.",
-			"notConfigured": "Not set up on this server yet. An administrator has to add the OAuth keys first.",
-			"pageTitle": "Calendar",
+			"disconnect": "Ngắt kết nối",
+			"disconnected": "Đã ngắt kết nối lịch",
+			"dueDatesTitle": "Ngày đến hạn",
+			"howItWorks": "Sự kiện từ lịch của bạn hiển thị trong chế độ xem lịch của từng nhóm. Ngày đến hạn của các công việc được giao cho bạn sẽ được thêm vào lịch dưới dạng sự kiện cả ngày.",
+			"loadFailed": "Không thể tải các kết nối lịch của bạn.",
+			"navLabel": "Lịch",
+			"needsReconnect": "Cần kết nối lại",
+			"needsReconnectDescription": "Lịch đã ngừng chấp nhận quyền truy cập. Hãy kết nối lại để tiếp tục đồng bộ.",
+			"notConfigured": "Chưa được thiết lập trên máy chủ này. Quản trị viên cần thêm khóa OAuth trước.",
+			"pageTitle": "Lịch",
 			"providers": {
 				"google": "Google Calendar",
-				"microsoft": "Outlook calendar"
+				"microsoft": "Lịch Outlook"
 			},
-			"reconnect": "Reconnect",
-			"subtitle": "Connect your Google or Microsoft calendar.",
-			"synced_one": "{{count}} issue is in your calendar",
-			"synced_other": "{{count}} issues are in your calendar",
-			"syncNow": "Sync due dates",
-			"syncNowAction": "Sync now",
-			"syncNowDescription": "Adds due dates from the past 30 days onward that aren't in your calendar yet.",
-			"title": "Calendar"
+			"reconnect": "Kết nối lại",
+			"subtitle": "Kết nối lịch Google hoặc Microsoft của bạn.",
+			"synced_one": "{{count}} công việc có trong lịch của bạn",
+			"synced_other": "{{count}} công việc có trong lịch của bạn",
+			"syncNow": "Đồng bộ ngày đến hạn",
+			"syncNowAction": "Đồng bộ ngay",
+			"syncNowDescription": "Thêm các ngày đến hạn từ 30 ngày trước trở đi mà chưa có trong lịch của bạn.",
+			"title": "Lịch"
 		},
 		"peopleProfile": {
 			"department": "Team",
@@ -4393,7 +4393,7 @@
 				"restoreLabel": "Restore {{name}}: {{value}}",
 				"showDismissed_other": "Show {{count}} dismissed",
 				"title": "Found in issues",
-				"showDismissed_one": "Show {{count}} dismissed"
+				"showDismissed_one": "Hiện {{count}} mục đã bỏ qua"
 			},
 			"replaceIntent": {
 				"hidden": "a document you cannot open",
@@ -4547,12 +4547,12 @@
 				"working": "Writing…"
 			},
 			"meetingNotes": {
-				"accept_one": "Accept {{count}} ticket",
+				"accept_one": "Chấp nhận {{count}} ticket",
 				"accept_other": "Accept {{count}} tickets",
 				"actionItems": "Proposed tickets",
 				"audio": "Or add a recording",
 				"audioOff": "Speech to text is off on this server. Paste the transcript as text instead.",
-				"created_one": "{{count}} ticket created",
+				"created_one": "Đã tạo {{count}} ticket",
 				"created_other": "{{count}} tickets created",
 				"decisions": "Decisions",
 				"description": "Paste a transcript or add a recording. You get decisions and proposed tickets, each with the words it came from. Nothing is created until you accept.",
@@ -4840,7 +4840,7 @@
 			"createTicketWithAi": "Create ticket with AI",
 			"extractDecision": "Extract decision",
 			"reply": "Reply",
-			"replyCount_one": "{{count}} reply",
+			"replyCount_one": "{{count}} phản hồi",
 			"replyCount_other": "{{count}} replies",
 			"replyLabel": "Reply in thread",
 			"replyPlaceholder": "Reply…",
@@ -4861,7 +4861,7 @@
 			"typingTwo": "{{first}} and {{second}} are typing…",
 			"skills": {
 				"cap": "Monthly token cap (optional)",
-				"capValue_one": "Cap {{count}} token",
+				"capValue_one": "Giới hạn {{count}} token",
 				"capValue_other": "Cap {{count}} tokens",
 				"delete": "Delete /{{name}}",
 				"description": "Save a prompt as a skill and run it with /name in any channel. Only you see your skills and their answers.",
@@ -5871,32 +5871,32 @@
 			"today": "Hôm nay",
 			"loadError": "Không thể tải công việc.",
 			"noTasksThisMonth": "Không có gì được lên lịch trong tháng này",
-			"allDay": "All day",
+			"allDay": "Cả ngày",
 			"createEvent": {
 				"addMeeting": {
-					"google": "Add a Google Meet link",
-					"microsoft": "Add a Microsoft Teams meeting"
+					"google": "Thêm liên kết Google Meet",
+					"microsoft": "Thêm cuộc họp Microsoft Teams"
 				},
-				"allDay": "All day",
-				"calendar": "Calendar",
-				"create": "Create event",
-				"created": "Event added to your calendar",
-				"date": "Date",
-				"endTime": "Ends",
-				"eventTitle": "Title",
-				"invalid": "Give the event a title and an end time after its start.",
-				"meetingUrl": "Or paste a meeting link",
+				"allDay": "Cả ngày",
+				"calendar": "Lịch",
+				"create": "Tạo sự kiện",
+				"created": "Đã thêm sự kiện vào lịch của bạn",
+				"date": "Ngày",
+				"endTime": "Kết thúc",
+				"eventTitle": "Tiêu đề",
+				"invalid": "Hãy đặt tiêu đề cho sự kiện và giờ kết thúc sau giờ bắt đầu.",
+				"meetingUrl": "Hoặc dán liên kết cuộc họp",
 				"meetingUrlPlaceholder": "https://",
-				"startTime": "Starts",
-				"title": "New calendar event",
-				"titlePlaceholder": "What's it about?"
+				"startTime": "Bắt đầu",
+				"title": "Sự kiện lịch mới",
+				"titlePlaceholder": "Nội dung là gì?"
 			},
-			"eventAriaLabel": "{{title}}, {{time}}: open in your calendar",
-			"eventsUnavailable": "Some calendar events couldn't load. Reconnect the calendar in Settings.",
-			"joinMeeting": "Join meeting",
-			"moreEvents": "+{{count}} more",
-			"newEvent": "New event",
-			"untitledEvent": "Untitled event"
+			"eventAriaLabel": "{{title}}, {{time}}: mở trong lịch của bạn",
+			"eventsUnavailable": "Một số sự kiện lịch không tải được. Hãy kết nối lại lịch trong Cài đặt.",
+			"joinMeeting": "Tham gia cuộc họp",
+			"moreEvents": "+{{count}} nữa",
+			"newEvent": "Sự kiện mới",
+			"untitledEvent": "Sự kiện chưa đặt tên"
 		},
 		"descriptionSearchLoading": "Searching full descriptions…",
 		"descriptionSearchError": "Description search failed. Results may be incomplete.",
@@ -6120,7 +6120,7 @@
 				},
 				"reviewWait": {
 					"empty": "Nothing is waiting for review.",
-					"summary_one": "{{count}} issue in review. Median wait {{median}} days, longest {{longest}} days.",
+					"summary_one": "{{count}} công việc đang xem xét. Thời gian chờ trung vị {{median}} ngày, lâu nhất {{longest}} ngày.",
 					"summary_other": "{{count}} issues in review. Median wait {{median}} days, longest {{longest}} days.",
 					"title": "Review wait"
 				},
@@ -6128,7 +6128,7 @@
 					"completed": "Completed",
 					"rollingMedian": "4-week rolling median",
 					"title": "Weekly throughput",
-					"week_one": "Week of {{week}}: {{count}} completed, rolling median {{median}}",
+					"week_one": "Tuần {{week}}: hoàn thành {{count}}, trung vị trượt {{median}}",
 					"week_other": "Week of {{week}}: {{count}} completed, rolling median {{median}}"
 				},
 				"title": "Team report"
@@ -6361,7 +6361,7 @@
 				"assigned_other": "{{count}} assigned to you",
 				"title": "Up next",
 				"viewAll": "View all",
-				"assigned_one": "{{count}} assigned to you",
+				"assigned_one": "{{count}} được giao cho bạn",
 				"reasons": {
 					"blocked": "Blocked by {{issues}}",
 					"cycle": "In the current cycle",
@@ -6374,7 +6374,7 @@
 			"week": {
 				"more_other": "+{{count}} more",
 				"truncated": "The week preview includes only the first {{shown}} of {{total}} assigned tasks.",
-				"more_one": "+{{count}} more"
+				"more_one": "+{{count}} nữa"
 			},
 			"doneThisWeek": {
 				"empty": "Nothing finished yet this week.",
@@ -6396,7 +6396,7 @@
 			},
 			"catchUp": {
 				"empty": "Nothing new in this window.",
-				"hours_one": "{{count}} hour",
+				"hours_one": "{{count}} giờ",
 				"hours_other": "{{count}} hours",
 				"includeDirectMessages": "Include my direct messages",
 				"open": "Catch up",
@@ -6694,7 +6694,7 @@
 				"showDrafts": "Show drafts",
 				"showSnoozed": "Show snoozed reviews",
 				"subGrouping": "Sub-grouping",
-				"badgeCountSelected_one": "{{count, number}} selected"
+				"badgeCountSelected_one": "Đã chọn {{count, number}}"
 			},
 			"empty": {
 				"description": "Pull requests you created or are asked to review show up here. If you expect to see some, check that the {{appName}} GitHub App is installed on those repositories.",
@@ -7087,7 +7087,7 @@
 				"list": "List",
 				"timeline": "Timeline"
 			},
-			"updateAge_one": "{{count}} day",
+			"updateAge_one": "{{count}} ngày",
 			"updateAge_other": "{{count}} days"
 		},
 		"initiative": {
