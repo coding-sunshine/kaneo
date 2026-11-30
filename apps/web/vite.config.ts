@@ -161,8 +161,13 @@ export default defineConfig({
             },
             // Code shared by lazy routes, grouped by the routes that use it;
             // a group too small to be worth a request joins its neighbour.
+            // Shiki grammars import each other (cpp embeds glsl and regexp);
+            // merged into shared groups they ran before their imports and
+            // crashed the app on load ("t is not iterable").
             {
               name: "shared",
+              test: (id: string) =>
+                !/[\\/]@shikijs[\\/](langs|themes)[\\/]/.test(id),
               minShareCount: 2,
               entriesAware: true,
               entriesAwareMergeThreshold: 20_000,
