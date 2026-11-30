@@ -886,6 +886,13 @@ describe("private teams: loops", () => {
 });
 
 describe("private teams: loops listed and opened", () => {
+  // Loop routes answer 404 while AI is off, so the test needs a stand-in key.
+  beforeEach(() => {
+    vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
   const post = (user: User, projectId?: string) =>
     world.as(user)(
       "/loop",
