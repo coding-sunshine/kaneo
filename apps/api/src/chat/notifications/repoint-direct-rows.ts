@@ -1,4 +1,4 @@
-import { inArray, notInArray, sql } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type db from "../../database";
 import {
@@ -11,9 +11,10 @@ import { commentPreview } from "../../utils/comment-preview";
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
- * Before messages are deleted: an unread direct message row that shows one of
- * them moves to the newest earlier message of its run that the recipient has
- * not read in the channel, counting one fewer. With none left, the row goes.
+ * Before messages are deleted: an unread direct message row whose run holds
+ * one of them counts the run without them, and a row that shows one moves to
+ * the newest message of its run left that the recipient has not read in the
+ * channel. With none left, the row goes.
  * Returns the rows it changed or removed, to announce once committed.
  */
 export async function repointDirectRows(
@@ -30,7 +31,7 @@ export async function repointDirectRows(
   const shown = alias(chatMessageTable, "shown_message");
   const kept = alias(chatMessageTable, "kept_message");
   const member = chatChannelMemberTable;
-  // The run holds `count` messages, the shown one among them.
+  // The run is the newest `count` unread messages of the sender up to the shown one.
   const { rows } = await tx.execute<{
     id: string;
     userId: string;
@@ -38,19 +39,23 @@ export async function repointDirectRows(
     nextBody: string | null;
     remaining: number | null;
   }>(sql`
-    select ${n.id} as "id", ${n.userId} as "userId", next.id as "nextId",
-      next.body as "nextBody", next.remaining::int as "remaining"
+    select ${n.id} as "id", ${n.userId} as "userId", run.next_id as "nextId",
+      run.next_body as "nextBody", run.remaining::int as "remaining"
     from ${n}
     join ${chatMessageTable} ${shown} on ${shown.id} = ${n.resourceId}
-    left join lateral (
-      select run.id, run.body, count(*) over () as remaining
+    cross join lateral (
+      select
+        count(*) filter (where not r.gone) as remaining,
+        coalesce(bool_or(r.gone), false) as hit,
+        (array_agg(r.id order by r.created_at desc) filter (where not r.gone))[1] as next_id,
+        (array_agg(r.body order by r.created_at desc) filter (where not r.gone))[1] as next_body
       from (
-        select ${kept.id} as id, ${kept.body} as body, ${kept.createdAt} as created_at
+        select ${kept.id} as id, ${kept.body} as body, ${kept.createdAt} as created_at,
+          ${inArray(kept.id, messageIds)} as gone
         from ${chatMessageTable} ${kept}
         where ${kept.channelId} = ${shown.channelId}
           and ${kept.userId} = ${shown.userId}
           and ${kept.createdAt} <= ${shown.createdAt}
-          and ${notInArray(kept.id, messageIds)}
           and not exists (
             select 1 from ${member}
             where ${member.channelId} = ${kept.channelId}
@@ -58,12 +63,11 @@ export async function repointDirectRows(
               and ${member.lastReadAt} >= ${kept.createdAt}
           )
         order by ${kept.createdAt} desc
-        limit greatest(coalesce((${n.eventData}->>'count')::int, 1) - 1, 0)
-      ) run
-      order by run.created_at desc
-      limit 1
-    ) next on true
-    where ${inArray(n.resourceId, messageIds)}
+        limit greatest(coalesce((${n.eventData}->>'count')::int, 1), 1)
+      ) r
+    ) run
+    where ${shown.channelId} = ${channelId}
+      and run.hit
       and ${n.type} = 'chat_direct_message'
       and ${n.resourceType} = 'chat_message'
       and ${n.isRead} is not true

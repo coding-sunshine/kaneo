@@ -13,8 +13,8 @@ import { loadOwnMessage } from "./load-message";
 
 // A hard delete: rows keyed to the message cascade with it, and the stored
 // objects of its files are queued for cleanup in the same transaction. The
-// first message of a thread takes its replies with it. Inbox rows that show a
-// deleted direct message move to the run's newest message left.
+// first message of a thread takes its replies with it. Inbox rows whose run
+// holds a deleted direct message count one fewer and show the newest one left.
 export async function deleteMessage(
   workspaceId: string,
   channelId: string,

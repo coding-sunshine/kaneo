@@ -377,6 +377,29 @@ describe("API integration: chat notification cost", () => {
     });
   });
 
+  it("counts one fewer when an older unread message of the run is deleted", async () => {
+    const { author, reader, remove, post, openDirect } = await setup();
+    const direct = await openDirect(author, [reader]);
+    const first = await post(direct.id, "first");
+    const second = await post(direct.id, "second");
+    const third = await post(direct.id, "third");
+
+    await remove(direct.id, first.id);
+    let rows = await rowsFor(reader.user.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      resourceId: third.id,
+      eventData: expect.objectContaining({ messagePreview: "third", count: 2 }),
+    });
+
+    await remove(direct.id, second.id);
+    rows = await rowsFor(reader.user.id);
+    expect(rows[0]?.eventData).toMatchObject({ count: 1 });
+
+    await remove(direct.id, third.id);
+    expect(await rowsFor(reader.user.id)).toEqual([]);
+  });
+
   it("refreshes a row's preview on edit and adds a row for a newly mentioned person", async () => {
     const { reader, other, general, post, edit } = await setup();
     const sent = await post(general.id, `${mention(reader.user.id)} draft`);
