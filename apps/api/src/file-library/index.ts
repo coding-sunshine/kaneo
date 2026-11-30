@@ -3,6 +3,7 @@ import {
   createRoute,
   errorResponse,
   jsonResponse,
+  z,
 } from "../openapi";
 import { apiBaseUrl } from "../utils/api-base-url";
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
@@ -17,7 +18,7 @@ const listFilesRoute = createRoute({
   tags: ["Files"],
   summary: "List files",
   description:
-    "Files uploaded in the workspace that you can open, newest first: ticket attachments in teams you can enter, files of documents you can open, and files sent in channels and direct messages you can read. Each comes with who added it and where. Pictures pasted into a ticket's text and uploads not yet saved are left out. At most 200.",
+    "Files uploaded in the workspace that you can open, newest first: ticket attachments in teams you can enter, files of documents you can open, and files sent in channels and direct messages you can read. Each comes with who added it and where. Pictures pasted into a ticket's text and uploads not yet saved are left out. At most 200 per page; when more match, the response carries an X-Next-Cursor header, and sending it as the cursor query returns the next page.",
   middleware: [
     workspaceAccess.fromParam(),
     // Ticket and document files need issue read access, chat files the
@@ -26,7 +27,16 @@ const listFilesRoute = createRoute({
   ] as const,
   request: { params: workspaceIdParam, query: listFilesQuery },
   responses: {
-    200: jsonResponse("Files", fileListSchema),
+    200: {
+      ...jsonResponse("Files", fileListSchema),
+      headers: z.object({
+        "X-Next-Cursor": z.string().optional().openapi({
+          description:
+            "Present when more files match: pass it as the cursor query for the next page.",
+        }),
+      }),
+    },
+    400: errorResponse("The cursor is not valid"),
     403: errorResponse("Missing permission for this workspace"),
     404: errorResponse("Workspace not found"),
   },
@@ -34,14 +44,18 @@ const listFilesRoute = createRoute({
 
 const fileLibrary = apiRouter().openapi(listFilesRoute, async (c) => {
   const { workspaceId } = c.req.valid("param");
+  const { q, cursor } = c.req.valid("query");
+  const { files, nextCursor } = await listFiles(
+    workspaceId,
+    c.get("userId"),
+    q,
+    cursor,
+    apiBaseUrl(c.req.url),
+  );
   return c.json(
-    await listFiles(
-      workspaceId,
-      c.get("userId"),
-      c.req.valid("query").q,
-      apiBaseUrl(c.req.url),
-    ),
+    files,
     200,
+    nextCursor ? { "X-Next-Cursor": nextCursor } : undefined,
   );
 });
 

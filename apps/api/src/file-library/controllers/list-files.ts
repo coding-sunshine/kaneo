@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import db from "../../database";
 import {
@@ -14,15 +14,20 @@ import { readableChannel } from "../../chat/readable-channel";
 import { documentVisibility } from "../../document/visibility";
 import { isWorkspaceGuest } from "../../guest/is-workspace-guest";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
+import { decodeCursor, encodeCursor } from "../cursor";
 import { escapeLikePattern } from "../../search/like-pattern";
 import {
   isAttachment,
   notDraft,
 } from "../../task/controllers/task-attachments";
 
-// ponytail: the newest 200 that match, no paging. Add a cursor when a
-// workspace holds more files than people scroll through.
 const LIMIT = 200;
+
+// The database keeps microseconds and a cursor carries milliseconds, so every
+// source orders and compares by the millisecond. Without that, a row sharing
+// the cursor's millisecond could fall between two pages.
+const ms = (column: PgColumn) =>
+  sql<Date>`date_trunc('milliseconds', ${column})`;
 
 const fileColumns = {
   id: assetTable.id,
@@ -33,7 +38,7 @@ const fileColumns = {
   addedById: userTable.id,
   addedByName: userTable.name,
 };
-const newestFirst = [desc(assetTable.createdAt), desc(assetTable.id)];
+const newestFirst = [desc(ms(assetTable.createdAt)), desc(assetTable.id)];
 
 /**
  * Every file the person can open in a workspace: ticket attachments, document
@@ -45,8 +50,18 @@ export async function listFiles(
   workspaceId: string,
   userId: string,
   query: string | undefined,
+  cursor: string | undefined,
   apiBaseUrl: string,
 ) {
+  const after = cursor ? decodeCursor(cursor) : null;
+  const olderThanCursor = (created: PgColumn, id: PgColumn) => {
+    if (!after) return undefined;
+    const at = sql`${after.at.toISOString()}::timestamp`;
+    return or(
+      sql`${ms(created)} < ${at}`,
+      and(sql`${ms(created)} = ${at}`, sql`${id} < ${after.id}`),
+    );
+  };
   const named = (filename: PgColumn) =>
     query ? ilike(filename, `%${escapeLikePattern(query)}%`) : undefined;
   const guest = await isWorkspaceGuest(workspaceId, userId);
@@ -70,10 +85,11 @@ export async function listFiles(
         notDraft,
         projectAccessCondition(userId, projectTable.id),
         named(assetTable.filename),
+        olderThanCursor(assetTable.createdAt, assetTable.id),
       ),
     )
     .orderBy(...newestFirst)
-    .limit(LIMIT);
+    .limit(LIMIT + 1);
 
   const documents = await db
     .select({
@@ -90,10 +106,11 @@ export async function listFiles(
         isNull(documentTable.deletedAt),
         documentVisibility(userId, documentTable),
         named(assetTable.filename),
+        olderThanCursor(assetTable.createdAt, assetTable.id),
       ),
     )
     .orderBy(...newestFirst)
-    .limit(LIMIT);
+    .limit(LIMIT + 1);
 
   const chat = await db
     .select({
@@ -121,13 +138,17 @@ export async function listFiles(
         eq(chatChannelTable.workspaceId, workspaceId),
         readableChannel(userId, workspaceId, guest),
         named(chatMessageFileTable.filename),
+        olderThanCursor(
+          chatMessageFileTable.createdAt,
+          chatMessageFileTable.id,
+        ),
       ),
     )
     .orderBy(
-      desc(chatMessageFileTable.createdAt),
+      desc(ms(chatMessageFileTable.createdAt)),
       desc(chatMessageFileTable.id),
     )
-    .limit(LIMIT);
+    .limit(LIMIT + 1);
 
   const rows = [
     ...tickets.map((row) => ({
@@ -153,37 +174,44 @@ export async function listFiles(
     })),
   ];
 
-  return rows
-    .sort(
-      (a, b) =>
-        b.createdAt.getTime() - a.createdAt.getTime() ||
-        b.id.localeCompare(a.id),
-    )
-    .slice(0, LIMIT)
-    .map((row) => ({
-      id: row.id,
-      filename: row.filename,
-      mimeType: row.mimeType,
-      size: row.size,
-      createdAt: row.createdAt,
-      // A chat file is served by its channel's route, which checks the
-      // channel; every other file by /asset.
-      url:
-        row.kind === "chat"
-          ? `${apiBaseUrl}/chat/workspace/${workspaceId}/channels/${row.sourceId}/files/${row.id}`
-          : `${apiBaseUrl}/asset/${row.id}`,
-      addedBy:
-        row.addedById && row.addedByName !== null
-          ? { id: row.addedById, name: row.addedByName }
-          : null,
-      source: {
-        kind: row.kind,
-        id: row.sourceId,
-        name: row.sourceName,
-        projectId: row.projectId,
-        number: row.number,
-        messageId: row.messageId,
-        isDirect: row.isDirect,
-      },
-    }));
+  const sorted = rows.sort(
+    (a, b) =>
+      b.createdAt.getTime() - a.createdAt.getTime() ||
+      (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+  );
+  const page = sorted.slice(0, LIMIT);
+  const last = page[page.length - 1];
+  const files = page.map((row) => ({
+    id: row.id,
+    filename: row.filename,
+    mimeType: row.mimeType,
+    size: row.size,
+    createdAt: row.createdAt,
+    // A chat file is served by its channel's route, which checks the
+    // channel; every other file by /asset.
+    url:
+      row.kind === "chat"
+        ? `${apiBaseUrl}/chat/workspace/${workspaceId}/channels/${row.sourceId}/files/${row.id}`
+        : `${apiBaseUrl}/asset/${row.id}`,
+    addedBy:
+      row.addedById && row.addedByName !== null
+        ? { id: row.addedById, name: row.addedByName }
+        : null,
+    source: {
+      kind: row.kind,
+      id: row.sourceId,
+      name: row.sourceName,
+      projectId: row.projectId,
+      number: row.number,
+      messageId: row.messageId,
+      isDirect: row.isDirect,
+    },
+  }));
+  return {
+    files,
+    nextCursor:
+      sorted.length > LIMIT && last
+        ? encodeCursor({ at: last.createdAt, id: last.id })
+        : null,
+  };
 }

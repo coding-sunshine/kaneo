@@ -6,6 +6,10 @@ export const listFilesQuery = z.object({
   q: z.string().trim().max(200).optional().openapi({
     description: "Only files whose name contains this text, in any case.",
   }),
+  cursor: z.string().max(200).optional().openapi({
+    description:
+      "Where the next page starts: the X-Next-Cursor response header of the previous page. Leave out for the first page.",
+  }),
 });
 
 const sourceSchema = z

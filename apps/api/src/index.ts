@@ -268,6 +268,7 @@ export function createApp() {
       credentials: true,
       exposeHeaders: [
         "Retry-After",
+        "X-Next-Cursor",
         "X-RateLimit-Limit",
         "X-RateLimit-Remaining",
         "X-RateLimit-Reset",

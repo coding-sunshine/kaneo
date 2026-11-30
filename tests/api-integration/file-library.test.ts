@@ -10,7 +10,12 @@ import {
 } from "vite-plus/test";
 import { S3Client } from "../../apps/api/node_modules/@aws-sdk/client-s3";
 import db, { schema } from "../../apps/api/src/database";
-import { chatMessageFileTable } from "../../apps/api/src/database/schema";
+import {
+  chatDraftTable,
+  chatMessageFileTable,
+  chatMessageReferenceTable,
+} from "../../apps/api/src/database/schema";
+import { deleteWorkspaceData } from "../../apps/api/src/workspace/lifecycle/delete-workspace-data";
 import { createApp } from "../../apps/api/src/index";
 import { resetTestDatabase } from "./helpers/database";
 import { createWorkspaceMember } from "./helpers/fixtures";
@@ -185,6 +190,62 @@ describe("API integration: the file library", () => {
       name: "general",
       messageId: message.id,
     });
+  });
+
+  it("pages past 200 files by cursor, with no gaps or repeats", async () => {
+    const base = Date.now() - 10 * 60_000;
+    const row = (i: number, extra: Record<string, unknown>) => ({
+      workspaceId: world.ws,
+      objectKey: randomUUID(),
+      filename: `bulk-${i}.pdf`,
+      mimeType: "application/pdf",
+      size: 3,
+      kind: "attachment" as const,
+      createdBy: world.owner.id,
+      // Pairs share a second, so the page break can land between equal times.
+      createdAt: new Date(base + Math.floor(i / 2) * 1000),
+      ...extra,
+    });
+    const rows = Array.from({ length: 250 }, (_, i) =>
+      i % 2
+        ? row(i, {
+            projectId: world.alphaTask.projectId,
+            taskId: world.alphaTask.id,
+            surface: "attachment",
+          })
+        : row(i, { documentId: world.docs.workspace, surface: "document" }),
+    );
+    await db.insert(schema.assetTable).values(rows);
+
+    const page = (cursor?: string) =>
+      world.as(world.owner)(
+        `/file-library/workspace/${world.ws}/files${
+          cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""
+        }`,
+      );
+    const first = await page();
+    const firstFiles = (await first.json()) as Listed[];
+    expect(firstFiles).toHaveLength(200);
+    const next = first.headers.get("X-Next-Cursor");
+    expect(next).toBeTruthy();
+
+    const second = await page(next ?? "");
+    expect(second.status).toBe(200);
+    const secondFiles = (await second.json()) as Listed[];
+    expect(secondFiles).toHaveLength(50);
+    expect(second.headers.get("X-Next-Cursor")).toBeNull();
+    const ids = [...firstFiles, ...secondFiles].map((file) => file.id);
+    expect(new Set(ids).size).toBe(250);
+    expect(names([...firstFiles, ...secondFiles])).toEqual(
+      Array.from({ length: 250 }, (_, i) => `bulk-${i}.pdf`).sort(),
+    );
+  });
+
+  it("refuses a cursor that is not one", async () => {
+    const response = await world.as(world.owner)(
+      `/file-library/workspace/${world.ws}/files?cursor=nonsense`,
+    );
+    expect(response.status).toBe(400);
   });
 
   it("finds a file by its name, matching % and _ literally", async () => {
@@ -442,6 +503,63 @@ describe("API integration: the file library", () => {
       expect(await db.select().from(chatMessageFileTable)).toEqual([]);
       const queued = await db.select().from(schema.storageCleanupTable);
       expect(queued.map((row) => row.objectKey)).toEqual([storedKey]);
+    });
+
+    it("syncs the mentions of the text and clears the sender's draft", async () => {
+      const owner = world.as(world.owner);
+      await owner(
+        `${channelBase()}/${channels.general}/draft`,
+        json("PUT", { body: "half typed" }),
+      );
+      expect(await db.select().from(chatDraftTable)).toHaveLength(1);
+      head(1234, "application/pdf");
+      const response = await finalize(
+        owner,
+        channels.general,
+        finalizeBody(channels.general, "ref.pdf", {
+          body: `see /workspace/${world.ws}/document/${world.docs.workspace}`,
+        }),
+      );
+      expect(response.status).toBe(200);
+      const message = (await response.json()) as { id: string };
+      const refs = await db
+        .select()
+        .from(chatMessageReferenceTable)
+        .where(eq(chatMessageReferenceTable.messageId, message.id));
+      expect(refs).toMatchObject([
+        { targetKind: "document", targetId: world.docs.workspace },
+      ]);
+      expect(await db.select().from(chatDraftTable)).toEqual([]);
+    });
+
+    it("keeps the draft when a file joins an existing message", async () => {
+      const owner = world.as(world.owner);
+      const message = await postFile(channels.general, "first.pdf");
+      await owner(
+        `${channelBase()}/${channels.general}/draft`,
+        json("PUT", { body: "still typing" }),
+      );
+      head(1234, "application/pdf");
+      const response = await finalize(
+        owner,
+        channels.general,
+        finalizeBody(channels.general, "second.pdf", { messageId: message.id }),
+      );
+      expect(response.status).toBe(200);
+      expect(await db.select().from(chatDraftTable)).toHaveLength(1);
+    });
+
+    it("queues a workspace's chat files for storage cleanup and removes the rows when it is deleted", async () => {
+      await postFile(channels.general, "a.pdf");
+      await postFile(channels.leads, "b.pdf");
+      const keys = (await db.select().from(chatMessageFileTable)).map(
+        (row) => row.objectKey,
+      );
+      expect(keys).toHaveLength(2);
+      await deleteWorkspaceData(world.ws);
+      expect(await db.select().from(chatMessageFileTable)).toEqual([]);
+      const queued = await db.select().from(schema.storageCleanupTable);
+      expect(queued.map((row) => row.objectKey).sort()).toEqual(keys.sort());
     });
   });
 });

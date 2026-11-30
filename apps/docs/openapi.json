@@ -36407,7 +36407,7 @@
           "Files"
         ],
         "summary": "List files",
-        "description": "Files uploaded in the workspace that you can open, newest first: ticket attachments in teams you can enter, files of documents you can open, and files sent in channels and direct messages you can read. Each comes with who added it and where. Pictures pasted into a ticket's text and uploads not yet saved are left out. At most 200.",
+        "description": "Files uploaded in the workspace that you can open, newest first: ticket attachments in teams you can enter, files of documents you can open, and files sent in channels and direct messages you can read. Each comes with who added it and where. Pictures pasted into a ticket's text and uploads not yet saved are left out. At most 200 per page; when more match, the response carries an X-Next-Cursor header, and sending it as the cursor query returns the next page.",
         "parameters": [
           {
             "schema": {
@@ -36427,11 +36427,32 @@
             "description": "Only files whose name contains this text, in any case.",
             "name": "q",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Where the next page starts: the X-Next-Cursor response header of the previous page. Leave out for the first page."
+            },
+            "required": false,
+            "description": "Where the next page starts: the X-Next-Cursor response header of the previous page. Leave out for the first page.",
+            "name": "cursor",
+            "in": "query"
           }
         ],
         "responses": {
           "200": {
             "description": "Files",
+            "headers": {
+              "X-Next-Cursor": {
+                "schema": {
+                  "type": "string",
+                  "description": "Present when more files match: pass it as the cursor query for the next page."
+                },
+                "required": false,
+                "description": "Present when more files match: pass it as the cursor query for the next page."
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -36439,6 +36460,16 @@
                   "items": {
                     "$ref": "#/components/schemas/FileLibraryItem"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The cursor is not valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
