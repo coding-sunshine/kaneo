@@ -13,7 +13,13 @@ export async function editMessage(
   userId: string,
   body: string,
 ) {
-  await loadOwnMessage(workspaceId, channelId, messageId, userId, "post");
+  const previous = await loadOwnMessage(
+    workspaceId,
+    channelId,
+    messageId,
+    userId,
+    "post",
+  );
   await assertCanBroadcast(channelId, userId, body);
   await db.transaction(async (tx) => {
     await tx
@@ -26,6 +32,13 @@ export async function editMessage(
     workspaceId,
     channelId,
     messageId,
+  });
+  await publishEvent("chat.message_edited", {
+    workspaceId,
+    channelId,
+    messageId,
+    userId,
+    previousBody: previous.body,
   });
   return loadMessage(workspaceId, channelId, messageId, userId, "read");
 }

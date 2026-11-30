@@ -288,9 +288,14 @@ describe("API integration: email for unread chat", () => {
   });
 
   it("reads at most the run's cap of rows, and leaves the rest for a later run", async () => {
-    const { reader, direct, post } = await setup();
+    const { author, reader, channels, as, direct, post } = await setup();
+    // Direct messages from one sender share a row, so the second row comes
+    // from a mention.
+    const general = (await (
+      await as(author)(channels, json("POST", { name: "general" }))
+    ).json()) as { id: string };
     await post(direct.id, "oldest first", 0);
-    await post(direct.id, "then this one", 1);
+    await post(general.id, `${mention(reader.user.id)} then this one`, 1);
 
     await sendChatEmailFallbacks(at(30), 1);
     expect(emailsTo(reader)).toHaveLength(1);

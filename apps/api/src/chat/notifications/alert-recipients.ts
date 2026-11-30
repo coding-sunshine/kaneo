@@ -7,11 +7,19 @@ import { findUnreadRecipients } from "../../ws/chat-unread-recipients";
 import { findBroadcastMention } from "../mentions/find-broadcast-mention";
 import { findAway } from "../presence/find-away";
 
+// A body fits about 57 mention tags, so this only bounds hand-built bodies.
+const MAX_MENTION_TAGS = 50;
+
+// The people a body names with mention tags, the first 50 of them.
+export const findNamedIds = (body: string) =>
+  parseMentionIds(body).slice(0, MAX_MENTION_TAGS);
+
 /**
  * Who a new message alerts: everyone else in a direct message, or each person
  * it mentions in a channel, never anyone for a plain channel message.
  * `@channel` calls on every other member and `@here` on those not shown away.
  * Only people who can read the channel and have not muted it count, once each.
+ * Past the first 50 people a body names, further tags are ignored.
  */
 export async function findChatAlertRecipients(message: {
   channelId: string;
@@ -24,7 +32,7 @@ export async function findChatAlertRecipients(message: {
     ? await findUnreadRecipients(channelId, authorId)
     : [
         ...new Set([
-          ...parseMentionIds(message.body),
+          ...findNamedIds(message.body),
           ...(await findBroadcastRecipients(channelId, authorId, message.body)),
         ]),
       ].filter((id) => id !== authorId);
