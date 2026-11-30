@@ -40,6 +40,7 @@ const brandPlugin: Plugin = {
     html
       .replaceAll("%BRAND_NAME%", brand.name)
       .replaceAll("%BRAND_DESCRIPTION%", brand.description)
+      .replaceAll("%BRAND_URL%", brand.url.replace(/\/$/, ""))
       .replaceAll("%BRAND_BACKGROUND%", brand.backgroundColor),
   configureServer(server) {
     server.middlewares.use("/site.webmanifest", (_req, res) => {
