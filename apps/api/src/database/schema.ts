@@ -748,9 +748,9 @@ export const emailIntakeTable = pgTable("email_intake", {
       onDelete: "cascade",
       onUpdate: "cascade",
     }),
-  // 128 random bits as hex. Mail is matched by token_hash (SHA-256 of the
-  // token) and confirmed with a constant-time compare of the token.
-  token: text("token").notNull(),
+  // SHA-256 of the address token (128 random bits as hex). The token itself
+  // is never stored: the address is shown once, and mail is matched by hashing
+  // the token it was sent to.
   tokenHash: text("token_hash").notNull().unique(),
   createdAt: timestamp("created_at", { mode: "date" })
     .default(utcNow)
@@ -2522,6 +2522,38 @@ export const pullRequestOwnerTable = pgTable(
       table.url,
     ),
     index("pull_request_owner_ownerUserId_idx").on(table.ownerUserId),
+  ],
+);
+
+// The AI's risk score of one pull request commit, kept per workspace that paid
+// for it. A row without a level is a claim: a scoring is running, or its reply
+// could not be read and that commit is not scored again.
+export const pullRequestRiskTable = pgTable(
+  "pull_request_risk",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    url: text("url").notNull(),
+    headSha: text("head_sha").notNull(),
+    level: text("level", { enum: ["low", "medium", "high"] }),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+  },
+  (table) => [
+    unique("pull_request_risk_workspace_url_sha_unique").on(
+      table.workspaceId,
+      table.url,
+      table.headSha,
+    ),
   ],
 );
 

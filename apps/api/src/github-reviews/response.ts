@@ -89,6 +89,14 @@ export const reviewListItemSchema = pullRequestSummarySchema.extend({
   teamRequested: z.boolean(),
   /** Linear risk level from a `linear:extension` comment, 1 Low to 4 Very high. */
   riskLevel: z.number().int().min(1).max(4).nullable().optional(),
+  /** The AI's score of the head commit, for workspace members while AI is on; null when a comment scored it. */
+  aiRisk: z
+    .object({
+      level: z.enum(["low", "medium", "high"]),
+      reason: z.string(),
+    })
+    .nullable()
+    .optional(),
   /** Logins with a submitted (not pending) review, comment-only included. */
   reviewedBy: z.array(z.string()).optional(),
   /** Lines inside generated files; absent when the file list was cut off. */

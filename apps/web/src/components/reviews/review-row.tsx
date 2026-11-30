@@ -101,7 +101,9 @@ export function ReviewRow({
           {pr.title}
         </span>
         {show("quickToReview") && <ReviewRowQuick pr={pr} me={me} />}
-        {show("risk") && <ReviewRowRisk level={pr.riskLevel} />}
+        {show("risk") && (
+          <ReviewRowRisk level={pr.riskLevel} aiRisk={pr.aiRisk} />
+        )}
         {show("sla") && <ReviewRowSla issue={pr.issue} />}
         {show("labels") && <ReviewRowLabels labels={pr.labels} />}
         {show("githubTeam") && pr.teamReviewers.length > 0 && (

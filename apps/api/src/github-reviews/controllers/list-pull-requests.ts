@@ -7,6 +7,8 @@ import { parseRiskLevel } from "../risk-score";
 import { isTrustedAssociation } from "../trusted-association";
 import { toMergeState, toReviewFields } from "../review-fields";
 import { withGithubToken } from "../with-github-token";
+import { findAiRisks } from "../ai-risk/find-ai-risks";
+import type { RiskInput } from "../ai-risk/risk-prompt";
 
 type ClosedWindow = (typeof closedWindows)[number];
 
@@ -45,6 +47,25 @@ function riskTexts(pull: GithubSearchPull) {
   return [...body, ...comments.map((comment) => comment.body)];
 }
 
+// What the AI scores, for an open pull request no trusted comment has scored.
+// Only open searches return the head sha, body and files.
+function toRiskInput(
+  pull: GithubSearchPull,
+  riskLevel: number | null,
+): RiskInput | undefined {
+  if (riskLevel !== null || pull.state !== "OPEN" || pull.isDraft) return;
+  if (!pull.headRefOid) return;
+  return {
+    headSha: pull.headRefOid,
+    title: pull.title,
+    body: isTrustedAssociation(pull.authorAssociation) ? (pull.body ?? "") : "",
+    additions: pull.additions,
+    deletions: pull.deletions,
+    changedFiles: pull.files?.totalCount ?? 0,
+    files: pull.files?.nodes ?? [],
+  };
+}
+
 function toGenerated(pull: GithubSearchPull) {
   const lines = generatedLines(pull.files);
   return lines
@@ -56,6 +77,9 @@ function toGenerated(pull: GithubSearchPull) {
 }
 
 export function toSummary(pull: GithubSearchPull) {
+  // ponytail: a trusted author's body plus trusted comments from the newest 100. Review bodies
+  // and older comments are not read. A stranger's comment never counts.
+  const riskLevel = parseRiskLevel(riskTexts(pull), pull.headRefOid ?? "");
   return {
     owner: pull.repository.owner.login,
     repo: pull.repository.name,
@@ -85,9 +109,8 @@ export function toSummary(pull: GithubSearchPull) {
     deletions: pull.deletions,
     labels: pull.labels?.nodes ?? [],
     ...toReviewFields(pull),
-    // ponytail: a trusted author's body plus trusted comments from the newest 100. Review bodies
-    // and older comments are not read. A stranger's comment never counts.
-    riskLevel: parseRiskLevel(riskTexts(pull), pull.headRefOid ?? ""),
+    riskLevel,
+    riskInput: toRiskInput(pull, riskLevel),
     reviewedBy: [
       ...new Set(
         (pull.reviews?.nodes ?? []).flatMap((review) =>
@@ -157,14 +180,24 @@ export function listPullRequests(
     const issues = await findLinkedIssues(userId, [
       ...new Set(all.map((pr) => pr.url)),
     ]);
-    const reviewOwnerOf = await findReviewOwners(userId, workspaceId, all);
+    const [reviewOwnerOf, aiRiskOf] = await Promise.all([
+      findReviewOwners(userId, workspaceId, all),
+      findAiRisks(userId, workspaceId, all),
+    ]);
     const withIssue = <
-      T extends { url: string; authorGithubId: number | null },
+      T extends {
+        url: string;
+        authorGithubId: number | null;
+        riskInput?: RiskInput;
+      },
     >({
       authorGithubId: _authorGithubId,
+      riskInput,
       ...pr
     }: T) => ({
       ...pr,
+      // A trusted comment's level wins; only an unscored open pull request has riskInput.
+      aiRisk: riskInput ? aiRiskOf(pr.url) : null,
       issue: issues.get(pr.url) ?? null,
       ...reviewOwnerOf(pr.url),
     });

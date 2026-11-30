@@ -20,6 +20,7 @@ const FEATURE_LABELS: Record<string, string> = {
   triage: "settings:aiUsage.features.triage",
   writing: "settings:aiUsage.features.writing",
   "pr-summary": "settings:aiUsage.features.prSummary",
+  "pr-risk": "settings:aiUsage.features.prRisk",
   "thread-ticket": "settings:aiUsage.features.threadTicket",
   decision: "settings:aiUsage.features.decision",
   "chat-assistant": "settings:aiUsage.features.chatAssistant",
