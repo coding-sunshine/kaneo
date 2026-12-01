@@ -91,6 +91,7 @@ import savedView from "./saved-view";
 import taskDraft from "./task-draft";
 import document from "./document";
 import fileLibrary from "./file-library";
+import library from "./library";
 import favorite from "./favorite";
 import mattermostIntegration from "./mattermost-integration";
 import mcpRoutes, { mcpWellKnownRoutes } from "./mcp";
@@ -855,6 +856,7 @@ export function createApp() {
   const savedViewApi = api.route("/view", savedView);
   const chatApi = api.route("/chat", chat);
   const fileLibraryApi = api.route("/file-library", fileLibrary);
+  const libraryApi = api.route("/library", library);
   const taskDraftApi = api.route("/task-draft", taskDraft);
   const agentApi = api.route("/agent", agent);
   const loopApi = api.route("/loop", loop);
@@ -1120,6 +1122,7 @@ export function createApp() {
     savedViewApi,
     chatApi,
     fileLibraryApi,
+    libraryApi,
     taskDraftApi,
     agentApi,
     loopApi,
@@ -1301,6 +1304,7 @@ const {
   savedViewApi,
   chatApi,
   fileLibraryApi,
+  libraryApi,
   taskDraftApi,
   agentApi,
   loopApi,
@@ -1373,6 +1377,7 @@ export type AppType =
   | typeof savedViewApi
   | typeof chatApi
   | typeof fileLibraryApi
+  | typeof libraryApi
   | typeof taskDraftApi
   | typeof agentApi
   | typeof loopApi

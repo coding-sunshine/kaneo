@@ -104,6 +104,8 @@ export async function* workspaceExportEntries(
     parts: jsonArray(documents(reader), () => counts.documents++),
   };
   for await (const doc of documents(reader)) {
+    // A folder has no text to write: documents.json keeps where it sits.
+    if (doc.isFolder) continue;
     yield {
       name: `documents/${fileSlug(doc.title)}-${fileSlug(doc.id)}.md`,
       parts: [documentMarkdown(doc.title, doc.content)],

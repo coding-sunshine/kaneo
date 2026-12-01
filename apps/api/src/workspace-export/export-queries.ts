@@ -83,6 +83,9 @@ export function documentPage(
       scope: documentTable.scope,
       kind: documentTable.kind,
       status: documentTable.status,
+      // A folder holds no text; a page says which folder or page it is under.
+      isFolder: documentTable.isFolder,
+      parentDocumentId: documentTable.parentDocumentId,
       author: author.name,
       createdAt: documentTable.createdAt,
       updatedAt: documentTable.updatedAt,

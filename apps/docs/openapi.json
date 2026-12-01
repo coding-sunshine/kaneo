@@ -4490,6 +4490,444 @@
           "isDirect"
         ]
       },
+      "LibraryAnswer": {
+        "type": "object",
+        "properties": {
+          "by": {
+            "type": "string",
+            "enum": [
+              "meaning",
+              "words"
+            ],
+            "description": "How the pages were found: by meaning when the workspace turned search by meaning on, otherwise by the words of the question."
+          },
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An answer from the matches, or null when nothing matched or no chat model is set up."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MessageCitation"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "task",
+                        "document",
+                        "comment",
+                        "message"
+                      ]
+                    },
+                    "restricted": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "taskId": {
+                      "type": "string",
+                      "description": "The issue a task or a comment is on."
+                    },
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "ticket": {
+                      "type": "string"
+                    },
+                    "channelId": {
+                      "type": "string",
+                      "description": "The channel a chat message is in."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "restricted",
+                    "id",
+                    "title"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "task",
+                        "document",
+                        "comment",
+                        "message"
+                      ]
+                    },
+                    "restricted": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "restricted"
+                  ]
+                }
+              ]
+            }
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "message",
+                    "task",
+                    "document"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "snippet": {
+                  "type": "string"
+                },
+                "citation": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MessageCitation"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "task",
+                            "document",
+                            "comment",
+                            "message"
+                          ]
+                        },
+                        "restricted": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "taskId": {
+                          "type": "string",
+                          "description": "The issue a task or a comment is on."
+                        },
+                        "projectId": {
+                          "type": "string"
+                        },
+                        "ticket": {
+                          "type": "string"
+                        },
+                        "channelId": {
+                          "type": "string",
+                          "description": "The channel a chat message is in."
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "restricted",
+                        "id",
+                        "title"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "task",
+                            "document",
+                            "comment",
+                            "message"
+                          ]
+                        },
+                        "restricted": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "restricted"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "snippet",
+                "citation"
+              ]
+            }
+          }
+        },
+        "required": [
+          "by",
+          "answer",
+          "sources",
+          "results"
+        ]
+      },
+      "MessageCitation": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "message"
+            ]
+          },
+          "restricted": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The message, or the thread a reply is in."
+          },
+          "channelId": {
+            "type": "string"
+          },
+          "channelName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "restricted",
+          "id",
+          "channelId",
+          "channelName"
+        ]
+      },
+      "LibraryFolderSummary": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the folder holds and what changed this week. Null for an empty folder or when no chat model is set up."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentCitation"
+            }
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "integer"
+          },
+          "changedThisWeek": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "summary",
+          "sources",
+          "pages",
+          "files",
+          "changedThisWeek"
+        ]
+      },
+      "AgentCitation": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "task",
+                  "document",
+                  "comment",
+                  "message"
+                ]
+              },
+              "restricted": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "taskId": {
+                "type": "string",
+                "description": "The issue a task or a comment is on."
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "ticket": {
+                "type": "string"
+              },
+              "channelId": {
+                "type": "string",
+                "description": "The channel a chat message is in."
+              }
+            },
+            "required": [
+              "kind",
+              "restricted",
+              "id",
+              "title"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "task",
+                  "document",
+                  "comment",
+                  "message"
+                ]
+              },
+              "restricted": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "restricted"
+            ]
+          }
+        ],
+        "description": "A source an answer rests on. One the reader cannot open, or that is gone, is only `restricted`, with no title or id."
+      },
+      "LibraryFilingProposal": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A better title, or null to keep the one it has."
+          },
+          "folder": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title"
+            ],
+            "description": "A folder you can open that fits it, named by its path. Null when none fits or it is there already."
+          },
+          "topic": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "A topic you can open that it is about, or null."
+          }
+        },
+        "required": [
+          "title",
+          "folder",
+          "topic"
+        ]
+      },
+      "LibraryFileWords": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "read",
+              "empty",
+              "unsupported",
+              "too_large",
+              "unparsed",
+              "none"
+            ],
+            "description": "`read` when the file's words are in `text`. `none` when the page holds no file."
+          },
+          "text": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "The file has more words than are returned."
+          }
+        },
+        "required": [
+          "status",
+          "text",
+          "truncated"
+        ]
+      },
       "AgentChatSummary": {
         "type": "object",
         "properties": {
@@ -4614,81 +5052,6 @@
           "role",
           "content"
         ]
-      },
-      "AgentCitation": {
-        "anyOf": [
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "task",
-                  "document",
-                  "comment",
-                  "message"
-                ]
-              },
-              "restricted": {
-                "type": "boolean",
-                "enum": [
-                  false
-                ]
-              },
-              "id": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              },
-              "taskId": {
-                "type": "string",
-                "description": "The issue a task or a comment is on."
-              },
-              "projectId": {
-                "type": "string"
-              },
-              "ticket": {
-                "type": "string"
-              },
-              "channelId": {
-                "type": "string",
-                "description": "The channel a chat message is in."
-              }
-            },
-            "required": [
-              "kind",
-              "restricted",
-              "id",
-              "title"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "task",
-                  "document",
-                  "comment",
-                  "message"
-                ]
-              },
-              "restricted": {
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              }
-            },
-            "required": [
-              "kind",
-              "restricted"
-            ]
-          }
-        ],
-        "description": "A source an answer rests on. One the reader cannot open, or that is gone, is only `restricted`, with no title or id."
       },
       "AgentProposal": {
         "type": "object",
@@ -9927,40 +10290,6 @@
           "answer",
           "sources",
           "results"
-        ]
-      },
-      "MessageCitation": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "message"
-            ]
-          },
-          "restricted": {
-            "type": "boolean",
-            "enum": [
-              false
-            ]
-          },
-          "id": {
-            "type": "string",
-            "description": "The message, or the thread a reply is in."
-          },
-          "channelId": {
-            "type": "string"
-          },
-          "channelName": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "restricted",
-          "id",
-          "channelId",
-          "channelName"
         ]
       },
       "SemanticSearchSetting": {
@@ -36654,10 +36983,10 @@
             "schema": {
               "type": "string",
               "maxLength": 200,
-              "description": "Only files whose name contains this text, in any case."
+              "description": "Only files whose name contains this text, in any case, or, for ticket and document files, whose kept words hold every word of it."
             },
             "required": false,
-            "description": "Only files whose name contains this text, in any case.",
+            "description": "Only files whose name contains this text, in any case, or, for ticket and document files, whose kept words hold every word of it.",
             "name": "q",
             "in": "query"
           },
@@ -36758,6 +37087,343 @@
           },
           "404": {
             "description": "Workspace not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/library/workspace/{workspaceId}/ask": {
+      "post": {
+        "operationId": "askLibrary",
+        "tags": [
+          "Library"
+        ],
+        "summary": "Ask the Library",
+        "description": "Answers a question from the pages and files you can open, with the pages it rests on. With `folderId`, only from what is under that folder. Files are read through their kept words. Uses search by meaning when the workspace turned it on, and the words of the question otherwise. Counts against the AI budget.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  },
+                  "folderId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Ask only about the pages and files under this folder."
+                  }
+                },
+                "required": [
+                  "question"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Answer and matches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryAnswer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing permission for this workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Folder not found, or you cannot open it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI budget used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/library/workspace/{workspaceId}/folder/{folderId}/summary": {
+      "post": {
+        "operationId": "summarizeLibraryFolder",
+        "tags": [
+          "Library"
+        ],
+        "summary": "Summarize a folder",
+        "description": "What a Library folder holds and what changed in it in the last seven days, written from the pages and files under it that you can open. Made on request and stored nowhere. Counts against the AI budget.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "folderId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFolderSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing permission for this workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Folder not found, or you cannot open it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI budget used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/library/workspace/{workspaceId}/document/{documentId}/filing-proposal": {
+      "post": {
+        "operationId": "proposeLibraryFiling",
+        "tags": [
+          "Library"
+        ],
+        "summary": "Propose where a page or file belongs",
+        "description": "Proposes a title, a folder and a topic for a page or an uploaded file, from its text and from the folders and topics you can open. Changes nothing: apply what you accept with the rename, move and file-on-topic routes. For people who can edit the page. Counts against the AI budget.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "documentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Proposal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFilingProposal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing permission for this workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Page not found, or no AI model is set up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI budget used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/library/workspace/{workspaceId}/document/{documentId}/file-words": {
+      "get": {
+        "operationId": "getLibraryFileWords",
+        "tags": [
+          "Library"
+        ],
+        "summary": "Words of a page's file",
+        "description": "The words read from the file a page holds, for a preview of a file the browser cannot show, such as a Word file. At most 200,000 characters.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "documentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFileWords"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing permission for this workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Page not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -50354,6 +51020,11 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 500
+                  },
+                  "folderId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A Library folder: only the pages and files under it are searched. 404 when you cannot open the folder."
                   }
                 },
                 "required": [

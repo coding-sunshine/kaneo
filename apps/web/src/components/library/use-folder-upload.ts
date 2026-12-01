@@ -9,7 +9,12 @@ import { uploadToFolder } from "./upload-to-folder";
  * Adds files to a folder, one page per file and one after another, so a
  * refusal names its file and the rest still arrive.
  */
-export function useFolderUpload(workspaceId: string, folderId?: string) {
+export function useFolderUpload(
+  workspaceId: string,
+  folderId?: string,
+  /** Told which pages arrived, once the list shows them. */
+  onAdded?: (pages: { id: string; title: string }[]) => void,
+) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(0);
@@ -17,11 +22,11 @@ export function useFolderUpload(workspaceId: string, folderId?: string) {
   const upload = async (files: File[]) => {
     if (!files.length) return;
     setUploading(files.length);
-    let added = 0;
+    const added: { id: string; title: string }[] = [];
     for (const file of files) {
       try {
-        await uploadToFolder({ workspaceId, folderId, file });
-        added += 1;
+        const page = await uploadToFolder({ workspaceId, folderId, file });
+        added.push({ id: page.id, title: page.title });
       } catch (error) {
         toast.error(
           t("navigation:documents.library.uploadFailed", {
@@ -32,11 +37,14 @@ export function useFolderUpload(workspaceId: string, folderId?: string) {
       }
     }
     setUploading(0);
-    if (!added) return;
-    toast.success(t("navigation:documents.library.uploaded", { count: added }));
+    if (!added.length) return;
+    toast.success(
+      t("navigation:documents.library.uploaded", { count: added.length }),
+    );
     await queryClient.invalidateQueries({
       queryKey: [...documentsKey(workspaceId), "list"],
     });
+    onAdded?.(added);
   };
 
   return { uploading, upload };

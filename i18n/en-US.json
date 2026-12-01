@@ -4616,10 +4616,48 @@
 					"loading": "Loading preview…",
 					"failed": "The preview could not be loaded. Download the file to open it.",
 					"none": "This type of file has no preview. Download it to open it.",
+					"words": "The words read from this file. Download it to see its layout.",
+					"wordsCut": "The first part of the words read from this file. Download it to read all of it.",
 					"size": "Size",
 					"added": "Added",
 					"download": "Download",
 					"openPage": "Open page"
+				},
+				"ask": {
+					"everywhere": "Ask the Library a question",
+					"inFolder": "Ask about {{folder}}",
+					"ask": "Ask",
+					"asking": "Asking…",
+					"sources": "From",
+					"alsoFound": "Also found",
+					"noMatch": "Nothing you can open matches this question.",
+					"noAnswer": "No answer was written. These are the closest matches.",
+					"madeByAi": "Written by AI from pages and files you can open. Check the pages it names.",
+					"close": "Close answer"
+				},
+				"summary": {
+					"button": "Summarize folder",
+					"summarizing": "Summarizing…",
+					"heading": "Summary of {{folder}}",
+					"empty": "This folder holds no pages or files you can open.",
+					"noModel": "No summary was written, because no AI model is set up.",
+					"pages_one": "{{count}} page",
+					"pages_other": "{{count}} pages",
+					"files_one": "{{count}} file",
+					"files_other": "{{count}} files",
+					"changed_one": "{{count}} changed this week",
+					"changed_other": "{{count}} changed this week"
+				},
+				"filing": {
+					"title": "Suggested filing",
+					"hint": "AI read what you added. Nothing changes until you apply it.",
+					"rename": "Rename to {{title}}",
+					"move": "Move to {{folder}}",
+					"topic": "File on the topic {{topic}}",
+					"topicHint": "Moves it to the topic's place, where its decider reviews it.",
+					"apply": "Apply",
+					"dismiss": "Dismiss",
+					"applied": "Filed"
 				}
 			}
 		},

@@ -14,6 +14,7 @@ import { reconcileWorkspaceSeats } from "./seat-reconciliation";
 import { runDueLoops } from "./loops";
 import { extractFiledDocuments } from "./statement-extraction";
 import { extractTaskFacts } from "./task-extraction";
+import { readFileTexts } from "./file-text";
 import { askConflictQuestions } from "./conflict-questions";
 import { checkTrialReminders } from "./trial-reminders";
 import { runBackupIfDue } from "../backup/run-backup-if-due";
@@ -197,6 +198,14 @@ export function initializeScheduler(): void {
       "2-59/5 * * * *",
       { protect: true },
       withCheckIn("task-extraction", extractTaskFacts),
+    ),
+  );
+  // Reads the words of stored files for search. No model call.
+  jobs.push(
+    new Cron(
+      "* * * * *",
+      { protect: true },
+      withCheckIn("file-text", readFileTexts),
     ),
   );
   jobs.push(

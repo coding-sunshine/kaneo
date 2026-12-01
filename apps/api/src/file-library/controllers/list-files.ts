@@ -15,6 +15,8 @@ import { documentVisibility } from "../../document/visibility";
 import { isWorkspaceGuest } from "../../guest/is-workspace-guest";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { decodeCursor, encodeCursor } from "../cursor";
+import { assetWordsMatch } from "../../search/file-words-match";
+import { buildFtsQuery } from "../../search/fts";
 import { escapeLikePattern } from "../../search/like-pattern";
 import {
   isAttachment,
@@ -67,6 +69,10 @@ export async function listFiles(
   };
   const named = (filename: PgColumn) =>
     query ? ilike(filename, `%${escapeLikePattern(query)}%`) : undefined;
+  // A stored file also matches by the words read from it.
+  const fts = query ? buildFtsQuery(query) : null;
+  const namedOrSays = (filename: PgColumn, assetId: PgColumn) =>
+    fts ? or(named(filename), assetWordsMatch(assetId, fts)) : named(filename);
   const guest = await isWorkspaceGuest(workspaceId, userId);
 
   const wants = (kind: "ticket" | "document" | "chat") =>
@@ -95,7 +101,7 @@ export async function listFiles(
             only.images ? undefined : isAttachment,
             notDraft,
             projectAccessCondition(userId, projectTable.id),
-            named(assetTable.filename),
+            namedOrSays(assetTable.filename, assetTable.id),
             olderThanCursor(assetTable.createdAt, assetTable.id),
           ),
         )
@@ -118,7 +124,7 @@ export async function listFiles(
             eq(documentTable.workspaceId, workspaceId),
             isNull(documentTable.deletedAt),
             documentVisibility(userId, documentTable),
-            named(assetTable.filename),
+            namedOrSays(assetTable.filename, assetTable.id),
             olderThanCursor(assetTable.createdAt, assetTable.id),
           ),
         )

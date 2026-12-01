@@ -35,15 +35,18 @@ import {
 import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 import { RowIcon } from "./file-icon";
+import { FilingProposals } from "./filing-proposals";
 import { crumbDropId, FolderCrumbs } from "./folder-crumbs";
 import { FolderItems } from "./folder-items";
 import { FolderLink } from "./folder-link";
 import { FolderToolbar } from "./folder-toolbar";
+import { LibraryAsk } from "./library-ask";
 import { MoveToFolderDialog } from "./move-to-folder-dialog";
 import { NewFolderDialog } from "./new-folder-dialog";
 import { PreviewPane } from "./preview-pane";
 import { RenameFolderDialog } from "./rename-folder-dialog";
 import type { RowAction } from "./row-menu";
+import { useFilingProposals } from "./use-filing-proposals";
 import { useFolderUpload } from "./use-folder-upload";
 import { usePickedRows } from "./use-picked-rows";
 import { useLibraryView } from "./view-toggle";
@@ -80,7 +83,12 @@ export function FolderBrowser({
   const move = useMoveDocumentPage(workspaceId);
   const remove = useDeleteDocument(workspaceId);
   const [open, setOpen] = useState<Open>(null);
-  const { uploading, upload } = useFolderUpload(workspaceId, folderId);
+  const filing = useFilingProposals(workspaceId);
+  const { uploading, upload } = useFolderUpload(
+    workspaceId,
+    folderId,
+    filing.propose,
+  );
   const [over, setOver] = useState(false);
   const [view, setView] = useLibraryView();
   const { selected, picked, deleting, select, clear, deletePicked } =
@@ -262,6 +270,18 @@ export function FolderBrowser({
               onUpload={upload}
             />
           </div>
+          <LibraryAsk
+            // A question asked of one folder does not follow into the next.
+            key={folderId ?? "top"}
+            workspaceId={workspaceId}
+            folderId={folderId}
+            folderName={folder.data?.title}
+          />
+          <FilingProposals
+            workspaceId={workspaceId}
+            proposals={filing.proposals}
+            onSettled={filing.settle}
+          />
           {rows.isLoading ? (
             <div className="flex flex-col pt-10">
               <Skeleton className="my-1 h-8 w-full" />

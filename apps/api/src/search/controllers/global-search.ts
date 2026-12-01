@@ -16,6 +16,7 @@ import { documentVisibility, topicAccess } from "../../document/visibility";
 import { canAccessProject } from "../../project-access/can-access-project";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { bodyVector, buildFtsQuery, ftsMatch, titleBodyVector } from "../fts";
+import { fileWordsMatch } from "../file-words-match";
 import { escapeLikePattern } from "../like-pattern";
 import { pickAcrossTypes } from "../pick-across-types";
 import type { SearchResult } from "../search-result";
@@ -568,11 +569,16 @@ async function globalSearch(params: SearchParams): Promise<{
             taskId: documentTable.taskId,
           }),
           projectId ? eq(projectTable.id, projectId) : undefined,
-          docFts?.match ??
-            or(
-              ilike(documentTable.title, searchPattern),
-              ilike(documentTable.content, searchPattern),
-            ),
+          or(
+            docFts?.match ??
+              or(
+                ilike(documentTable.title, searchPattern),
+                ilike(documentTable.content, searchPattern),
+              ),
+            // The words of a file the document holds: a page that is a PDF
+            // or a Word file is found by what the file says.
+            fts ? fileWordsMatch(documentTable.id, fts) : undefined,
+          ),
         ),
       )
       // Current documents first, so the limit never cuts one for a draft.

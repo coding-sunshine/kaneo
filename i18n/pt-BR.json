@@ -4751,7 +4751,9 @@
 					"none": "This type of file has no preview. Download it to open it.",
 					"of": "Preview of {{name}}",
 					"openPage": "Open page",
-					"size": "Size"
+					"size": "Size",
+					"words": "The words read from this file. Download it to see its layout.",
+					"wordsCut": "The first part of the words read from this file. Download it to read all of it."
 				},
 				"select": "Select {{title}}",
 				"selectAll": "Select all",
@@ -4763,6 +4765,45 @@
 					"grid": "Grid",
 					"label": "Layout",
 					"list": "List"
+				},
+				"ask": {
+					"alsoFound": "Also found",
+					"ask": "Ask",
+					"asking": "Asking…",
+					"close": "Close answer",
+					"everywhere": "Ask the Library a question",
+					"inFolder": "Ask about {{folder}}",
+					"madeByAi": "Written by AI from pages and files you can open. Check the pages it names.",
+					"noAnswer": "No answer was written. These are the closest matches.",
+					"noMatch": "Nothing you can open matches this question.",
+					"sources": "From"
+				},
+				"filing": {
+					"applied": "Filed",
+					"apply": "Apply",
+					"dismiss": "Dismiss",
+					"hint": "AI read what you added. Nothing changes until you apply it.",
+					"move": "Move to {{folder}}",
+					"rename": "Rename to {{title}}",
+					"title": "Suggested filing",
+					"topic": "File on the topic {{topic}}",
+					"topicHint": "Moves it to the topic's place, where its decider reviews it."
+				},
+				"summary": {
+					"button": "Summarize folder",
+					"changed_many": "{{count}} changed this week",
+					"changed_one": "{{count}} changed this week",
+					"changed_other": "{{count}} changed this week",
+					"empty": "This folder holds no pages or files you can open.",
+					"files_many": "{{count}} files",
+					"files_one": "{{count}} file",
+					"files_other": "{{count}} files",
+					"heading": "Summary of {{folder}}",
+					"noModel": "No summary was written, because no AI model is set up.",
+					"pages_many": "{{count}} pages",
+					"pages_one": "{{count}} page",
+					"pages_other": "{{count}} pages",
+					"summarizing": "Summarizing…"
 				}
 			}
 		},

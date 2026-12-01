@@ -4,15 +4,17 @@ import { isAgentEnabled } from "../agent/openrouter";
 import { resolveCitations } from "../agent/resolve-citations";
 import { embed } from "../assist/embeddings";
 import { runModel } from "../assist/run-model";
+import { loadDocument } from "../document/controllers/load-document";
 import { findChunks } from "./find-chunks";
 import { readAnswer } from "./read-answer";
 import { semanticSearchAllowed } from "./workspace-setting";
 
 type Reader = Parameters<typeof resolveCitations>[0];
+export type Found = Awaited<ReturnType<typeof findChunks>>;
 const MAX_CHARS = 1500;
 
 const SYSTEM = [
-  "You answer a teammate's question from the workspace messages, tickets and documents given, and nothing else.",
+  "You answer a teammate's question from the workspace messages, tickets, documents and file texts given, and nothing else.",
   'Answer with one JSON object and nothing else: {"answer": string, "sources": string[]}.',
   "- sources: the id attributes of the items the answer rests on.",
   "- When the items do not answer the question, say so in the answer and give no sources.",
@@ -20,20 +22,17 @@ const SYSTEM = [
 ].join("\n");
 
 /**
- * Finds what is closest in meaning to the question among the sources the
- * reader can open, and, when a chat model is set up, answers from them with
- * citations. Without one the matches come back with no answer.
+ * The matches as results the reader can open, and, when a chat model is set
+ * up, an answer from them with citations. Without one the matches come back
+ * with no answer. `purpose` names the feature in the usage log.
  */
-export async function semanticSearch(reader: Reader, question: string) {
-  if (!(await semanticSearchAllowed(reader.workspaceId)))
-    throw new HTTPException(404, {
-      message: "Search by meaning is off for this workspace",
-    });
-  // The question is sent out too, so the budget is checked first.
-  await assertWithinBudget(reader.workspaceId, reader.userId);
-  const [vector] = await embed([question]);
-  const found = vector ? await findChunks(reader, vector) : [];
-  const cite = async (item: (typeof found)[number]) =>
+export async function answerFrom(
+  reader: Reader,
+  question: string,
+  found: Found,
+  purpose = "search",
+) {
+  const cite = async (item: Found[number]) =>
     item.kind === "message"
       ? {
           kind: "message" as const,
@@ -72,11 +71,7 @@ export async function semanticSearch(reader: Reader, question: string) {
     )
     .join("\n");
   const result = await runModel(
-    {
-      workspaceId: reader.workspaceId,
-      userId: reader.userId,
-      purpose: "search",
-    },
+    { workspaceId: reader.workspaceId, userId: reader.userId, purpose },
     [
       { role: "system", content: SYSTEM },
       { role: "user", content: `<question>${question}</question>\n${data}` },
@@ -91,4 +86,39 @@ export async function semanticSearch(reader: Reader, question: string) {
       .filter((c) => c !== undefined),
     results,
   };
+}
+
+/** 404 unless the reader can open this Library folder. */
+export async function assertFolder(reader: Reader, folderId: string) {
+  const folder = await loadDocument(
+    reader.workspaceId,
+    folderId,
+    reader.userId,
+    { folder: true },
+  );
+  if (!folder.isFolder)
+    throw new HTTPException(404, { message: "Folder not found" });
+  return folder;
+}
+
+/**
+ * Finds what is closest in meaning to the question among the sources the
+ * reader can open, and answers from them with citations. With a folder, only
+ * the pages and files under it are searched.
+ */
+export async function semanticSearch(
+  reader: Reader,
+  question: string,
+  folderId?: string,
+) {
+  if (!(await semanticSearchAllowed(reader.workspaceId)))
+    throw new HTTPException(404, {
+      message: "Search by meaning is off for this workspace",
+    });
+  if (folderId) await assertFolder(reader, folderId);
+  // The question is sent out too, so the budget is checked first.
+  await assertWithinBudget(reader.workspaceId, reader.userId);
+  const [vector] = await embed([question]);
+  const found = vector ? await findChunks(reader, vector, { folderId }) : [];
+  return answerFrom(reader, question, found);
 }

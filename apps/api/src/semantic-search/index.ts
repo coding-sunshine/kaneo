@@ -106,9 +106,9 @@ router.use("*", async (_c, next) => {
 const semanticSearchRoutes = router
   .openapi(searchRoute, async (c) => {
     const { workspaceId } = c.req.valid("param");
-    const { query } = c.req.valid("json");
+    const { query, folderId } = c.req.valid("json");
     return c.json(
-      await semanticSearch(await readerOf(c, workspaceId), query),
+      await semanticSearch(await readerOf(c, workspaceId), query, folderId),
       200,
     );
   })

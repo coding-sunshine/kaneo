@@ -5,6 +5,10 @@ import { z } from "../openapi";
 export const workspaceParam = z.object({ workspaceId: z.string().min(1) });
 export const semanticSearchBody = z.object({
   query: z.string().trim().min(3).max(500),
+  folderId: z.string().min(1).optional().openapi({
+    description:
+      "A Library folder: only the pages and files under it are searched. 404 when you cannot open the folder.",
+  }),
 });
 
 const sourceSchema = z.union([messageCitationSchema, citationSchema]);

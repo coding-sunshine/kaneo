@@ -6,8 +6,8 @@ import { Spinner } from "@/components/ui/spinner";
 import type { DocumentSummary } from "@/fetchers/document/documents";
 import { formatDateShort } from "@/lib/format";
 import { formatFileSize } from "@/lib/upload-task-image";
-import { RowIcon } from "./file-icon";
 import { previewKind } from "./file-kind";
+import { FileWords } from "./file-words";
 import { usePdfUrl } from "./use-pdf-url";
 
 type FilePreviewProps = {
@@ -44,7 +44,7 @@ function PdfFrame({ url, name }: { url: string; name: string }) {
 
 /**
  * A file shown where it is listed: an image or a PDF opens here, any other
- * type shows what it is and how to get it.
+ * type shows the words read from it, or what it is and how to get it.
  */
 export function FilePreview({ workspaceId, row }: FilePreviewProps) {
   const { t } = useTranslation();
@@ -61,12 +61,7 @@ export function FilePreview({ workspaceId, row }: FilePreviewProps) {
           />
         )}
         {kind === "pdf" && <PdfFrame url={file.url} name={file.filename} />}
-        {kind === "none" && (
-          <div className="flex flex-col items-center gap-3 px-6 text-center">
-            <RowIcon row={row} className="size-10 stroke-[1.25]" />
-            <p>{t("navigation:documents.library.preview.none")}</p>
-          </div>
-        )}
+        {kind === "none" && <FileWords workspaceId={workspaceId} row={row} />}
       </div>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 border-border border-t px-4 py-3 text-[13px]">
         <dt className="text-muted-foreground">

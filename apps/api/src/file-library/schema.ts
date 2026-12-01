@@ -4,7 +4,8 @@ export const workspaceIdParam = z.object({ workspaceId: z.string() });
 
 export const listFilesQuery = z.object({
   q: z.string().trim().max(200).optional().openapi({
-    description: "Only files whose name contains this text, in any case.",
+    description:
+      "Only files whose name contains this text, in any case, or, for ticket and document files, whose kept words hold every word of it.",
   }),
   source: z.enum(["ticket", "document", "chat"]).optional().openapi({
     description:

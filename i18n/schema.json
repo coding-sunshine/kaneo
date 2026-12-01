@@ -18855,6 +18855,12 @@
 										"none": {
 											"type": "string"
 										},
+										"words": {
+											"type": "string"
+										},
+										"wordsCut": {
+											"type": "string"
+										},
 										"size": {
 											"type": "string"
 										},
@@ -18874,10 +18880,186 @@
 										"loading",
 										"failed",
 										"none",
+										"words",
+										"wordsCut",
 										"size",
 										"added",
 										"download",
 										"openPage"
+									]
+								},
+								"ask": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"everywhere": {
+											"type": "string"
+										},
+										"inFolder": {
+											"type": "string"
+										},
+										"ask": {
+											"type": "string"
+										},
+										"asking": {
+											"type": "string"
+										},
+										"sources": {
+											"type": "string"
+										},
+										"alsoFound": {
+											"type": "string"
+										},
+										"noMatch": {
+											"type": "string"
+										},
+										"noAnswer": {
+											"type": "string"
+										},
+										"madeByAi": {
+											"type": "string"
+										},
+										"close": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"everywhere",
+										"inFolder",
+										"ask",
+										"asking",
+										"sources",
+										"alsoFound",
+										"noMatch",
+										"noAnswer",
+										"madeByAi",
+										"close"
+									]
+								},
+								"summary": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"button": {
+											"type": "string"
+										},
+										"summarizing": {
+											"type": "string"
+										},
+										"heading": {
+											"type": "string"
+										},
+										"empty": {
+											"type": "string"
+										},
+										"noModel": {
+											"type": "string"
+										},
+										"pages_one": {
+											"type": "string"
+										},
+										"pages_zero": {
+											"type": "string"
+										},
+										"pages_two": {
+											"type": "string"
+										},
+										"pages_few": {
+											"type": "string"
+										},
+										"pages_many": {
+											"type": "string"
+										},
+										"pages_other": {
+											"type": "string"
+										},
+										"files_one": {
+											"type": "string"
+										},
+										"files_zero": {
+											"type": "string"
+										},
+										"files_two": {
+											"type": "string"
+										},
+										"files_few": {
+											"type": "string"
+										},
+										"files_many": {
+											"type": "string"
+										},
+										"files_other": {
+											"type": "string"
+										},
+										"changed_one": {
+											"type": "string"
+										},
+										"changed_zero": {
+											"type": "string"
+										},
+										"changed_two": {
+											"type": "string"
+										},
+										"changed_few": {
+											"type": "string"
+										},
+										"changed_many": {
+											"type": "string"
+										},
+										"changed_other": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"button",
+										"summarizing",
+										"heading",
+										"empty",
+										"noModel"
+									]
+								},
+								"filing": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"hint": {
+											"type": "string"
+										},
+										"rename": {
+											"type": "string"
+										},
+										"move": {
+											"type": "string"
+										},
+										"topic": {
+											"type": "string"
+										},
+										"topicHint": {
+											"type": "string"
+										},
+										"apply": {
+											"type": "string"
+										},
+										"dismiss": {
+											"type": "string"
+										},
+										"applied": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"title",
+										"hint",
+										"rename",
+										"move",
+										"topic",
+										"topicHint",
+										"apply",
+										"dismiss",
+										"applied"
 									]
 								}
 							},
@@ -18933,7 +19115,10 @@
 								"notMoved",
 								"notDeleted",
 								"view",
-								"preview"
+								"preview",
+								"ask",
+								"summary",
+								"filing"
 							]
 						}
 					},

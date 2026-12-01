@@ -4063,6 +4063,16 @@ export const semanticChunkTable = pgTable(
     documentId: text("document_id").references(() => documentTable.id, {
       onDelete: "cascade",
     }),
+    // A file whose kept words (`file_text`) were embedded.
+    assetId: text("asset_id").references(() => assetTable.id, {
+      onDelete: "cascade",
+    }),
+    // A long document or file is embedded in parts, numbered from 0. Part 0
+    // carries the hash of the whole source.
+    part: integer("part").notNull().default(0),
+    // The words of this part. Null on a row from before parts: its source's
+    // first 8000 characters stand in.
+    text: text("text"),
     contentHash: text("content_hash").notNull(),
     embedding: real("embedding").array().notNull(),
     createdAt: timestamp("created_at", { mode: "date" })
@@ -4080,7 +4090,31 @@ export const semanticChunkTable = pgTable(
     ),
     uniqueIndex("semantic_chunk_message_idx").on(table.messageId),
     uniqueIndex("semantic_chunk_task_idx").on(table.taskId),
-    uniqueIndex("semantic_chunk_document_idx").on(table.documentId),
+    uniqueIndex("semantic_chunk_document_idx").on(table.documentId, table.part),
+    uniqueIndex("semantic_chunk_asset_idx").on(table.assetId, table.part),
+  ],
+);
+
+// The words read from a stored file, kept so a search can look inside it.
+// One row per file that was looked at, also when nothing could be read, so
+// the reader does not try it again every run.
+export const fileTextTable = pgTable(
+  "file_text",
+  {
+    assetId: text("asset_id")
+      .primaryKey()
+      .references(() => assetTable.id, { onDelete: "cascade" }),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: "cascade" }),
+    // read | empty | unsupported | too_large | unparsed
+    status: text("status").notNull(),
+    text: text("text").notNull().default(""),
+    readAt: timestamp("read_at", { mode: "date" }).default(utcNow).notNull(),
+  },
+  (table) => [
+    index("file_text_workspace_idx").on(table.workspaceId, table.readAt),
+    index("file_text_search_idx").using("gin", bodyVector(table.text)),
   ],
 );
 

@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { FileText } from "lucide-react-native";
+import { FileText, Folder } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
@@ -8,7 +8,10 @@ import { Touch } from "@/components/ui";
 import type { DocumentTreePage } from "@/lib/api/types";
 import { inset, useColors } from "@/theme";
 
-/** One page in the tree, indented by its depth. */
+/**
+ * One page in the tree, indented by its depth. A folder has no text to open:
+ * what it holds is listed under it.
+ */
 export function PageRow({
   page,
   workspaceId,
@@ -24,6 +27,8 @@ export function PageRow({
   const c = useColors();
   return (
     <Touch
+      disabled={page.isFolder}
+      accessibilityRole={page.isFolder ? "header" : "button"}
       onPress={() =>
         router.push({
           pathname: "/document/[documentId]",
@@ -42,7 +47,9 @@ export function PageRow({
       }}
     >
       <View style={{ width: 20, alignItems: "center" }}>
-        {page.icon ? (
+        {page.isFolder ? (
+          <Folder size={16} color={c.muted} strokeWidth={2} />
+        ) : page.icon ? (
           <Txt variant="body">{page.icon}</Txt>
         ) : (
           <FileText size={16} color={c.muted} strokeWidth={2} />

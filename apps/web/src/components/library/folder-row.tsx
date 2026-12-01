@@ -99,14 +99,14 @@ export function FolderRow({
           </span>
         )}
       </RowTarget>
-      <span className={cn(WIDE_ONLY, "min-w-0")}>
+      <span className={cn(WIDE_ONLY, "min-w-0 overflow-hidden")}>
         <span className="sr-only">
           {t("navigation:documents.library.visibilityIs")}{" "}
         </span>
         <DocumentAccessLabel
           scope={row.scope}
           parentName={row.parentName}
-          className="text-[13px] text-foreground/80"
+          className="max-w-full text-[13px] text-foreground/80"
         />
       </span>
       <time

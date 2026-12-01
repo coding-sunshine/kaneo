@@ -475,6 +475,8 @@ export type DocumentTreePage = {
   title: string;
   icon: string | null;
   parentDocumentId: string | null;
+  /** A Library folder: a name that holds pages, with no text to open. */
+  isFolder?: boolean;
 };
 
 /** The fields of `GET api/document/workspace/{id}/{documentId}` the app shows. */

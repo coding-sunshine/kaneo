@@ -1,11 +1,24 @@
-import { and, asc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { aiEnabledChannel } from "../assist/ai-allowed-channel";
 import { embed, isSemanticSearchEnabled } from "../assist/embeddings";
 import db from "../database";
 import {
+  assetTable,
   chatChannelTable,
   chatMessageTable,
   documentTable,
+  fileTextTable,
   projectTable,
   semanticChunkTable,
   semanticIndexStateTable,
@@ -13,13 +26,25 @@ import {
   taskTable,
 } from "../database/schema";
 import { workspaceIsActive } from "../workspace/archive/active-workspace-sql";
-import { documentText, md5, messageText, taskText } from "./source-text";
+import { notDraft } from "../task/controllers/task-attachments";
+import {
+  documentText,
+  fileWords,
+  md5,
+  messageText,
+  taskText,
+} from "./source-text";
+import { textParts } from "./text-parts";
 import { embeddingEgressAllowed } from "./workspace-setting";
 
 const BATCH = 64;
+// A long source brings up to ten parts each: fewer rows a run, and a few
+// parts a request.
+const LONG_BATCH = 16;
+const PARTS_PER_REQUEST = 16;
 
-type Kind = "message" | "task" | "document";
-type Column = "messageId" | "taskId" | "documentId";
+type Kind = "message" | "task" | "document" | "file";
+type Column = "messageId" | "taskId" | "documentId" | "assetId";
 type Mark = { lastAt: string; lastId: string };
 type Row = {
   sourceId: string;
@@ -33,7 +58,10 @@ const COLUMN: Record<Kind, Column> = {
   message: "messageId",
   task: "taskId",
   document: "documentId",
+  file: "assetId",
 };
+// The kinds embedded in parts.
+const LONG = new Set<Kind>(["document", "file"]);
 
 // No embedding yet, or one of older text.
 const staleOf = (hash: SQL<string>) =>
@@ -120,7 +148,10 @@ function changedDocuments(workspaceId: string, mark: Mark) {
     .from(documentTable)
     .leftJoin(
       semanticChunkTable,
-      eq(semanticChunkTable.documentId, documentTable.id),
+      and(
+        eq(semanticChunkTable.documentId, documentTable.id),
+        eq(semanticChunkTable.part, 0),
+      ),
     )
     .where(
       and(
@@ -131,7 +162,48 @@ function changedDocuments(workspaceId: string, mark: Mark) {
       ),
     )
     .orderBy(asc(at), asc(documentTable.id))
-    .limit(BATCH);
+    .limit(LONG_BATCH);
+}
+
+// Files whose words were read since the mark: files on issues, and files in
+// documents that are not in the trash.
+function changedFiles(workspaceId: string, mark: Mark) {
+  const at = sql`${fileTextTable.readAt}`;
+  const hash = md5(fileWords);
+  return db
+    .select({
+      sourceId: assetTable.id,
+      text: fileWords,
+      hash,
+      stale: staleOf(hash),
+      at: sql<string>`${at}::text`,
+    })
+    .from(fileTextTable)
+    .innerJoin(assetTable, eq(assetTable.id, fileTextTable.assetId))
+    .leftJoin(documentTable, eq(documentTable.id, assetTable.documentId))
+    .leftJoin(
+      semanticChunkTable,
+      and(
+        eq(semanticChunkTable.assetId, assetTable.id),
+        eq(semanticChunkTable.part, 0),
+      ),
+    )
+    .where(
+      and(
+        eq(fileTextTable.workspaceId, workspaceId),
+        eq(fileTextTable.status, "read"),
+        or(
+          and(isNotNull(assetTable.taskId), notDraft),
+          and(
+            isNotNull(assetTable.documentId),
+            isNull(documentTable.deletedAt),
+          ),
+        ),
+        afterMark(at, sql`${assetTable.id}`, mark),
+      ),
+    )
+    .orderBy(asc(at), asc(assetTable.id))
+    .limit(LONG_BATCH);
 }
 
 const CHANGED: Record<
@@ -141,6 +213,7 @@ const CHANGED: Record<
   message: changedMessages,
   task: changedTasks,
   document: changedDocuments,
+  file: changedFiles,
 };
 
 async function readMark(workspaceId: string, kind: Kind): Promise<Mark> {
@@ -193,24 +266,52 @@ async function backfillMessages(workspaceId: string) {
 
 async function embedRows(workspaceId: string, kind: Kind, rows: Row[]) {
   const stale = rows.filter((row) => row.stale);
-  const vectors = await embed(stale.map((row) => row.text));
+  const long = LONG.has(kind);
   const column = COLUMN[kind];
-  for (const [index, row] of stale.entries()) {
-    const embedding = vectors[index] as number[];
-    const indexedAt = new Date();
+  const pieces = stale.flatMap((row) =>
+    (long ? textParts(row.text) : [row.text]).map((text, part) => ({
+      row,
+      text,
+      part,
+    })),
+  );
+  for (let at = 0; at < pieces.length; at += PARTS_PER_REQUEST) {
+    const group = pieces.slice(at, at + PARTS_PER_REQUEST);
+    const vectors = await embed(group.map((piece) => piece.text));
+    for (const [index, piece] of group.entries()) {
+      const set = {
+        // Every part carries the source's hash; part 0 is the one compared.
+        contentHash: piece.row.hash,
+        text: long ? piece.text : null,
+        embedding: vectors[index] as number[],
+        indexedAt: new Date(),
+      };
+      await db
+        .insert(semanticChunkTable)
+        .values({
+          workspaceId,
+          [column]: piece.row.sourceId,
+          part: piece.part,
+          ...set,
+        })
+        .onConflictDoUpdate({
+          target: long
+            ? [semanticChunkTable[column], semanticChunkTable.part]
+            : semanticChunkTable[column],
+          set,
+        });
+    }
+  }
+  // A source that got shorter loses the parts it no longer has.
+  for (const row of long ? stale : []) {
     await db
-      .insert(semanticChunkTable)
-      .values({
-        workspaceId,
-        [column]: row.sourceId,
-        contentHash: row.hash,
-        embedding,
-        indexedAt,
-      })
-      .onConflictDoUpdate({
-        target: semanticChunkTable[column],
-        set: { contentHash: row.hash, embedding, indexedAt },
-      });
+      .delete(semanticChunkTable)
+      .where(
+        and(
+          eq(semanticChunkTable[column], row.sourceId),
+          gte(semanticChunkTable.part, textParts(row.text).length),
+        ),
+      );
   }
   return stale.length;
 }
@@ -235,7 +336,8 @@ async function forgetAiDisabledChannels() {
 }
 
 /**
- * Embeds what changed since the last run, a batch of each kind per
+ * Embeds what changed since the last run, a batch of each kind (messages,
+ * tickets, documents and the words read from files) per
  * workspace that turned search by meaning on and may send its text out.
  * The scheduler runs it every minute; a new workspace backfills over its
  * first runs. Does nothing without the server key.
