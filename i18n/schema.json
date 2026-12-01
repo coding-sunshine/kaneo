@@ -23548,11 +23548,14 @@
 								"unassigned": {
 									"type": "string"
 								},
+								"notAllowed": {
+									"type": "string"
+								},
 								"updateError": {
 									"type": "string"
 								}
 							},
-							"required": ["unassigned", "updateError"]
+							"required": ["unassigned", "notAllowed", "updateError"]
 						},
 						"status": {
 							"type": "object",

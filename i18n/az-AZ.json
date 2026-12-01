@@ -5719,7 +5719,8 @@
 		"popover": {
 			"assignee": {
 				"unassigned": "Təyin olunmayıb",
-				"updateError": "Tapşırığın icraçısını yeniləmək alınmadı"
+				"updateError": "Tapşırığın icraçısını yeniləmək alınmadı",
+				"notAllowed": "Your role cannot change who an issue is assigned to. Ask a workspace admin to assign it or to change your role."
 			},
 			"status": {
 				"updateError": "Tapşırığın vəziyyətini yeniləmək alınmadı"

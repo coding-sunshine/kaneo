@@ -5622,7 +5622,8 @@
 		"popover": {
 			"assignee": {
 				"unassigned": "未指派",
-				"updateError": "更新任務負責人失敗"
+				"updateError": "更新任務負責人失敗",
+				"notAllowed": "Your role cannot change who an issue is assigned to. Ask a workspace admin to assign it or to change your role."
 			},
 			"status": {
 				"updateError": "更新任務狀態失敗"

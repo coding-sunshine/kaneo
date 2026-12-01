@@ -5719,7 +5719,8 @@
 		"popover": {
 			"assignee": {
 				"unassigned": "Chưa giao",
-				"updateError": "Không thể cập nhật người được giao công việc"
+				"updateError": "Không thể cập nhật người được giao công việc",
+				"notAllowed": "Your role cannot change who an issue is assigned to. Ask a workspace admin to assign it or to change your role."
 			},
 			"status": {
 				"updateError": "Không thể cập nhật trạng thái công việc"

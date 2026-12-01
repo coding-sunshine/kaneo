@@ -5719,7 +5719,8 @@
 		"popover": {
 			"assignee": {
 				"unassigned": "Nicht zugewiesen",
-				"updateError": "Aufgabenzuweisung konnte nicht aktualisiert werden"
+				"updateError": "Aufgabenzuweisung konnte nicht aktualisiert werden",
+				"notAllowed": "Your role cannot change who an issue is assigned to. Ask a workspace admin to assign it or to change your role."
 			},
 			"status": {
 				"updateError": "Aufgabenstatus konnte nicht aktualisiert werden"

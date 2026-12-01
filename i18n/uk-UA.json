@@ -5913,7 +5913,8 @@
 		"popover": {
 			"assignee": {
 				"unassigned": "Не призначено",
-				"updateError": "Не вдалося оновити виконавця завдання"
+				"updateError": "Не вдалося оновити виконавця завдання",
+				"notAllowed": "Your role cannot change who an issue is assigned to. Ask a workspace admin to assign it or to change your role."
 			},
 			"status": {
 				"updateError": "Не вдалося оновити статус завдання"

@@ -12,6 +12,7 @@ import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { toast } from "@/lib/toast";
 import type Task from "@/types/task";
 import { assigneeMenuOptions } from "./menus/assignee-menu-options";
+import { NoAssignPopover } from "./no-assign-popover";
 
 type TaskAssigneePopoverProps = {
   task: Task;
@@ -33,7 +34,7 @@ export default function TaskAssigneePopover({
   });
   const { canAssignTasks } = useWorkspacePermission();
 
-  if (!canAssignTasks()) return <>{children}</>;
+  if (!canAssignTasks()) return <NoAssignPopover>{children}</NoAssignPopover>;
 
   const changeAssignee = async (userId: string) => {
     setOpen(false);

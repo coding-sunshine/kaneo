@@ -12,6 +12,7 @@ import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { toast } from "@/lib/toast";
 import type Task from "@/types/task";
 import { assigneeMenuOptions } from "./menus/assignee-menu-options";
+import { NoAssignPopover } from "./no-assign-popover";
 
 type SubtaskAssigneePopoverProps = {
   tasks: Task[];
@@ -33,7 +34,7 @@ export default function SubtaskAssigneePopover({
   });
   const { canAssignTasks } = useWorkspacePermission();
 
-  if (!canAssignTasks()) return <>{children}</>;
+  if (!canAssignTasks()) return <NoAssignPopover>{children}</NoAssignPopover>;
 
   const current = tasks.every((task) => task.userId === tasks[0]?.userId)
     ? (tasks[0]?.userId ?? null)

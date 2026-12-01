@@ -5738,6 +5738,7 @@
 		"popover": {
 			"assignee": {
 				"unassigned": "Unassigned",
+				"notAllowed": "Your role cannot change who an issue is assigned to. Ask a workspace admin to assign it or to change your role.",
 				"updateError": "Failed to update issue assignee"
 			},
 			"status": {

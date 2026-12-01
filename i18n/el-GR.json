@@ -5719,7 +5719,8 @@
 		"popover": {
 			"assignee": {
 				"unassigned": "Χωρίς ανάθεση",
-				"updateError": "Αποτυχία ενημέρωσης ανάθεσης εργασίας"
+				"updateError": "Αποτυχία ενημέρωσης ανάθεσης εργασίας",
+				"notAllowed": "Your role cannot change who an issue is assigned to. Ask a workspace admin to assign it or to change your role."
 			},
 			"status": {
 				"updateError": "Αποτυχία ενημέρωσης κατάστασης εργασίας"

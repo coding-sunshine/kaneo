@@ -5622,7 +5622,8 @@
 		"popover": {
 			"assignee": {
 				"unassigned": "未割り当て",
-				"updateError": "担当者の更新に失敗しました"
+				"updateError": "担当者の更新に失敗しました",
+				"notAllowed": "Your role cannot change who an issue is assigned to. Ask a workspace admin to assign it or to change your role."
 			},
 			"status": {
 				"updateError": "ステータスの更新に失敗しました"
