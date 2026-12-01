@@ -16,6 +16,7 @@ import {
   activityTable,
   columnTable,
   cycleTable,
+  externalLinkTable,
   labelTable,
   projectTable,
   taskDesignReviewTable,
@@ -201,6 +202,37 @@ async function getAssignedTasks(
     labelsByTask.set(taskId, taskLabels);
   }
 
+  // The code behind each task. Other link types stay on the task page.
+  const links = tasks.length
+    ? await db
+        .select({
+          taskId: externalLinkTable.taskId,
+          resourceType: externalLinkTable.resourceType,
+          url: externalLinkTable.url,
+          title: externalLinkTable.title,
+        })
+        .from(externalLinkTable)
+        .where(
+          and(
+            inArray(
+              externalLinkTable.taskId,
+              tasks.map((task) => task.id),
+            ),
+            inArray(externalLinkTable.resourceType, ["pull_request", "branch"]),
+          ),
+        )
+        .orderBy(asc(externalLinkTable.id))
+    : [];
+  const linksByTask = new Map<
+    string,
+    Array<Omit<(typeof links)[number], "taskId">>
+  >();
+  for (const { taskId, ...link } of links) {
+    const taskLinks = linksByTask.get(taskId) ?? [];
+    taskLinks.push(link);
+    linksByTask.set(taskId, taskLinks);
+  }
+
   const blockers = await loadOpenBlockers(
     tasks.map((task) => task.id),
     userId,
@@ -221,6 +253,7 @@ async function getAssignedTasks(
           ? designReviewSlaDueAt(reviewRequestedAt)
           : null,
         labels: labelsByTask.get(task.id) ?? [],
+        links: linksByTask.get(task.id) ?? [],
         ...(blockers.get(task.id) ?? noBlockers),
       };
     }),

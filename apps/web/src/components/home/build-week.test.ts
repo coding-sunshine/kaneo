@@ -20,6 +20,7 @@ function task(id: string, dueDate: Date | null): AssignedTask {
     inCycle: false,
     blockedBy: [],
     hasHiddenBlocker: false,
+    links: [],
     projectName: "Web",
     projectSlug: "WEB",
     projectIcon: null,

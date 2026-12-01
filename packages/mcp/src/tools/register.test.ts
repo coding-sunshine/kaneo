@@ -894,4 +894,37 @@ describe("registerTools", () => {
       }),
     ]);
   });
+
+  it("get_my_day reads the caller's assigned tasks and pending reviews in one call", async () => {
+    const { server, tools } = createServerMock();
+    const client = {
+      json: vi.fn((path: string) =>
+        Promise.resolve(
+          path.includes("tab=review")
+            ? { tasks: [{ id: "review-1" }], total: 1 }
+            : { tasks: [{ id: "task-1" }, { id: "task-2" }], total: 2 },
+        ),
+      ),
+    };
+
+    registerTools(server as never, { client: client as never });
+
+    const result = await tools.get("get_my_day")?.handler({
+      workspaceId: "ws 1",
+    });
+
+    expect(client.json).toHaveBeenCalledWith(
+      "/api/task/assigned?workspaceId=ws+1&tab=assigned",
+      { method: "GET" },
+    );
+    expect(client.json).toHaveBeenCalledWith(
+      "/api/task/assigned?workspaceId=ws+1&tab=review",
+      { method: "GET" },
+    );
+    expect(result?.isError).toBeFalsy();
+    expect(JSON.parse(result?.content[0]?.text ?? "{}")).toEqual({
+      assigned: { tasks: [{ id: "task-1" }, { id: "task-2" }], total: 2 },
+      toReview: { tasks: [{ id: "review-1" }], total: 1 },
+    });
+  });
 });

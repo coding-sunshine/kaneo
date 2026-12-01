@@ -21,4 +21,21 @@ describe("createMcpServer", () => {
     );
     await client.close();
   });
+
+  it("routes a what-is-on-my-plate question to get_my_day", async () => {
+    const server = createMcpServer();
+    const client = new Client({ name: "my-day-test", version: "1.0.0" });
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+
+    await Promise.all([
+      server.connect(serverTransport),
+      client.connect(clientTransport),
+    ]);
+
+    expect(client.getInstructions() ?? "").toMatch(
+      /on their plate[^.]*get_my_day/i,
+    );
+    await client.close();
+  });
 });

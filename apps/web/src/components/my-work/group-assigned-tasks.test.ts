@@ -28,6 +28,7 @@ function task(
     inCycle: false,
     blockedBy: [],
     hasHiddenBlocker: false,
+    links: [],
     projectName: projectId,
     projectSlug: "WEB",
     projectIcon: null,

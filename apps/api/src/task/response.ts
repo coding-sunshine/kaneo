@@ -400,6 +400,20 @@ export const assignedTasksSchema = z
           projectSlug: z.string(),
           projectIcon: z.string().nullable(),
           labels: z.array(taskLabelSchema),
+          links: z
+            .array(
+              z.object({
+                resourceType: z.string().openapi({
+                  description: "pull_request or branch.",
+                }),
+                url: z.string(),
+                title: z.string().nullable(),
+              }),
+            )
+            .openapi({
+              description:
+                "The pull requests and branches linked to the task. Its other links are left out.",
+            }),
           blockedBy: z.array(z.string()).openapi({
             description:
               "Open tasks that block this one, as keys such as ENG-12. Blockers in teams you cannot open are left out.",

@@ -36,6 +36,7 @@ const task = {
   inCycle: false,
   blockedBy: [],
   hasHiddenBlocker: false,
+  links: [],
   lastActivityAt: null,
   lastActivityType: null,
   reviewRequestedAt: hoursAgo(50),

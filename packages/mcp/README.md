@@ -115,7 +115,7 @@ For headless or sandboxed environments where opening a browser is impractical, s
 
 ## Tools
 
-- Session: `whoami`, `list_workspaces`, `list_workspace_members`, `list_notifications`
+- Session: `whoami`, `list_workspaces`, `list_workspace_members`, `list_notifications`, `get_my_day`
 - Search: `search`
 - Documents: `get_current`, `list_unreviewed`, `list_topics`, `get_document`, `file_document`, `settle_document`
 - Projects: `list_projects`, `get_project`, `create_project`, `update_project`, `list_project_columns`
