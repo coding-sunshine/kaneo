@@ -4,7 +4,13 @@ import { HttpError } from "@/lib/http-error";
 const api = client.document.workspace[":workspaceId"];
 const one = api[":id"];
 
-export type DocumentFilter = "recent" | "mine" | "shared" | "unfiled" | "inbox";
+export type DocumentFilter =
+  | "recent"
+  | "mine"
+  | "shared"
+  | "unfiled"
+  | "inbox"
+  | "trash";
 export type DocumentParent = {
   projectId?: string;
   workProjectId?: string;
@@ -15,6 +21,8 @@ export type DocumentListQuery = {
   topicId?: string;
   /** Documents linked with this issue, in the text of either. */
   linkedTaskId?: string;
+  /** What sits in a folder or under a page; "root" is the top. */
+  parentDocumentId?: string;
 } & DocumentParent;
 export type DocumentAccess = "edit" | "comment" | "view";
 export type DocumentScope =
@@ -49,6 +57,10 @@ export async function createDocument(
     workProjectId?: string | null;
     taskId?: string | null;
     parentDocumentId?: string;
+    /** A Library folder: a name that holds pages, with no text. */
+    isFolder?: boolean;
+    /** For a folder at the top: keep it to its maker. */
+    private?: boolean;
   },
 ) {
   const response = await client.document.$post({ json: input });

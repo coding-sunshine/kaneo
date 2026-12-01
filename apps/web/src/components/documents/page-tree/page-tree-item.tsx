@@ -1,7 +1,8 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, FileText, Plus } from "lucide-react";
+import { ChevronRight, FileText, Folder, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { FolderLink } from "@/components/library/folder-link";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { cn } from "@/lib/cn";
 import type { PageNode } from "./build-page-tree";
@@ -73,13 +74,17 @@ export function PageTreeItem({
           isActive={node.id === currentId}
           className="min-w-0 flex-1 pe-7"
           render={
-            <Link
-              to="/dashboard/workspace/$workspaceId/document/$documentId"
-              params={{ workspaceId, documentId: node.id }}
-            />
+            node.isFolder ? (
+              <FolderLink workspaceId={workspaceId} folderId={node.id} />
+            ) : (
+              <Link
+                to="/dashboard/workspace/$workspaceId/document/$documentId"
+                params={{ workspaceId, documentId: node.id }}
+              />
+            )
           }
         >
-          <FileText aria-hidden />
+          {node.isFolder ? <Folder aria-hidden /> : <FileText aria-hidden />}
           <span className="min-w-0 truncate">{title}</span>
         </SidebarMenuButton>
         <button

@@ -2,6 +2,8 @@ type PageRow = {
   id: string;
   title: string;
   icon: string | null;
+  /** A Library folder. Absent in rows from before folders. */
+  isFolder?: boolean;
   parentDocumentId: string | null;
 };
 

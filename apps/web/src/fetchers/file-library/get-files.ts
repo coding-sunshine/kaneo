@@ -3,14 +3,27 @@ import { HttpError } from "@/lib/http-error";
 
 const files = client["file-library"].workspace[":workspaceId"].files;
 
+export type FileSource = "ticket" | "document" | "chat";
+export type FilesFilter = {
+  q?: string;
+  source?: FileSource;
+  /** Adds the pictures pasted into ticket descriptions and comments. */
+  images?: boolean;
+};
+
 export async function getFiles(
   workspaceId: string,
-  q?: string,
+  { q, source, images }: FilesFilter = {},
   cursor?: string,
 ) {
   const response = await files.$get({
     param: { workspaceId },
-    query: { ...(q ? { q } : {}), ...(cursor ? { cursor } : {}) },
+    query: {
+      ...(q ? { q } : {}),
+      ...(source ? { source } : {}),
+      ...(images ? { images: "true" as const } : {}),
+      ...(cursor ? { cursor } : {}),
+    },
   });
   if (!response.ok) throw await HttpError.fromResponse(response);
   return {

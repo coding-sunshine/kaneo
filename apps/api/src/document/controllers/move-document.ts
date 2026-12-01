@@ -26,7 +26,10 @@ export async function moveDocument(
   userId: string,
   body: z.infer<typeof moveDocumentBody>,
 ) {
-  const doc = await loadDocument(workspaceId, id, userId, { need: "edit" });
+  const doc = await loadDocument(workspaceId, id, userId, {
+    need: "edit",
+    folder: true,
+  });
   if (body.scope === "private" && doc.role !== "owner") {
     throw new HTTPException(403, {
       message: "Only the creator can make a document private",
@@ -40,6 +43,11 @@ export async function moveDocument(
     });
   }
   const parent = await resolveParent(workspaceId, userId, body);
+  if (doc.isFolder && parent.scope === "issue") {
+    throw new HTTPException(400, {
+      message: "A folder cannot live on an issue",
+    });
+  }
   // A move between two shared places keeps the wait it had in the Inbox.
   const entersInbox =
     parent.scope !== "private" && (doc.scope === "private" || !!doc.topicId);

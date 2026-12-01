@@ -3974,7 +3974,11 @@
 				"inbox": "Shared documents that are not on a topic yet",
 				"unfiled": "Private drafts that are not on a topic yet",
 				"issueFiles": "Files attached to issues. Reference material until proposed on a topic.",
-				"needsReview": "Issues and documents that rest on a value their topic has since replaced."
+				"needsReview": "Issues and documents that rest on a value their topic has since replaced.",
+				"files": "Every file you can open, from tickets, documents and chat.",
+				"folders": "Folders, with the pages and files in them. A folder only groups: each page keeps who can open it.",
+				"starred": "Documents you starred or pinned.",
+				"trash": "Deleted documents and folders you can restore."
 			},
 			"tabs": {
 				"mine": "My documents",
@@ -3983,7 +3987,11 @@
 				"inbox": "Inbox",
 				"unfiled": "Not yet filed",
 				"issueFiles": "Issue files",
-				"needsReview": "Needs review"
+				"needsReview": "Needs review",
+				"files": "All files",
+				"folders": "Folders",
+				"starred": "Starred",
+				"trash": "Trash"
 			},
 			"title": "Documents",
 			"titlePlaceholder": "Document title",
@@ -4657,6 +4665,105 @@
 				"notOnTopic": "Issue is not on this topic",
 				"onTopic": "Issue is on this topic",
 				"title": "Facts found in this issue"
+			},
+			"library": {
+				"backToTop": "Back to Library",
+				"create": "Create folder",
+				"created": "Folder created",
+				"crumbs": "Folder path",
+				"delete": "Delete",
+				"deleted": "Moved to trash",
+				"empty": {
+					"hint": "Make a page here, or move one in with Move to… or by dragging it onto the folder.",
+					"rootHint": "Make a folder to group pages, or start a page.",
+					"rootTitle": "Nothing here yet",
+					"title": "This folder is empty"
+				},
+				"folder": "Folder",
+				"folderName": "Folder name",
+				"folderNamePlaceholder": "For example, Specs",
+				"groups": {
+					"bin": "Removed",
+					"browse": "Browse",
+					"files": "Files",
+					"triage": "To sort"
+				},
+				"keepPrivate": "Only I can see this folder",
+				"loadFailed": "This folder could not be loaded.",
+				"moved": "Moved to {{folder}}",
+				"moveHere": "Move here",
+				"moveHint": "Moving changes where it is listed, not who can open it.",
+				"moveTitle": "Move “{{title}}”",
+				"moveTo": "Move to…",
+				"newFolder": "New folder",
+				"newFolderHint": "A folder only groups pages. Each page keeps who can open it.",
+				"newPage": "New page",
+				"noFolders": "No folders yet. Make one first.",
+				"notFound": "This folder does not exist, or you cannot open it.",
+				"page": "Page",
+				"rename": "Rename",
+				"renameTitle": "Rename folder",
+				"restore": "Restore",
+				"restoredTo": "Restored",
+				"restoreNamed": "Restore {{title}}",
+				"rowOptions": "Options for {{title}}",
+				"save": "Save",
+				"starredEmpty": {
+					"hint": "Star a document from its options, or pin it on Recent, and it shows here.",
+					"title": "Nothing starred yet"
+				},
+				"top": "Library",
+				"trashEmpty": {
+					"hint": "Deleted documents and folders wait here until someone restores them.",
+					"title": "Trash is empty"
+				},
+				"views": "Library views",
+				"current": "Current",
+				"dropHere": "Drop files to add them here",
+				"retry": "Try again",
+				"trashHint": "Deleted documents and folders stay here until someone restores them.",
+				"upload": "Upload",
+				"uploaded_many": "{{count}} files added",
+				"uploaded_one": "{{count}} file added",
+				"uploaded_other": "{{count}} files added",
+				"uploadFailed": "{{name}} was not added: {{reason}}",
+				"uploadFiles": "Upload files to this folder",
+				"uploading_many": "Uploading {{count}} files…",
+				"uploading_one": "Uploading {{count}} file…",
+				"uploading_other": "Uploading {{count}} files…",
+				"visibilityIs": "Who can open it:",
+				"clearSelection": "Clear selection",
+				"deletedCount_many": "{{count}} items moved to trash",
+				"deletedCount_one": "{{count}} item moved to trash",
+				"deletedCount_other": "{{count}} items moved to trash",
+				"file": "File",
+				"moveMany_many": "Move {{count}} items",
+				"moveMany_one": "Move {{count}} item",
+				"moveMany_other": "Move {{count}} items",
+				"notDeleted": "Not deleted: {{names}}. Each has pages inside. Delete it from its own options to choose what happens to them.",
+				"notMoved": "Not moved: {{names}}",
+				"preview": {
+					"added": "Added",
+					"close": "Close preview",
+					"download": "Download",
+					"failed": "The preview could not be loaded. Download the file to open it.",
+					"loading": "Loading preview…",
+					"none": "This type of file has no preview. Download it to open it.",
+					"of": "Preview of {{name}}",
+					"openPage": "Open page",
+					"size": "Size"
+				},
+				"select": "Select {{title}}",
+				"selectAll": "Select all",
+				"selected_many": "{{count}} selected",
+				"selected_one": "{{count}} selected",
+				"selected_other": "{{count}} selected",
+				"selection": "Selected items",
+				"view": {
+					"grid": "Grid",
+					"label": "Layout",
+					"list": "List"
+				}
 			}
 		},
 		"drafts": {
@@ -5022,7 +5129,16 @@
 			"title": "Files",
 			"untitled": "Untitled",
 			"loadingMore": "Loading…",
-			"loadMore": "Load more"
+			"loadMore": "Load more",
+			"images": "Images",
+			"imagesHint": "Also show pictures pasted into ticket descriptions and comments",
+			"sourceFilter": "Where files come from",
+			"sources": {
+				"all": "All",
+				"chat": "From chat",
+				"document": "From documents",
+				"ticket": "From tickets"
+			}
 		}
 	},
 	"notifications": {

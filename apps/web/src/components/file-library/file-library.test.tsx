@@ -30,6 +30,7 @@ const files = [
       id: "t1",
       name: "Fix checkout",
       projectId: "p1",
+      teamName: "Engineering",
       number: 7,
       messageId: null,
       isDirect: false,
@@ -46,6 +47,7 @@ const files = [
       id: "c1",
       name: "general",
       projectId: null,
+      teamName: null,
       number: null,
       messageId: "m1",
       isDirect: false,
@@ -82,7 +84,8 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 vi.mock("@/hooks/queries/file-library/use-files", () => ({
-  useFiles: (_workspaceId: string, query: string | undefined) => {
+  useFiles: (_workspaceId: string, filter: { q?: string }) => {
+    const query = filter.q;
     state.queries.push(query);
     return {
       data: query

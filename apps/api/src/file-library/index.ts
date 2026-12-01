@@ -44,13 +44,14 @@ const listFilesRoute = createRoute({
 
 const fileLibrary = apiRouter().openapi(listFilesRoute, async (c) => {
   const { workspaceId } = c.req.valid("param");
-  const { q, cursor } = c.req.valid("query");
+  const { q, cursor, source, images } = c.req.valid("query");
   const { files, nextCursor } = await listFiles(
     workspaceId,
     c.get("userId"),
     q,
     cursor,
     apiBaseUrl(c.req.url),
+    { source, images: images === "true" },
   );
   return c.json(
     files,

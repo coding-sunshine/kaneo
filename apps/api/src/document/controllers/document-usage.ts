@@ -52,6 +52,7 @@ export async function documentUsage(workspaceId: string, userId: string) {
         and(
           eq(documentTable.workspaceId, workspaceId),
           isNull(documentTable.deletedAt),
+          eq(documentTable.isFolder, false),
           gte(documentTable.createdAt, new Date(now - WEEKS * WEEK)),
         ),
       ),

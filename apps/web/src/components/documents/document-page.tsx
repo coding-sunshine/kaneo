@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, Navigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import WorkspaceLayout from "@/components/common/workspace-layout";
@@ -60,6 +60,18 @@ export function DocumentPage({
     setPanel((current) => (current === next ? null : next));
     if (next === "history") setVersion(null);
   };
+
+  // A folder has no page of its own: a link to one opens it in the Library.
+  if (document?.isFolder) {
+    return (
+      <Navigate
+        to="/dashboard/workspace/$workspaceId/documents/$tab"
+        params={{ workspaceId, tab: "folders" }}
+        search={{ folder: document.id }}
+        replace
+      />
+    );
+  }
 
   if (!document) {
     return (

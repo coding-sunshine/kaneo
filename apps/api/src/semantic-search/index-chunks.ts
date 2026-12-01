@@ -126,6 +126,7 @@ function changedDocuments(workspaceId: string, mark: Mark) {
       and(
         eq(documentTable.workspaceId, workspaceId),
         isNull(documentTable.deletedAt),
+        eq(documentTable.isFolder, false),
         afterMark(at, sql`${documentTable.id}`, mark),
       ),
     )

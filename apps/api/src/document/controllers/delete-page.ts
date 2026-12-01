@@ -35,7 +35,10 @@ export async function deletePage(
   userId: string,
   children?: ChildPages,
 ) {
-  const page = await loadDocument(workspaceId, id, userId, { need: "edit" });
+  const page = await loadDocument(workspaceId, id, userId, {
+    need: "edit",
+    folder: true,
+  });
   const below = await childrenOf(id);
   if (below.length && !children) {
     throw new HTTPException(409, {

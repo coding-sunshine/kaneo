@@ -12,7 +12,10 @@ export async function deleteDocument(
   id: string,
   userId: string,
 ) {
-  const doc = await loadDocument(workspaceId, id, userId, { need: "edit" });
+  const doc = await loadDocument(workspaceId, id, userId, {
+    need: "edit",
+    folder: true,
+  });
   if (doc.status === "current") {
     throw new HTTPException(409, {
       message:
@@ -34,6 +37,7 @@ export async function purgeDocument(
   const doc = await loadDocument(workspaceId, id, userId, {
     need: "edit",
     deleted: true,
+    folder: true,
   });
   if (doc.status === "current") {
     throw new HTTPException(409, {
@@ -56,7 +60,11 @@ export async function restoreDocument(
   id: string,
   userId: string,
 ) {
-  await loadDocument(workspaceId, id, userId, { need: "edit", deleted: true });
+  await loadDocument(workspaceId, id, userId, {
+    need: "edit",
+    deleted: true,
+    folder: true,
+  });
   await db
     .update(documentTable)
     // Time in the trash is no time waiting in the Inbox.

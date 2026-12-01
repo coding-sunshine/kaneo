@@ -1,10 +1,13 @@
 import {
   and,
+  asc,
   desc,
   eq,
   gt,
+  isNotNull,
   isNull,
   ne,
+  not,
   or,
   type SQLWrapper,
   sql,
@@ -12,6 +15,7 @@ import {
 import type { z } from "zod";
 import db from "../../database";
 import { documentTable, userTable } from "../../database/schema";
+import { inFolder } from "../in-folder";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import type { listDocumentsQuery } from "../schema";
 import {
@@ -48,8 +52,33 @@ export const openParentId = (userId: string, id: SQLWrapper) =>
     WHEN ${documentParentAccess(userId, documentTable)} THEN ${id}
   END`;
 
+export type HeldFile = {
+  id: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+};
+
+// The file a page was made to hold: its whole text is one link to a file
+// uploaded into it, whatever blank space the editor left around it. A page
+// that says anything else is a page with a file in it, not a file.
+const heldFile = sql<HeldFile | null>`(
+  SELECT json_build_object(
+    'id', held.id,
+    'filename', held.filename,
+    'mimeType', held.mime_type,
+    'size', held.size
+  )
+  FROM asset AS held
+  WHERE held.document_id = ${documentTable.id}
+    AND ${documentTable.content}
+      ~ (${sql.raw(String.raw`'^\s*!?\[((?!\]\()[^\n])*\]\([^()\s]+/asset/'`)} || held.id || ${sql.raw(String.raw`'\)\s*$'`)})
+  LIMIT 1
+)`;
+
 export const documentSummaryColumns = (userId: string) => ({
   id: documentTable.id,
+  isFolder: documentTable.isFolder,
   workspaceId: documentTable.workspaceId,
   title: documentTable.title,
   icon: documentTable.icon,
@@ -109,12 +138,39 @@ export const documentSummaryColumns = (userId: string) => ({
   creatorImage: userTable.image,
   createdAt: documentTable.createdAt,
   updatedAt: documentTable.updatedAt,
+  file: heldFile,
 });
+
+// The page or folder a row sits under, when the reader can open it. A holder
+// they cannot open is no holder to them: the row shows at the top, and the
+// holder stays unnamed, as in the page tree.
+const openHolder = (userId: string) => sql`EXISTS (
+  SELECT 1 FROM document AS holder
+  WHERE holder.id = ${documentTable.parentDocumentId}
+    AND holder.workspace_id = ${documentTable.workspaceId}
+    AND holder.deleted_at IS NULL
+    AND ${documentVisibility(userId, {
+      id: sql`holder.id`,
+      workspaceId: sql`holder.workspace_id`,
+      creatorId: sql`holder.creator_id`,
+      scope: sql`holder.scope`,
+      projectId: sql`holder.project_id`,
+      workProjectId: sql`holder.work_project_id`,
+      taskId: sql`holder.task_id`,
+    })}
+)`;
 
 function filterCondition(
   userId: string,
   query: z.infer<typeof listDocumentsQuery>,
 ) {
+  if (query.parentDocumentId === "root") return not(openHolder(userId));
+  if (query.parentDocumentId) {
+    return and(
+      eq(documentTable.parentDocumentId, query.parentDocumentId),
+      openHolder(userId),
+    );
+  }
   // Linked in the text of either side. The issue has to be one the person
   // can open: for any other, and for one that does not exist, nothing matches.
   if (query.linkedTaskId) {
@@ -160,11 +216,14 @@ function filterCondition(
     WHERE shared_with_me.document_id = ${documentTable.id}
       AND shared_with_me.user_id = ${userId}
   )`;
+  // What the person may restore: restoring takes edit access.
+  if (query.filter === "trash")
+    return documentEditAccess(userId, documentTable);
   if (query.filter === "mine") {
     return eq(documentTable.creatorId, userId);
   }
   // No topic yet. A private draft waits with the people who can open it; a
-  // document in a shared place waits in the Inbox. A private document never
+  // document in a shared place waits in the Inbox, unless a folder holds it. A private document never
   // has a topic: filing gives it the topic's place.
   if (query.filter === "unfiled") {
     return eq(documentTable.scope, "private");
@@ -173,6 +232,7 @@ function filterCondition(
     return and(
       isNull(documentTable.topicId),
       ne(documentTable.scope, "private"),
+      not(inFolder),
     );
   }
   // A proposal or a new current document on a topic the person follows, made
@@ -234,10 +294,21 @@ export function listDocuments(
     .where(
       and(
         eq(documentTable.workspaceId, workspaceId),
-        isNull(documentTable.deletedAt),
+        query.filter === "trash"
+          ? isNotNull(documentTable.deletedAt)
+          : isNull(documentTable.deletedAt),
         documentVisibility(userId, documentTable),
+        // Folders are the Library's: every other list is of documents.
+        query.parentDocumentId || query.filter === "trash"
+          ? undefined
+          : eq(documentTable.isFolder, false),
         filterCondition(userId, query),
       ),
     )
-    .orderBy(desc(documentTable.updatedAt));
+    .orderBy(
+      ...(query.parentDocumentId
+        ? [desc(documentTable.isFolder), asc(documentTable.title)]
+        : []),
+      desc(documentTable.updatedAt),
+    );
 }

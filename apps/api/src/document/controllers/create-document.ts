@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import db from "../../database";
 import {
@@ -17,6 +18,45 @@ import { loadHoldingPage } from "./move-page";
 import { recordVersion } from "./record-version";
 import { resolveParent } from "./resolve-parent";
 
+// A folder is a name in a place. With no place named and no folder to sit in
+// it is the workspace's: a folder is for sharing, and a private one would hide
+// from everybody what its maker meant to show.
+async function createFolder(
+  userId: string,
+  body: z.infer<typeof createDocumentBody>,
+  parent: Awaited<ReturnType<typeof resolveParent>>,
+  parentDocumentId?: string,
+) {
+  if (body.content) {
+    throw new HTTPException(400, { message: "A folder has no text" });
+  }
+  if (parent.scope === "issue") {
+    throw new HTTPException(400, {
+      message: "A folder cannot live on an issue",
+    });
+  }
+  const place =
+    parent.scope === "private" && !parentDocumentId && !body.private
+      ? { ...parent, scope: "workspace" as const }
+      : parent;
+  const [created] = await db
+    .insert(documentTable)
+    .values({
+      workspaceId: body.workspaceId,
+      title: body.title ?? "",
+      icon: body.icon ?? null,
+      color: body.color ?? null,
+      ...place,
+      isFolder: true,
+      parentDocumentId: parentDocumentId ?? null,
+      creatorId: userId,
+      updatedById: userId,
+    })
+    .returning({ id: documentTable.id });
+  if (!created) throw new Error("Folder insert returned no row");
+  return getDocument(body.workspaceId, created.id, userId);
+}
+
 // `scope` is for server-side callers; the route places a page by its parent.
 export async function createDocument(
   userId: string,
@@ -33,6 +73,7 @@ export async function createDocument(
     userId,
     holder && !named ? holder : body,
   );
+  if (body.isFolder) return createFolder(userId, body, parent, holder?.id);
   const title = body.title ?? "";
   const written = body.content ?? "";
   let prints = fingerprint(written);

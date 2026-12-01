@@ -103,6 +103,7 @@ vi.mock("@/components/activity/comment-editor", () => ({
 
 const base: DocumentDetail = {
   id: "doc-1",
+  isFolder: false,
   workspaceId: "ws-1",
   title: "Plan",
   content: "Body",

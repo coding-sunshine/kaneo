@@ -2,7 +2,13 @@ import type { DocumentFilter } from "@/fetchers/document/documents";
 import type { ShortcutId } from "@/lib/shortcuts/catalog";
 
 /** A tab is a document filter, or one of two lists the documents API does not know. */
-export type DocumentTabKey = DocumentFilter | "issueFiles" | "needsReview";
+export type DocumentTabKey =
+  | DocumentFilter
+  | "issueFiles"
+  | "needsReview"
+  | "folders"
+  | "files"
+  | "starred";
 
 /**
  * The Documents tabs, in order, with the URL segment each one owns. The first
@@ -25,10 +31,15 @@ export const DOCUMENT_TABS = [
     slug: "needs-review",
     shortcut: "documentsNeedsReview",
   },
+  // The Library's two: the folders, and every file whatever it hangs on.
+  { filter: "folders", slug: "folders", shortcut: null },
+  { filter: "files", slug: "files", shortcut: null },
+  { filter: "starred", slug: "starred", shortcut: null },
+  { filter: "trash", slug: "trash", shortcut: null },
 ] as const satisfies readonly {
   filter: DocumentTabKey;
   slug: string | null;
-  shortcut: ShortcutId;
+  shortcut: ShortcutId | null;
 }[];
 
 /** The tab a URL segment names; anything unknown falls back to Recent. */

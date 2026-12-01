@@ -52,6 +52,9 @@ export async function listFiles(
   query: string | undefined,
   cursor: string | undefined,
   apiBaseUrl: string,
+  // `source` keeps one kind and skips the other two queries. `images` adds
+  // the pictures pasted into a ticket's text, under the same team rule.
+  only: { source?: "ticket" | "document" | "chat"; images?: boolean } = {},
 ) {
   const after = cursor ? decodeCursor(cursor) : null;
   const olderThanCursor = (created: PgColumn, id: PgColumn) => {
@@ -66,89 +69,101 @@ export async function listFiles(
     query ? ilike(filename, `%${escapeLikePattern(query)}%`) : undefined;
   const guest = await isWorkspaceGuest(workspaceId, userId);
 
-  const tickets = await db
-    .select({
-      ...fileColumns,
-      sourceId: taskTable.id,
-      sourceName: taskTable.title,
-      projectId: projectTable.id,
-      number: taskTable.number,
-    })
-    .from(assetTable)
-    .innerJoin(taskTable, eq(taskTable.id, assetTable.taskId))
-    .innerJoin(projectTable, eq(projectTable.id, taskTable.projectId))
-    .leftJoin(userTable, eq(userTable.id, assetTable.createdBy))
-    .where(
-      and(
-        eq(projectTable.workspaceId, workspaceId),
-        isAttachment,
-        notDraft,
-        projectAccessCondition(userId, projectTable.id),
-        named(assetTable.filename),
-        olderThanCursor(assetTable.createdAt, assetTable.id),
-      ),
-    )
-    .orderBy(...newestFirst)
-    .limit(LIMIT + 1);
+  const wants = (kind: "ticket" | "document" | "chat") =>
+    !only.source || only.source === kind;
 
-  const documents = await db
-    .select({
-      ...fileColumns,
-      sourceId: documentTable.id,
-      sourceName: documentTable.title,
-    })
-    .from(assetTable)
-    .innerJoin(documentTable, eq(documentTable.id, assetTable.documentId))
-    .leftJoin(userTable, eq(userTable.id, assetTable.createdBy))
-    .where(
-      and(
-        eq(documentTable.workspaceId, workspaceId),
-        isNull(documentTable.deletedAt),
-        documentVisibility(userId, documentTable),
-        named(assetTable.filename),
-        olderThanCursor(assetTable.createdAt, assetTable.id),
-      ),
-    )
-    .orderBy(...newestFirst)
-    .limit(LIMIT + 1);
+  const tickets = !wants("ticket")
+    ? []
+    : await db
+        .select({
+          ...fileColumns,
+          sourceId: taskTable.id,
+          sourceName: taskTable.title,
+          projectId: projectTable.id,
+          teamName: projectTable.name,
+          number: taskTable.number,
+        })
+        .from(assetTable)
+        .innerJoin(taskTable, eq(taskTable.id, assetTable.taskId))
+        .innerJoin(projectTable, eq(projectTable.id, taskTable.projectId))
+        .leftJoin(userTable, eq(userTable.id, assetTable.createdBy))
+        .where(
+          and(
+            eq(projectTable.workspaceId, workspaceId),
+            // A pasted picture is a file of its ticket like any other: the team
+            // rule below guards it the same way.
+            only.images ? undefined : isAttachment,
+            notDraft,
+            projectAccessCondition(userId, projectTable.id),
+            named(assetTable.filename),
+            olderThanCursor(assetTable.createdAt, assetTable.id),
+          ),
+        )
+        .orderBy(...newestFirst)
+        .limit(LIMIT + 1);
 
-  const chat = await db
-    .select({
-      id: chatMessageFileTable.id,
-      filename: chatMessageFileTable.filename,
-      mimeType: chatMessageFileTable.mimeType,
-      size: chatMessageFileTable.size,
-      createdAt: chatMessageFileTable.createdAt,
-      addedById: userTable.id,
-      addedByName: userTable.name,
-      sourceId: chatChannelTable.id,
-      sourceName: chatChannelTable.name,
-      messageId: chatMessageFileTable.messageId,
-      isDirect: sql<boolean>`${chatChannelTable.directKey} is not null`,
-    })
-    .from(chatMessageFileTable)
-    .innerJoin(
-      chatChannelTable,
-      eq(chatChannelTable.id, chatMessageFileTable.channelId),
-    )
-    .leftJoin(userTable, eq(userTable.id, chatMessageFileTable.uploadedBy))
-    .where(
-      and(
-        eq(chatMessageFileTable.workspaceId, workspaceId),
-        eq(chatChannelTable.workspaceId, workspaceId),
-        readableChannel(userId, workspaceId, guest),
-        named(chatMessageFileTable.filename),
-        olderThanCursor(
-          chatMessageFileTable.createdAt,
-          chatMessageFileTable.id,
-        ),
-      ),
-    )
-    .orderBy(
-      desc(ms(chatMessageFileTable.createdAt)),
-      desc(chatMessageFileTable.id),
-    )
-    .limit(LIMIT + 1);
+  const documents = !wants("document")
+    ? []
+    : await db
+        .select({
+          ...fileColumns,
+          sourceId: documentTable.id,
+          sourceName: documentTable.title,
+        })
+        .from(assetTable)
+        .innerJoin(documentTable, eq(documentTable.id, assetTable.documentId))
+        .leftJoin(userTable, eq(userTable.id, assetTable.createdBy))
+        .where(
+          and(
+            eq(documentTable.workspaceId, workspaceId),
+            isNull(documentTable.deletedAt),
+            documentVisibility(userId, documentTable),
+            named(assetTable.filename),
+            olderThanCursor(assetTable.createdAt, assetTable.id),
+          ),
+        )
+        .orderBy(...newestFirst)
+        .limit(LIMIT + 1);
+
+  const chat = !wants("chat")
+    ? []
+    : await db
+        .select({
+          id: chatMessageFileTable.id,
+          filename: chatMessageFileTable.filename,
+          mimeType: chatMessageFileTable.mimeType,
+          size: chatMessageFileTable.size,
+          createdAt: chatMessageFileTable.createdAt,
+          addedById: userTable.id,
+          addedByName: userTable.name,
+          sourceId: chatChannelTable.id,
+          sourceName: chatChannelTable.name,
+          messageId: chatMessageFileTable.messageId,
+          isDirect: sql<boolean>`${chatChannelTable.directKey} is not null`,
+        })
+        .from(chatMessageFileTable)
+        .innerJoin(
+          chatChannelTable,
+          eq(chatChannelTable.id, chatMessageFileTable.channelId),
+        )
+        .leftJoin(userTable, eq(userTable.id, chatMessageFileTable.uploadedBy))
+        .where(
+          and(
+            eq(chatMessageFileTable.workspaceId, workspaceId),
+            eq(chatChannelTable.workspaceId, workspaceId),
+            readableChannel(userId, workspaceId, guest),
+            named(chatMessageFileTable.filename),
+            olderThanCursor(
+              chatMessageFileTable.createdAt,
+              chatMessageFileTable.id,
+            ),
+          ),
+        )
+        .orderBy(
+          desc(ms(chatMessageFileTable.createdAt)),
+          desc(chatMessageFileTable.id),
+        )
+        .limit(LIMIT + 1);
 
   const rows = [
     ...tickets.map((row) => ({
@@ -161,6 +176,7 @@ export async function listFiles(
       ...row,
       kind: "document" as const,
       projectId: null,
+      teamName: null,
       number: null,
       messageId: null,
       isDirect: false,
@@ -169,6 +185,7 @@ export async function listFiles(
       ...row,
       kind: "chat" as const,
       projectId: null,
+      teamName: null,
       number: null,
       sourceName: row.isDirect ? "" : row.sourceName,
     })),
@@ -202,6 +219,7 @@ export async function listFiles(
       id: row.sourceId,
       name: row.sourceName,
       projectId: row.projectId,
+      teamName: row.teamName,
       number: row.number,
       messageId: row.messageId,
       isDirect: row.isDirect,

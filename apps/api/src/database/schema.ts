@@ -3201,6 +3201,10 @@ export const documentTable = pgTable(
       .notNull()
       .default("edit"),
     kind: text("kind").$type<DocumentKind>().notNull().default("unsorted"),
+    // A folder of the Library: a row with a name and a place that holds pages
+    // and folders through `parentDocumentId`, and has no text of its own. It
+    // only groups: what is in it keeps its own place and access.
+    isFolder: boolean("is_folder").notNull().default(false),
     status: text("status").$type<DocumentStatus>().notNull().default("draft"),
     // SHA-256 of `content` in UTF-8, as hex. The `document_content_hash`
     // trigger writes it, so that imports that insert rows by SQL get it too.
@@ -3313,6 +3317,14 @@ export const documentTable = pgTable(
         WHEN 'private' THEN num_nonnulls(${table.projectId}, ${table.workProjectId}, ${table.taskId}) = 0
         WHEN 'workspace' THEN num_nonnulls(${table.projectId}, ${table.workProjectId}, ${table.taskId}) = 0
         ELSE false END`,
+    ),
+    // A folder is never a text: no body, topic, status or issue of its own.
+    check(
+      "document_folder_plain",
+      sql`NOT ${table.isFolder} OR (
+        ${table.content} = '' AND ${table.topicId} IS NULL
+        AND ${table.status} = 'draft' AND ${table.taskId} IS NULL
+      )`,
     ),
     // A document only its author can open is not the team's current answer.
     check(

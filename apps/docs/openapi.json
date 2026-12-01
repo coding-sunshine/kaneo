@@ -4453,6 +4453,13 @@
             ],
             "description": "The ticket's team. Null for documents and chat."
           },
+          "teamName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of the ticket's team. Null for documents and chat."
+          },
           "number": {
             "type": [
               "number",
@@ -4477,6 +4484,7 @@
           "id",
           "name",
           "projectId",
+          "teamName",
           "number",
           "messageId",
           "isDirect"
@@ -5684,6 +5692,10 @@
           "id": {
             "type": "string"
           },
+          "isFolder": {
+            "type": "boolean",
+            "description": "A Library folder. Lists leave folders out unless asked for by `parentDocumentId`."
+          },
           "workspaceId": {
             "type": "string"
           },
@@ -5843,10 +5855,42 @@
               "null"
             ],
             "description": "On a proposal: the document its author means it to replace. It may no longer be current. Null when you cannot open the topic."
+          },
+          "file": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "filename": {
+                "type": "string"
+              },
+              "mimeType": {
+                "type": "string"
+              },
+              "size": {
+                "type": "integer"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "filename",
+              "mimeType",
+              "size",
+              "url"
+            ],
+            "description": "The file a page holds, when its whole text is one link to a file uploaded into it. Null for any other page and for a folder."
           }
         },
         "required": [
           "id",
+          "isFolder",
           "workspaceId",
           "title",
           "icon",
@@ -5870,7 +5914,8 @@
           "snoozedUntil",
           "canEdit",
           "currentDocumentId",
-          "replacesDocumentId"
+          "replacesDocumentId",
+          "file"
         ]
       },
       "Document": {
@@ -5878,6 +5923,10 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "isFolder": {
+            "type": "boolean",
+            "description": "A Library folder. Lists leave folders out unless asked for by `parentDocumentId`."
           },
           "workspaceId": {
             "type": "string"
@@ -6274,6 +6323,7 @@
         },
         "required": [
           "id",
+          "isFolder",
           "workspaceId",
           "title",
           "icon",
@@ -6782,6 +6832,10 @@
                 "null"
               ]
             },
+            "isFolder": {
+              "type": "boolean",
+              "description": "A Library folder: it holds pages and has no text."
+            },
             "parentDocumentId": {
               "type": [
                 "string",
@@ -6794,6 +6848,7 @@
             "id",
             "title",
             "icon",
+            "isFolder",
             "parentDocumentId"
           ]
         }
@@ -36609,6 +36664,35 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "ticket",
+                "document",
+                "chat"
+              ],
+              "description": "Only files from tickets, from documents or from chat. Leave out for all three."
+            },
+            "required": false,
+            "description": "Only files from tickets, from documents or from chat. Leave out for all three.",
+            "name": "source",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "true adds the pictures pasted into ticket descriptions and comments, which the list leaves out by default. They follow the ticket's team access like its attachments."
+            },
+            "required": false,
+            "description": "true adds the pictures pasted into ticket descriptions and comments, which the list leaves out by default. They follow the ticket's team access like its attachments.",
+            "name": "images",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "maxLength": 200,
               "description": "Where the next page starts: the X-Next-Cursor response header of the previous page. Leave out for the first page."
             },
@@ -40217,12 +40301,13 @@
                 "shared",
                 "unfiled",
                 "inbox",
-                "new"
+                "new",
+                "trash"
               ],
-              "description": "recent: documents you own, edited or were shared. mine: documents you own. shared: documents shared with you directly. unfiled: private drafts with no topic. inbox: documents in a shared place with no topic. new: proposals and current documents on topics you follow, since your last visit."
+              "description": "recent: documents you own, edited or were shared. mine: documents you own. shared: documents shared with you directly. unfiled: private drafts with no topic. inbox: documents in a shared place with no topic. new: proposals and current documents on topics you follow, since your last visit. trash: deleted documents and folders you may restore."
             },
             "required": false,
-            "description": "recent: documents you own, edited or were shared. mine: documents you own. shared: documents shared with you directly. unfiled: private drafts with no topic. inbox: documents in a shared place with no topic. new: proposals and current documents on topics you follow, since your last visit.",
+            "description": "recent: documents you own, edited or were shared. mine: documents you own. shared: documents shared with you directly. unfiled: private drafts with no topic. inbox: documents in a shared place with no topic. new: proposals and current documents on topics you follow, since your last visit. trash: deleted documents and folders you may restore.",
             "name": "filter",
             "in": "query"
           },
@@ -40270,6 +40355,16 @@
             "required": false,
             "description": "Documents filed on a topic you can open.",
             "name": "topicId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "What sits in a Library folder or under a page: its folders first, then its pages, by name. `root` is the top: everything with no parent, or with a parent you cannot open. Only this filter returns folders. Empty for a parent you cannot open."
+            },
+            "required": false,
+            "description": "What sits in a Library folder or under a page: its folders first, then its pages, by name. `root` is the top: everything with no parent, or with a parent you cannot open. Only this filter returns folders. Empty for a parent you cannot open.",
+            "name": "parentDocumentId",
             "in": "query"
           }
         ],
@@ -40374,7 +40469,15 @@
                   },
                   "parentDocumentId": {
                     "type": "string",
-                    "description": "The page to put the new one under. Needs edit access to it. Without a team, project or issue, the new page lives where that page lives."
+                    "description": "The page or folder to put the new one under. Needs edit access to it. Without a team, project or issue, the new page lives where that one lives."
+                  },
+                  "isFolder": {
+                    "type": "boolean",
+                    "description": "Make a Library folder: a name in a place that holds pages and folders and has no text. It only groups: what is in it keeps its own place and who can open it. With no place and no parent it belongs to the workspace, unless `private` is set."
+                  },
+                  "private": {
+                    "type": "boolean",
+                    "description": "For a folder with no place and no parent: keep it to you."
                   }
                 },
                 "required": [

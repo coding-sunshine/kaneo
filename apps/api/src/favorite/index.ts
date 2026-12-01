@@ -137,7 +137,9 @@ const favorite = apiRouter()
     const data = c.req.valid("json");
     const userId = c.get("userId");
     if (isDocument(data.type)) {
-      await loadDocument(workspaceId, data.targetId, userId);
+      await loadDocument(workspaceId, data.targetId, userId, {
+        folder: true,
+      });
     }
     if (
       data.type === "project" &&

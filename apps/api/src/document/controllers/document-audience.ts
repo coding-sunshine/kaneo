@@ -79,7 +79,7 @@ export async function documentAudience(
   userId: string,
   target: z.infer<typeof audienceQuery>,
 ) {
-  const doc = await loadDocument(workspaceId, id, userId);
+  const doc = await loadDocument(workspaceId, id, userId, { folder: true });
   const asked = Object.values(target).some(Boolean);
   // Refuses a place the asker cannot enter: its audience is not theirs to read.
   const parent = asked

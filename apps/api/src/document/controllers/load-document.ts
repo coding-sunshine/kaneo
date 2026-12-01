@@ -54,7 +54,10 @@ export async function loadDocument(
   workspaceId: string,
   id: string,
   userId: string,
-  options: { need?: DocumentRole; deleted?: boolean } = {},
+  // `folder`: the caller handles a Library folder. Everything else treats a
+  // folder like a document that does not exist, so no code that reads or
+  // writes text, files, comments or topics has to know about folders.
+  options: { need?: DocumentRole; deleted?: boolean; folder?: boolean } = {},
 ) {
   const [row] = await db
     .select({
@@ -93,7 +96,7 @@ export async function loadDocument(
       Boolean(row.taskAccess),
       row.deciderId === userId || row.backupDeciderId === userId,
     );
-  if (!row || !role) {
+  if (!row || !role || (row.doc.isFolder && !options.folder)) {
     throw new HTTPException(404, { message: "Document not found" });
   }
   if (options.need && RANK[role] < RANK[options.need]) {

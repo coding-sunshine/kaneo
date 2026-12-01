@@ -15612,6 +15612,18 @@
 								},
 								"needsReview": {
 									"type": "string"
+								},
+								"folders": {
+									"type": "string"
+								},
+								"files": {
+									"type": "string"
+								},
+								"starred": {
+									"type": "string"
+								},
+								"trash": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -15621,7 +15633,11 @@
 								"unfiled",
 								"inbox",
 								"issueFiles",
-								"needsReview"
+								"needsReview",
+								"folders",
+								"files",
+								"starred",
+								"trash"
 							]
 						},
 						"tabHints": {
@@ -15648,6 +15664,18 @@
 								},
 								"needsReview": {
 									"type": "string"
+								},
+								"folders": {
+									"type": "string"
+								},
+								"files": {
+									"type": "string"
+								},
+								"starred": {
+									"type": "string"
+								},
+								"trash": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -15657,7 +15685,11 @@
 								"unfiled",
 								"inbox",
 								"issueFiles",
-								"needsReview"
+								"needsReview",
+								"folders",
+								"files",
+								"starred",
+								"trash"
 							]
 						},
 						"viewTab": {
@@ -18491,6 +18523,418 @@
 								"changed",
 								"actions"
 							]
+						},
+						"library": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"views": {
+									"type": "string"
+								},
+								"groups": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"browse": {
+											"type": "string"
+										},
+										"triage": {
+											"type": "string"
+										},
+										"files": {
+											"type": "string"
+										},
+										"bin": {
+											"type": "string"
+										}
+									},
+									"required": ["browse", "triage", "files", "bin"]
+								},
+								"top": {
+									"type": "string"
+								},
+								"crumbs": {
+									"type": "string"
+								},
+								"newFolder": {
+									"type": "string"
+								},
+								"newPage": {
+									"type": "string"
+								},
+								"folderName": {
+									"type": "string"
+								},
+								"folderNamePlaceholder": {
+									"type": "string"
+								},
+								"newFolderHint": {
+									"type": "string"
+								},
+								"keepPrivate": {
+									"type": "string"
+								},
+								"create": {
+									"type": "string"
+								},
+								"created": {
+									"type": "string"
+								},
+								"rename": {
+									"type": "string"
+								},
+								"renameTitle": {
+									"type": "string"
+								},
+								"save": {
+									"type": "string"
+								},
+								"moveTo": {
+									"type": "string"
+								},
+								"moveTitle": {
+									"type": "string"
+								},
+								"moveHint": {
+									"type": "string"
+								},
+								"moveHere": {
+									"type": "string"
+								},
+								"moved": {
+									"type": "string"
+								},
+								"noFolders": {
+									"type": "string"
+								},
+								"delete": {
+									"type": "string"
+								},
+								"deleted": {
+									"type": "string"
+								},
+								"rowOptions": {
+									"type": "string"
+								},
+								"folder": {
+									"type": "string"
+								},
+								"page": {
+									"type": "string"
+								},
+								"empty": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"hint": {
+											"type": "string"
+										},
+										"rootTitle": {
+											"type": "string"
+										},
+										"rootHint": {
+											"type": "string"
+										}
+									},
+									"required": ["title", "hint", "rootTitle", "rootHint"]
+								},
+								"loadFailed": {
+									"type": "string"
+								},
+								"notFound": {
+									"type": "string"
+								},
+								"backToTop": {
+									"type": "string"
+								},
+								"restore": {
+									"type": "string"
+								},
+								"restoreNamed": {
+									"type": "string"
+								},
+								"restoredTo": {
+									"type": "string"
+								},
+								"trashEmpty": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"hint": {
+											"type": "string"
+										}
+									},
+									"required": ["title", "hint"]
+								},
+								"starredEmpty": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"hint": {
+											"type": "string"
+										}
+									},
+									"required": ["title", "hint"]
+								},
+								"upload": {
+									"type": "string"
+								},
+								"uploadFiles": {
+									"type": "string"
+								},
+								"uploading_one": {
+									"type": "string"
+								},
+								"uploading_zero": {
+									"type": "string"
+								},
+								"uploading_two": {
+									"type": "string"
+								},
+								"uploading_few": {
+									"type": "string"
+								},
+								"uploading_many": {
+									"type": "string"
+								},
+								"uploading_other": {
+									"type": "string"
+								},
+								"uploaded_one": {
+									"type": "string"
+								},
+								"uploaded_zero": {
+									"type": "string"
+								},
+								"uploaded_two": {
+									"type": "string"
+								},
+								"uploaded_few": {
+									"type": "string"
+								},
+								"uploaded_many": {
+									"type": "string"
+								},
+								"uploaded_other": {
+									"type": "string"
+								},
+								"uploadFailed": {
+									"type": "string"
+								},
+								"dropHere": {
+									"type": "string"
+								},
+								"current": {
+									"type": "string"
+								},
+								"retry": {
+									"type": "string"
+								},
+								"trashHint": {
+									"type": "string"
+								},
+								"visibilityIs": {
+									"type": "string"
+								},
+								"file": {
+									"type": "string"
+								},
+								"select": {
+									"type": "string"
+								},
+								"selectAll": {
+									"type": "string"
+								},
+								"selection": {
+									"type": "string"
+								},
+								"selected_one": {
+									"type": "string"
+								},
+								"selected_zero": {
+									"type": "string"
+								},
+								"selected_two": {
+									"type": "string"
+								},
+								"selected_few": {
+									"type": "string"
+								},
+								"selected_many": {
+									"type": "string"
+								},
+								"selected_other": {
+									"type": "string"
+								},
+								"clearSelection": {
+									"type": "string"
+								},
+								"moveMany_one": {
+									"type": "string"
+								},
+								"moveMany_zero": {
+									"type": "string"
+								},
+								"moveMany_two": {
+									"type": "string"
+								},
+								"moveMany_few": {
+									"type": "string"
+								},
+								"moveMany_many": {
+									"type": "string"
+								},
+								"moveMany_other": {
+									"type": "string"
+								},
+								"notMoved": {
+									"type": "string"
+								},
+								"deletedCount_one": {
+									"type": "string"
+								},
+								"deletedCount_zero": {
+									"type": "string"
+								},
+								"deletedCount_two": {
+									"type": "string"
+								},
+								"deletedCount_few": {
+									"type": "string"
+								},
+								"deletedCount_many": {
+									"type": "string"
+								},
+								"deletedCount_other": {
+									"type": "string"
+								},
+								"notDeleted": {
+									"type": "string"
+								},
+								"view": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"label": {
+											"type": "string"
+										},
+										"list": {
+											"type": "string"
+										},
+										"grid": {
+											"type": "string"
+										}
+									},
+									"required": ["label", "list", "grid"]
+								},
+								"preview": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"of": {
+											"type": "string"
+										},
+										"close": {
+											"type": "string"
+										},
+										"loading": {
+											"type": "string"
+										},
+										"failed": {
+											"type": "string"
+										},
+										"none": {
+											"type": "string"
+										},
+										"size": {
+											"type": "string"
+										},
+										"added": {
+											"type": "string"
+										},
+										"download": {
+											"type": "string"
+										},
+										"openPage": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"of",
+										"close",
+										"loading",
+										"failed",
+										"none",
+										"size",
+										"added",
+										"download",
+										"openPage"
+									]
+								}
+							},
+							"required": [
+								"views",
+								"groups",
+								"top",
+								"crumbs",
+								"newFolder",
+								"newPage",
+								"folderName",
+								"folderNamePlaceholder",
+								"newFolderHint",
+								"keepPrivate",
+								"create",
+								"created",
+								"rename",
+								"renameTitle",
+								"save",
+								"moveTo",
+								"moveTitle",
+								"moveHint",
+								"moveHere",
+								"moved",
+								"noFolders",
+								"delete",
+								"deleted",
+								"rowOptions",
+								"folder",
+								"page",
+								"empty",
+								"loadFailed",
+								"notFound",
+								"backToTop",
+								"restore",
+								"restoreNamed",
+								"restoredTo",
+								"trashEmpty",
+								"starredEmpty",
+								"upload",
+								"uploadFiles",
+								"uploadFailed",
+								"dropHere",
+								"current",
+								"retry",
+								"trashHint",
+								"visibilityIs",
+								"file",
+								"select",
+								"selectAll",
+								"selection",
+								"clearSelection",
+								"notMoved",
+								"notDeleted",
+								"view",
+								"preview"
+							]
 						}
 					},
 					"required": [
@@ -18578,7 +19022,8 @@
 						"conflict",
 						"coediting",
 						"meetingNotes",
-						"writing"
+						"writing",
+						"library"
 					]
 				},
 				"agent": {
@@ -20241,6 +20686,34 @@
 						},
 						"directMessage": {
 							"type": "string"
+						},
+						"sourceFilter": {
+							"type": "string"
+						},
+						"sources": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"all": {
+									"type": "string"
+								},
+								"ticket": {
+									"type": "string"
+								},
+								"chat": {
+									"type": "string"
+								},
+								"document": {
+									"type": "string"
+								}
+							},
+							"required": ["all", "ticket", "chat", "document"]
+						},
+						"images": {
+							"type": "string"
+						},
+						"imagesHint": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -20255,7 +20728,11 @@
 						"loadingMore",
 						"deletedUser",
 						"untitled",
-						"directMessage"
+						"directMessage",
+						"sourceFilter",
+						"sources",
+						"images",
+						"imagesHint"
 					]
 				}
 			},

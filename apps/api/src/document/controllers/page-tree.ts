@@ -14,6 +14,7 @@ export async function pageTree(workspaceId: string, userId: string) {
       id: documentTable.id,
       title: documentTable.title,
       icon: documentTable.icon,
+      isFolder: documentTable.isFolder,
       parentDocumentId: documentTable.parentDocumentId,
     })
     .from(documentTable)

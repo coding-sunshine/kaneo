@@ -23,7 +23,7 @@ export async function getDocument(
   id: string,
   userId: string,
 ) {
-  const doc = await loadDocument(workspaceId, id, userId);
+  const doc = await loadDocument(workspaceId, id, userId, { folder: true });
   const manages = doc.role === "owner" || doc.role === "edit";
   const [
     shares,
@@ -142,6 +142,7 @@ export async function getDocument(
     taskId: parent?.taskId ?? null,
     parentName: parent?.name ?? null,
     kind: doc.kind,
+    isFolder: doc.isFolder,
     status: doc.status,
     sourceClient: doc.sourceClient,
     topicId: topicName === null ? null : doc.topicId,

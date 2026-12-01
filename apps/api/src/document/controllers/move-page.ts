@@ -18,6 +18,7 @@ export async function loadHoldingPage(
 ) {
   const holder = await loadDocument(workspaceId, parentDocumentId, userId, {
     need: "edit",
+    folder: true,
   });
   if (childId && (await pageChain(workspaceId, holder.id)).includes(childId)) {
     throw new HTTPException(409, {
@@ -34,13 +35,18 @@ export async function movePage(
   userId: string,
   parentDocumentId: string | null,
 ) {
-  await loadDocument(workspaceId, id, userId, { need: "edit" });
+  await loadDocument(workspaceId, id, userId, {
+    need: "edit",
+    folder: true,
+  });
   if (parentDocumentId) {
     await loadHoldingPage(workspaceId, parentDocumentId, userId, id);
   }
   await db
     .update(documentTable)
-    .set({ parentDocumentId })
+    // A move starts a new wait: a page taken out of a folder is back in the
+    // Inbox from today, not from the day it was written.
+    .set({ parentDocumentId, inboxSince: new Date() })
     .where(eq(documentTable.id, id));
   return getDocument(workspaceId, id, userId);
 }

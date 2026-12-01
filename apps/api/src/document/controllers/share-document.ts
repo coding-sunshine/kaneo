@@ -13,7 +13,10 @@ export async function shareDocument(
   targetUserId: string,
   access: DocumentAccess,
 ) {
-  const doc = await loadDocument(workspaceId, id, userId, { need: "edit" });
+  const doc = await loadDocument(workspaceId, id, userId, {
+    need: "edit",
+    folder: true,
+  });
   if (targetUserId === doc.creatorId) {
     throw new HTTPException(400, { message: "The owner always has access" });
   }
@@ -42,6 +45,7 @@ export async function unshareDocument(
 ) {
   await loadDocument(workspaceId, id, userId, {
     need: targetUserId === userId ? "view" : "edit",
+    folder: true,
   });
   await db
     .delete(documentShareTable)

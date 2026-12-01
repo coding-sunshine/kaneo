@@ -6,6 +6,14 @@ export const listFilesQuery = z.object({
   q: z.string().trim().max(200).optional().openapi({
     description: "Only files whose name contains this text, in any case.",
   }),
+  source: z.enum(["ticket", "document", "chat"]).optional().openapi({
+    description:
+      "Only files from tickets, from documents or from chat. Leave out for all three.",
+  }),
+  images: z.enum(["true", "false"]).optional().openapi({
+    description:
+      "true adds the pictures pasted into ticket descriptions and comments, which the list leaves out by default. They follow the ticket's team access like its attachments.",
+  }),
   cursor: z.string().max(200).optional().openapi({
     description:
       "Where the next page starts: the X-Next-Cursor response header of the previous page. Leave out for the first page.",
@@ -24,6 +32,10 @@ const sourceSchema = z
     }),
     projectId: z.string().nullable().openapi({
       description: "The ticket's team. Null for documents and chat.",
+    }),
+    teamName: z.string().nullable().openapi({
+      description:
+        "The name of the ticket's team. Null for documents and chat.",
     }),
     number: z.number().nullable().openapi({
       description: "The ticket's number in its team. Null otherwise.",

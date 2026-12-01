@@ -1,18 +1,21 @@
-import { and, eq, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, eq, isNull, lte, ne, not, or, sql } from "drizzle-orm";
 import db from "../database";
 import { documentSubscriberTable, documentTable } from "../database/schema";
+import { inFolder } from "../document/in-folder";
 import createNotification from "../notification/controllers/create-notification";
 import { workspaceIsActive } from "../workspace/archive/active-workspace-sql";
 
 export const INBOX_REMINDER_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 
 // In the Inbox for three days or more, not set aside, and not yet reminded
-// during this stay.
+// during this stay. A document in a folder is not in the Inbox.
 const waiting = (now: Date) =>
   and(
     isNull(documentTable.deletedAt),
     isNull(documentTable.topicId),
+    eq(documentTable.isFolder, false),
     ne(documentTable.scope, "private"),
+    not(inFolder),
     lte(
       documentTable.inboxSince,
       new Date(now.getTime() - INBOX_REMINDER_AFTER_MS),

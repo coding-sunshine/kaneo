@@ -12,6 +12,12 @@ import { cn } from "@/lib/cn";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
 import { DOCUMENT_TABS, type DocumentTabKey } from "./document-tab";
 
+// The strip opens on the Library's folders; the rest keep their order.
+const STRIP = [
+  ...DOCUMENT_TABS.filter((tab) => tab.filter === "folders"),
+  ...DOCUMENT_TABS.filter((tab) => tab.filter !== "folders"),
+];
+
 type DocumentsTabsProps = {
   workspaceId: string;
   value: DocumentTabKey;
@@ -49,7 +55,7 @@ export function DocumentsTabs({ workspaceId, value }: DocumentsTabsProps) {
 
   return (
     <div ref={list} role="tablist" className="inline-flex items-center gap-1.5">
-      {DOCUMENT_TABS.map((tab) => {
+      {STRIP.map((tab) => {
         const name = t(`navigation:documents.tabs.${tab.filter}`);
         return (
           <Tooltip key={tab.filter}>
@@ -73,10 +79,14 @@ export function DocumentsTabs({ workspaceId, value }: DocumentsTabsProps) {
               {name}
             </TooltipTrigger>
             <TooltipContent className="max-w-72">
-              <ShortcutTooltipLabel
-                label={t("navigation:documents.viewTab", { name })}
-                shortcutId={tab.shortcut}
-              />
+              {tab.shortcut ? (
+                <ShortcutTooltipLabel
+                  label={t("navigation:documents.viewTab", { name })}
+                  shortcutId={tab.shortcut}
+                />
+              ) : (
+                t("navigation:documents.viewTab", { name })
+              )}
               <p className="mt-1 text-muted-foreground">
                 {t(`navigation:documents.tabHints.${tab.filter}`)}
               </p>

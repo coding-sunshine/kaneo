@@ -1093,6 +1093,13 @@
       "when": 1796086742585,
       "tag": "0155_lying_mauler",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1796097247499,
+      "tag": "0156_simple_taskmaster",
+      "breakpoints": true
     }
   ]
 }

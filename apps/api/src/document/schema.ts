@@ -42,11 +42,11 @@ export const documentCommentParam = documentParam.extend({
 
 export const listDocumentsQuery = z.object({
   filter: z
-    .enum(["recent", "mine", "shared", "unfiled", "inbox", "new"])
+    .enum(["recent", "mine", "shared", "unfiled", "inbox", "new", "trash"])
     .optional()
     .openapi({
       description:
-        "recent: documents you own, edited or were shared. mine: documents you own. shared: documents shared with you directly. unfiled: private drafts with no topic. inbox: documents in a shared place with no topic. new: proposals and current documents on topics you follow, since your last visit.",
+        "recent: documents you own, edited or were shared. mine: documents you own. shared: documents shared with you directly. unfiled: private drafts with no topic. inbox: documents in a shared place with no topic. new: proposals and current documents on topics you follow, since your last visit. trash: deleted documents and folders you may restore.",
     }),
   projectId: z.string().optional().openapi({ description: "Team documents" }),
   workProjectId: z.string().optional(),
@@ -57,6 +57,10 @@ export const listDocumentsQuery = z.object({
   }),
   topicId: z.string().optional().openapi({
     description: "Documents filed on a topic you can open.",
+  }),
+  parentDocumentId: z.string().optional().openapi({
+    description:
+      "What sits in a Library folder or under a page: its folders first, then its pages, by name. `root` is the top: everything with no parent, or with a parent you cannot open. Only this filter returns folders. Empty for a parent you cannot open.",
   }),
 });
 
@@ -81,7 +85,14 @@ export const createDocumentBody = z.object({
   ...parent,
   parentDocumentId: z.string().optional().openapi({
     description:
-      "The page to put the new one under. Needs edit access to it. Without a team, project or issue, the new page lives where that page lives.",
+      "The page or folder to put the new one under. Needs edit access to it. Without a team, project or issue, the new page lives where that one lives.",
+  }),
+  isFolder: z.boolean().optional().openapi({
+    description:
+      "Make a Library folder: a name in a place that holds pages and folders and has no text. It only groups: what is in it keeps its own place and who can open it. With no place and no parent it belongs to the workspace, unless `private` is set.",
+  }),
+  private: z.boolean().optional().openapi({
+    description: "For a folder with no place and no parent: keep it to you.",
   }),
 });
 
@@ -113,6 +124,9 @@ export const pageTreeSchema = z
       id: z.string(),
       title: z.string(),
       icon: z.string().nullable(),
+      isFolder: z.boolean().openapi({
+        description: "A Library folder: it holds pages and has no text.",
+      }),
       parentDocumentId: z.string().nullable().openapi({
         description:
           "The page it sits under. Null at the top, and when you cannot open that page.",
@@ -276,6 +290,10 @@ const person = {
 
 const documentFields = {
   id: z.string(),
+  isFolder: z.boolean().openapi({
+    description:
+      "A Library folder. Lists leave folders out unless asked for by `parentDocumentId`.",
+  }),
   workspaceId: z.string(),
   title: z.string(),
   icon: z.string().nullable(),
@@ -328,6 +346,19 @@ export const documentSummarySchema = z
       description:
         "On a proposal: the document its author means it to replace. It may no longer be current. Null when you cannot open the topic.",
     }),
+    file: z
+      .object({
+        id: z.string(),
+        filename: z.string(),
+        mimeType: z.string(),
+        size: z.number().int(),
+        url: z.string(),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "The file a page holds, when its whole text is one link to a file uploaded into it. Null for any other page and for a folder.",
+      }),
   })
   .openapi("DocumentSummary");
 

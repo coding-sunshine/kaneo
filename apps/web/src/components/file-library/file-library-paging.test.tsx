@@ -52,7 +52,11 @@ describe("FileLibrary paging", () => {
     fireEvent.click(button);
 
     expect(await screen.findByText("c.pdf")).toBeTruthy();
-    expect(getFiles).toHaveBeenLastCalledWith("w1", undefined, "c1");
+    expect(getFiles).toHaveBeenLastCalledWith(
+      "w1",
+      { q: undefined, source: undefined, images: false },
+      "c1",
+    );
     expect(screen.getAllByText("b.pdf")).toHaveLength(1);
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(screen.queryByRole("button")).toBeNull();
@@ -78,6 +82,10 @@ describe("FileLibrary paging", () => {
     });
 
     expect(await screen.findByText("m.pdf")).toBeTruthy();
-    expect(getFiles).toHaveBeenLastCalledWith("w1", "m", undefined);
+    expect(getFiles).toHaveBeenLastCalledWith(
+      "w1",
+      { q: "m", source: undefined, images: false },
+      undefined,
+    );
   });
 });

@@ -833,11 +833,19 @@ const deleteCommentRoute = createRoute({
 const document = apiRouter()
   .openapi(listRoute, async (c) =>
     c.json(
-      await listDocuments(
-        c.req.valid("param").workspaceId,
-        c.get("userId"),
-        c.req.valid("query"),
-      ),
+      (
+        await listDocuments(
+          c.req.valid("param").workspaceId,
+          c.get("userId"),
+          c.req.valid("query"),
+        )
+      ).map((row) => ({
+        ...row,
+        file: row.file && {
+          ...row.file,
+          url: `${apiBaseUrl(c.req.url)}/asset/${row.file.id}`,
+        },
+      })),
       200,
     ),
   )

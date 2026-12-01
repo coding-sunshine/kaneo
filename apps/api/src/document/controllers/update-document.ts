@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import db from "../../database";
 import { documentCollabStateTable, documentTable } from "../../database/schema";
@@ -33,7 +34,14 @@ export async function updateDocument(
   userId: string,
   body: z.infer<typeof updateDocumentBody>,
 ) {
-  const doc = await loadDocument(workspaceId, id, userId, { need: "edit" });
+  const doc = await loadDocument(workspaceId, id, userId, {
+    need: "edit",
+    folder: true,
+  });
+  // A folder has a name, an icon and who may change it. It is never a text.
+  if (doc.isFolder && (body.content !== undefined || body.kind)) {
+    throw new HTTPException(400, { message: "A folder has no text or kind" });
+  }
   return writeDocument(doc, userId, body);
 }
 
@@ -99,7 +107,8 @@ export async function writeDocument(
       })
     : await write(db);
   if (guardsContent && !written) documentChanged();
-  if (textChanged) {
+  // A renamed folder has no history: it has no text to go back to.
+  if (textChanged && !doc.isFolder) {
     await recordVersion(id, userId, { title, content });
     await notifyBodyMentions({ ...doc, title }, userId, doc.content, content);
   }

@@ -557,6 +557,7 @@ async function globalSearch(params: SearchParams): Promise<{
             ? eq(documentTable.workspaceId, workspaceId)
             : inArray(documentTable.workspaceId, accessibleWorkspaceIds),
           isNull(documentTable.deletedAt),
+          eq(documentTable.isFolder, false),
           documentVisibility(resolvedUserId, {
             id: documentTable.id,
             workspaceId: documentTable.workspaceId,
