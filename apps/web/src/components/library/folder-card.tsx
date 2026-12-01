@@ -94,6 +94,7 @@ export function FolderCard({
             )}
           />
           <RowMenu
+            workspaceId={workspaceId}
             row={row}
             title={title}
             onAction={onAction}

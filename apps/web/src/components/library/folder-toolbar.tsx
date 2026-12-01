@@ -29,16 +29,16 @@ export function FolderToolbar({
   const { t } = useTranslation();
   const picker = useRef<HTMLInputElement>(null);
   return (
-    <div className="flex shrink-0 items-center gap-1.5">
+    <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1.5">
       {canAdd && (
         <>
-          <Button variant="outline" size="xs" onClick={onNewFolder}>
+          <Button variant="outline" size="sm" onClick={onNewFolder}>
             <FolderPlus aria-hidden />
             {t("navigation:documents.library.newFolder")}
           </Button>
           <Button
             variant="outline"
-            size="xs"
+            size="sm"
             disabled={uploading > 0}
             aria-label={t("navigation:documents.library.uploadFiles")}
             onClick={() => picker.current?.click()}
@@ -62,7 +62,7 @@ export function FolderToolbar({
           />
           <Button
             variant="outline"
-            size="xs"
+            size="sm"
             disabled={creating}
             onClick={onNewPage}
           >

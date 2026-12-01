@@ -1,4 +1,5 @@
 import { useLocation } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import type { CSSProperties, ReactNode } from "react";
 import { getSettingsBreadcrumb } from "@/components/settings/nav/get-settings-breadcrumb";
 import { SettingsSidebar } from "@/components/settings/nav/settings-sidebar";
@@ -18,6 +19,7 @@ type SettingsShellProps = {
 // doesn't shift anything on screen.
 export function SettingsShell({ children }: SettingsShellProps) {
   const { sidebarDefaultOpen } = useUserPreferencesStore();
+  const { t } = useTranslation();
   const nav = useSettingsNav();
   const pathname = useLocation({ select: (location) => location.pathname });
   const leave = useLeaveSettings();
@@ -36,7 +38,14 @@ export function SettingsShell({ children }: SettingsShellProps) {
       >
         <SettingsSidebar nav={nav} onLeave={leave} />
         <SidebarInset className="m-2 flex flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-background shadow-sm/5">
-          <SettingsHeader breadcrumb={getSettingsBreadcrumb(nav, pathname)} />
+          <SettingsHeader
+            breadcrumb={getSettingsBreadcrumb(nav, pathname, {
+              // Billing is hidden from the nav when it is off but still routable.
+              "/dashboard/settings/workspace/billing": t(
+                "settings:billing.pageTitle",
+              ),
+            })}
+          />
           <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
         </SidebarInset>
       </SidebarProvider>

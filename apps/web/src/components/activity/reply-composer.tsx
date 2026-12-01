@@ -47,7 +47,7 @@ export default function ReplyComposer({
     <button
       type="button"
       onClick={() => setOpen(true)}
-      className="flex w-full items-center gap-2 border-border/80 border-t px-3 py-2.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:text-foreground/80 focus-visible:bg-accent/50"
+      className="flex w-full items-center gap-2 border-border/80 border-t px-3 py-2.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:text-foreground/80 focus-visible:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     >
       <Avatar className="size-5">
         <AvatarImage src={user.image ?? ""} alt="" />

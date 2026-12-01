@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import ProjectLayout from "@/components/common/project-layout";
 import PageTitle from "@/components/page-title";
+import { teamPageTitle } from "@/lib/team-page-title";
 import { getColumnIcon } from "@/lib/column";
 import { getPriorityIcon } from "@/lib/priority";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,9 @@ function RouteComponent() {
 
   return (
     <>
-      <PageTitle title={t("tasks:detail.archived.title")} />
+      <PageTitle
+        title={teamPageTitle(project?.name, t("tasks:detail.archived.title"))}
+      />
       <ProjectLayout
         projectId={projectId}
         workspaceId={workspaceId}

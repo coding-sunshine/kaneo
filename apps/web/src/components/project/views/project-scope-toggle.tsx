@@ -12,15 +12,21 @@ const TABS: ReadonlyArray<[IssueView, string]> = [
 type ProjectScopeToggleProps = {
   workspaceId: string;
   projectId: string;
-  /** False on calendar and gantt, where no issue tab applies. */
-  highlight: boolean;
+  /** The tabs keep the page they sit on and only change its view filter. */
+  route: "board" | "gantt" | "calendar";
 };
+
+const ROUTE_PATHS = {
+  board: "/dashboard/workspace/$workspaceId/project/$projectId/board",
+  gantt: "/dashboard/workspace/$workspaceId/project/$projectId/gantt",
+  calendar: "/dashboard/workspace/$workspaceId/project/$projectId/calendar",
+} as const;
 
 /** Linear's Active / Backlog / All issues tabs at the top of a team's issues. */
 export function ProjectScopeToggle({
   workspaceId,
   projectId,
-  highlight,
+  route,
 }: ProjectScopeToggleProps) {
   const { t } = useTranslation();
   const current = useRouterState({
@@ -34,11 +40,11 @@ export function ProjectScopeToggle({
       className="flex h-7 shrink-0 items-center gap-1"
     >
       {TABS.map(([view, label]) => {
-        const active = highlight && current === view;
+        const active = current === view;
         return (
           <Link
             key={view}
-            to="/dashboard/workspace/$workspaceId/project/$projectId/board"
+            to={ROUTE_PATHS[route]}
             params={{ workspaceId, projectId }}
             search={view === "all" ? {} : { view }}
             aria-current={active ? "page" : undefined}

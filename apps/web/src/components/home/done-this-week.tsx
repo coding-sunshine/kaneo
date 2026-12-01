@@ -54,7 +54,7 @@ export function DoneThisWeek({ workspaceId, day }: DoneThisWeekProps) {
                   projectId: task.projectId,
                   taskId: task.id,
                 }}
-                className="flex h-10 items-center gap-2.5 border-border/50 border-b px-1 outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent/50"
+                className="flex h-10 items-center gap-2.5 border-border/50 border-b px-1 outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               >
                 <span className="min-w-0 flex-1 truncate text-foreground text-sm">
                   {task.title}

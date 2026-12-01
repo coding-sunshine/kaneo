@@ -92,9 +92,13 @@ function SearchComponent() {
         <div className="mx-auto w-full max-w-3xl space-y-6 p-4 sm:p-6">
           <div>
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              />
               <Input
                 placeholder={t("workspace:search.placeholder")}
+                aria-label={t("workspace:search.placeholder")}
                 value={searchInput}
                 onChange={(e) => handleInputChange(e.target.value)}
                 className="h-12 text-base sm:text-lg [&_[data-slot=input]]:pl-10"

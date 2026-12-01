@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useTopics } from "@/hooks/queries/topic/use-topics";
+import { cn } from "@/lib/cn";
 import { DocumentAccessLabel } from "./document-access-label";
 import { NewTopicDialog } from "./new-topic-dialog";
 
@@ -14,10 +15,29 @@ export function TopicsStrip({ workspaceId }: TopicsStripProps) {
   const { t } = useTranslation();
   const { data: topics = [] } = useTopics(workspaceId);
   const [creating, setCreating] = useState(false);
+  const bar = useRef<HTMLElement>(null);
+  // More chips lie past the right edge: fade it so a cut chip reads as scrollable.
+  const [more, setMore] = useState(false);
+  const measure = useCallback(() => {
+    const el = bar.current;
+    if (el) setMore(el.scrollWidth - el.scrollLeft - el.clientWidth > 1);
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the chips change
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [measure, topics.length]);
   return (
     <nav
+      ref={bar}
+      onScroll={measure}
       aria-label={t("navigation:documents.topics.title")}
-      className="flex h-11 shrink-0 items-center gap-1.5 overflow-x-auto border-border/60 border-b px-4"
+      className={cn(
+        "flex h-11 shrink-0 items-center gap-1.5 overflow-x-auto border-border/60 border-b px-4",
+        more &&
+          "[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]",
+      )}
     >
       <span className="shrink-0 text-muted-foreground text-xs">
         {t("navigation:documents.topics.title")}

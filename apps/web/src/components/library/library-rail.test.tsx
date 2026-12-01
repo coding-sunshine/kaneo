@@ -45,7 +45,7 @@ vi.mock("@tanstack/react-router", () => ({
 const VIEWS = [
   "Folders",
   "Recent",
-  "Starred",
+  "Favorites",
   "My documents",
   "Shared with me",
   "Not yet filed",

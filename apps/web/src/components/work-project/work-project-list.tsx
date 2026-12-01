@@ -94,7 +94,7 @@ export function WorkProjectList({ workspaceId, teamId }: WorkProjectListProps) {
   }
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div className="h-full overflow-auto">
       {projectLabels.length > 0 && (
         <div className="flex h-10 items-center gap-2 border-b px-4">
           <Select
@@ -124,37 +124,40 @@ export function WorkProjectList({ workspaceId, teamId }: WorkProjectListProps) {
           </Select>
         </div>
       )}
-      <div
-        role="row"
-        className={`${WORK_PROJECT_GRID} h-6 text-muted-foreground text-xs`}
-      >
-        {COLUMNS.map((column) => (
-          <span
-            key={column}
-            className={
-              column === "issues" || column === "overdue"
-                ? "text-right"
-                : undefined
-            }
-          >
-            {t(`workspace:workProject.columns.${column}`)}
-          </span>
-        ))}
-      </div>
-      {isLoading
-        ? [1, 2, 3].map((row) => (
-            <div key={row} className="flex h-12 items-center pl-9">
-              <Skeleton className="h-3.5 w-64" />
-            </div>
-          ))
-        : visible?.map((project) => (
-            <WorkProjectRow
-              key={project.id}
-              project={project}
-              workspaceId={workspaceId}
-              lead={project.leadId ? leads.get(project.leadId) : undefined}
-            />
+      {/* Below this width the columns scroll sideways so Name keeps its room. */}
+      <div className="min-w-[1140px]">
+        <div
+          role="row"
+          className={`${WORK_PROJECT_GRID} h-6 text-muted-foreground text-xs`}
+        >
+          {COLUMNS.map((column) => (
+            <span
+              key={column}
+              className={
+                column === "issues" || column === "overdue"
+                  ? "text-right"
+                  : undefined
+              }
+            >
+              {t(`workspace:workProject.columns.${column}`)}
+            </span>
           ))}
+        </div>
+        {isLoading
+          ? [1, 2, 3].map((row) => (
+              <div key={row} className="flex h-12 items-center pl-9">
+                <Skeleton className="h-3.5 w-64" />
+              </div>
+            ))
+          : visible?.map((project) => (
+              <WorkProjectRow
+                key={project.id}
+                project={project}
+                workspaceId={workspaceId}
+                lead={project.leadId ? leads.get(project.leadId) : undefined}
+              />
+            ))}
+      </div>
     </div>
   );
 }

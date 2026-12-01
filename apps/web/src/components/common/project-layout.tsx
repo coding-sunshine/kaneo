@@ -251,7 +251,11 @@ export default function ProjectLayout({
               <ProjectScopeToggle
                 workspaceId={workspaceId}
                 projectId={projectId}
-                highlight={resolvedRoute === "board"}
+                route={
+                  resolvedRoute === "gantt" || resolvedRoute === "calendar"
+                    ? resolvedRoute
+                    : "board"
+                }
               />
             )}
             {summary}

@@ -31,10 +31,12 @@ import { useGetTasks } from "@/hooks/queries/task/use-get-tasks";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/cn";
 import { getStatusLabel } from "@/lib/i18n/domain";
+import { scopeProjectToView } from "@/lib/status-category";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 
 type GanttSearchParams = {
   taskId?: string;
+  view?: "active" | "backlog";
 };
 
 export const Route = createFileRoute(
@@ -43,15 +45,26 @@ export const Route = createFileRoute(
   component: RouteComponent,
   validateSearch: (search: Record<string, unknown>): GanttSearchParams => ({
     taskId: typeof search.taskId === "string" ? search.taskId : undefined,
+    view:
+      search.view === "active" || search.view === "backlog"
+        ? search.view
+        : undefined,
   }),
 });
 
 function RouteComponent() {
   const { t } = useTranslation();
   const { projectId, workspaceId } = Route.useParams();
-  const { taskId } = Route.useSearch();
+  const { taskId, view: presetView } = Route.useSearch();
   const navigate = useNavigate();
-  const { data: project } = useGetTasks(projectId);
+  const { data: fullProject } = useGetTasks(projectId);
+  const project = useMemo(
+    () =>
+      fullProject && presetView
+        ? scopeProjectToView(fullProject, presetView)
+        : fullProject,
+    [fullProject, presetView],
+  );
   const weekStartsOn = useUserPreferencesStore((state) => state.weekStartsOn);
   const view = useProjectTaskView({
     project,

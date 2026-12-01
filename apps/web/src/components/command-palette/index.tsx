@@ -284,7 +284,7 @@ function CommandPalette() {
                               key={item.value}
                               value={item.value}
                               onClick={() => runCommand(item.onRun)}
-                              className="px-3"
+                              className="gap-2 px-3"
                             >
                               {item.icon && (
                                 <item.icon className="size-4 text-muted-foreground" />

@@ -24,10 +24,12 @@ import { useGetTasks } from "@/hooks/queries/task/use-get-tasks";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { toCalendarTasks } from "@/lib/calendar-tasks";
 import useGetProjectTaskRelations from "@/hooks/queries/task-relation/use-get-project-task-relations";
+import { scopeProjectToView } from "@/lib/status-category";
 import { useUserPreferencesStore } from "@/store/user-preferences";
 
 type CalendarSearchParams = {
   taskId?: string;
+  view?: "active" | "backlog";
 };
 
 export const Route = createFileRoute(
@@ -36,6 +38,10 @@ export const Route = createFileRoute(
   component: RouteComponent,
   validateSearch: (search: Record<string, unknown>): CalendarSearchParams => ({
     taskId: typeof search.taskId === "string" ? search.taskId : undefined,
+    view:
+      search.view === "active" || search.view === "backlog"
+        ? search.view
+        : undefined,
   }),
 });
 
@@ -48,9 +54,9 @@ const NO_RELATIONS = [] as const;
 function RouteComponent() {
   const { t } = useTranslation();
   const { projectId, workspaceId } = Route.useParams();
-  const { taskId } = Route.useSearch();
+  const { taskId, view: presetView } = Route.useSearch();
   const navigate = useNavigate();
-  const { data: project, isLoading, isError } = useGetTasks(projectId);
+  const { data: fullProject, isLoading, isError } = useGetTasks(projectId);
   const {
     data: relationData,
     isLoading: relationsLoading,
@@ -59,6 +65,13 @@ function RouteComponent() {
   const relations = relationsError
     ? NO_RELATIONS
     : (relationData ?? NO_RELATIONS);
+  const project = useMemo(
+    () =>
+      fullProject && presetView
+        ? scopeProjectToView(fullProject, presetView)
+        : fullProject,
+    [fullProject, presetView],
+  );
   const weekStartsOn = useUserPreferencesStore((state) => state.weekStartsOn);
   const isMobile = useIsMobile();
   const view = useProjectTaskView({

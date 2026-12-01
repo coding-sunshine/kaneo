@@ -15,15 +15,15 @@ export function PeopleDirectory({ people }: { people: Person[] }) {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4">
-      <div className="relative sm:w-96">
+      <div className="relative w-full max-w-md">
         <Search
           aria-hidden="true"
-          className="-translate-y-1/2 absolute top-1/2 left-2.5 size-3.5 text-muted-foreground"
+          className="pointer-events-none -translate-y-1/2 absolute top-1/2 left-2.5 z-10 size-3.5 text-muted-foreground"
         />
         <Input
           type="search"
           size="sm"
-          className="pl-8"
+          className="[&_[data-slot=input]]:ps-8"
           aria-label={t("team:people.searchLabel")}
           placeholder={t("team:people.searchPlaceholder")}
           value={search}

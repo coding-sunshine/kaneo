@@ -22,6 +22,10 @@
 		"empty": {
 			"loading": "Loading..."
 		},
+		"notFound": {
+			"title": "Page not found",
+			"description": "This page does not exist, or you do not have access to it."
+		},
 		"pagination": {
 			"label": "Pagination",
 			"previous": "Previous",
@@ -1366,7 +1370,7 @@
 			}
 		},
 		"workspaceGeneral": {
-			"pageTitle": "General Settings",
+			"pageTitle": "General",
 			"title": "General",
 			"subtitle": "The name of {{name}} and who owns it.",
 			"workspaceInfoTitle": "Workspace",
@@ -1378,7 +1382,7 @@
 			"export": {
 				"title": "Export",
 				"rowTitle": "Workspace data",
-				"description": "Download a zip of tickets, documents, channel messages and members, as JSON and Markdown. It holds what you can open in Kaneo.",
+				"description": "Download a zip of tickets, documents, channel messages and members, as JSON and Markdown. It holds everything you can open in this workspace.",
 				"button": "Export workspace",
 				"pending": "Exporting…",
 				"failed": "Could not export the workspace"
@@ -3819,7 +3823,7 @@
 				"needsReview": "Needs review",
 				"folders": "Folders",
 				"files": "All files",
-				"starred": "Starred",
+				"starred": "Favorites",
 				"trash": "Trash"
 			},
 			"tabHints": {
@@ -3832,7 +3836,7 @@
 				"needsReview": "Issues and documents that rest on a value their topic has since replaced.",
 				"folders": "Folders, with the pages and files in them. A folder only groups: each page keeps who can open it.",
 				"files": "Every file you can open, from tickets, documents and chat.",
-				"starred": "Documents you starred or pinned.",
+				"starred": "Documents you favorited or pinned.",
 				"trash": "Deleted documents and folders you can restore."
 			},
 			"viewTab": "View {{name}}",
@@ -4232,13 +4236,13 @@
 			},
 			"usage": {
 				"open": "Usage",
-				"title": "Document usage",
+				"title": "Library usage",
 				"description": "Numbers for the whole workspace, including documents you cannot open. Each row counts the documents added in those seven days, and how many of them were filed on a topic or saved from chat. Documents in the trash are not counted.",
 				"topics_one": "{{count}} topic has a current document.",
 				"topics_other": "{{count}} topics have a current document.",
 				"week": "Week",
 				"thisWeek": "Last 7 days",
-				"range": "{{from}} to {{to}}",
+				"range": "{{from}} – {{to}}",
 				"added": "Added",
 				"filed": "Filed on a topic",
 				"chatSaves": "Saved from chat",
@@ -4437,7 +4441,7 @@
 					"replaced": "Replaced {{date}}"
 				}
 			},
-			"pageOptions": "Documents options",
+			"pageOptions": "Library options",
 			"outline": "Outline",
 			"editedOn": "Edited on {{date}}",
 			"columns": {
@@ -4555,7 +4559,7 @@
 				"moveHere": "Move here",
 				"moved": "Moved to {{folder}}",
 				"noFolders": "No folders yet. Make one first.",
-				"delete": "Delete",
+				"delete": "Move to trash",
 				"deleted": "Moved to trash",
 				"rowOptions": "Options for {{title}}",
 				"folder": "Folder",
@@ -4577,8 +4581,8 @@
 					"hint": "Deleted documents and folders wait here until someone restores them."
 				},
 				"starredEmpty": {
-					"title": "Nothing starred yet",
-					"hint": "Star a document from its options, or pin it on Recent, and it shows here."
+					"title": "No favorites yet",
+					"hint": "Favorite a document from its options or its row menu, or pin it on Recent, and it shows here."
 				},
 				"upload": "Upload",
 				"uploadFiles": "Upload files to this folder",
@@ -5524,6 +5528,7 @@
 			"noActivity": "No activity found",
 			"openInFullPage": "Open in full page",
 			"titlePlaceholder": "Click to add a title",
+			"titleLabel": "Issue title",
 			"addDescription": "Add a description...",
 			"archived": {
 				"banner": "This issue was archived on {{date}}. It stays hidden from lists until restored.",
@@ -6275,9 +6280,9 @@
 		},
 		"summary": {
 			"title": "Summary",
-			"action": "Summarise",
-			"again": "Summarise again",
-			"working": "Summarising…",
+			"action": "Summarize",
+			"again": "Summarize again",
+			"working": "Summarizing…",
 			"blockers": "Blockers",
 			"noBlockers": "Nothing is blocking this ticket.",
 			"sources": "Based on"
@@ -7399,7 +7404,7 @@
 			"cancelInvitation": "Cancel Invitation",
 			"removeSuccess": "Team member removed successfully",
 			"removeError": "Failed to remove team member",
-			"cancelInviteSuccess": "Invitation cancelled successfully",
+			"cancelInviteSuccess": "Invitation canceled",
 			"cancelInviteError": "Failed to cancel invitation",
 			"roleUpdateSuccess": "Role updated",
 			"roleUpdateError": "Failed to update role"

@@ -60,7 +60,7 @@ function RouteComponent() {
         <div className="h-full overflow-y-auto">
           <TrialExpiredCallout workspaceId={workspaceId} className="m-4" />
           <div className="mx-auto flex w-full max-w-5xl flex-col gap-9 px-4 py-6 sm:px-6 sm:py-10 lg:px-10">
-            <header className="flex items-end justify-between gap-4">
+            <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
               <div className="flex flex-col gap-1.5">
                 <p className="font-medium text-[13px] text-muted-foreground">
                   {formatDate(new Date(day), {
@@ -73,7 +73,7 @@ function RouteComponent() {
                   {greetings[getDayPart()]}
                 </h1>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <CatchUpDialog workspaceId={workspaceId} />
                 <StandupDraftDialog workspaceId={workspaceId} />
                 {canCreateTasks() && (

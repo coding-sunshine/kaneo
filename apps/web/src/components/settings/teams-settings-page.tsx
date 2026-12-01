@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import PageTitle from "@/components/page-title";
 import { ConfirmDialog } from "@/components/settings/confirm-dialog";
 import { SettingsPage } from "@/components/settings/settings-page";
 import { TeamRowMenu } from "@/components/settings/teams/team-row-menu";
@@ -116,167 +117,170 @@ export function TeamsSettingsPage() {
   };
 
   return (
-    <SettingsPage
-      title={t("settings:teams.title")}
-      className="max-w-5xl"
-      actions={
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={exportCsv}>
-            {t("settings:teams.exportCsv")}
-          </Button>
-          {canCreateProjects() ? (
-            <Button size="sm" onClick={() => setIsCreateOpen(true)}>
-              {t("settings:teams.create")}
+    <>
+      <PageTitle title={t("settings:teams.title")} />
+      <SettingsPage
+        title={t("settings:teams.title")}
+        className="max-w-5xl"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={exportCsv}>
+              {t("settings:teams.exportCsv")}
             </Button>
-          ) : null}
-        </div>
-      }
-    >
-      <div className="-mt-6 flex items-center gap-2">
-        <div className="relative w-64 max-w-full">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            size="sm"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            placeholder={t("settings:teams.filterPlaceholder")}
-            aria-label={t("settings:teams.filterPlaceholder")}
-            className="ps-8"
-          />
-        </div>
-        <Select
-          value={status}
-          onValueChange={(next) => setStatus(next as Status)}
-        >
-          <SelectTrigger
-            aria-label={t("settings:teams.statusLabel")}
-            className="w-28"
-            size="sm"
+            {canCreateProjects() ? (
+              <Button size="sm" onClick={() => setIsCreateOpen(true)}>
+                {t("settings:teams.create")}
+              </Button>
+            ) : null}
+          </div>
+        }
+      >
+        <div className="-mt-6 flex items-center gap-2">
+          <div className="relative w-64 max-w-full">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              size="sm"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+              placeholder={t("settings:teams.filterPlaceholder")}
+              aria-label={t("settings:teams.filterPlaceholder")}
+              className="ps-8"
+            />
+          </div>
+          <Select
+            value={status}
+            onValueChange={(next) => setStatus(next as Status)}
           >
-            <SelectValue>{t(`settings:teams.status.${status}`)}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {(["active", "archived"] as const).map((value) => (
-              <SelectItem key={value} value={value}>
-                {t(`settings:teams.status.${value}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      {teams?.length ? (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("settings:teams.columns.name")}</TableHead>
-              <TableHead>{t("settings:teams.columns.description")}</TableHead>
-              <TableHead>{t("settings:teams.columns.visibility")}</TableHead>
-              <TableHead>{t("settings:teams.columns.members")}</TableHead>
-              <TableHead>{t("settings:teams.columns.issues")}</TableHead>
-              <TableHead>{t("settings:teams.columns.created")}</TableHead>
-              <TableHead className="w-10" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <TableRow>
-              <TableCell colSpan={7} className="bg-muted/50 text-xs">
-                <span className="font-medium">
-                  {t(`settings:teams.status.${status}`)}
-                </span>{" "}
-                <span className="text-muted-foreground">{teams.length}</span>
-              </TableCell>
-            </TableRow>
-            {teams.map((team) => {
-              const Icon =
-                icons[team.icon as keyof typeof icons] || icons.Layout;
-              return (
-                <TableRow key={team.id}>
-                  <TableCell>
-                    <Link
-                      to="/dashboard/settings/projects/$projectId/general"
-                      params={{ projectId: team.id }}
-                      className="flex items-center gap-2 font-medium hover:underline"
-                    >
-                      <Icon className="size-4 text-muted-foreground" />
-                      {team.name}
-                      <span className="font-normal text-muted-foreground">
-                        {team.slug}
-                      </span>
-                    </Link>
-                  </TableCell>
-                  <TableCell className="max-w-64 truncate text-muted-foreground">
-                    {team.description}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {visibility(team.isPublic)}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground tabular-nums">
-                    {team.memberCount}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground tabular-nums">
-                    {team.statistics?.totalTasks ?? 0}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {formatDateMedium(team.createdAt)}
-                  </TableCell>
-                  <TableCell>
-                    <TeamRowMenu
-                      joined={team.membership.joined}
-                      canDelete={canDeleteProjects()}
-                      onSettings={() =>
-                        navigate({
-                          to: "/dashboard/settings/projects/$projectId/general",
-                          params: { projectId: team.id },
-                        })
-                      }
-                      onLeave={() =>
-                        setLeaving({ id: team.id, name: team.name })
-                      }
-                      onJoin={() =>
-                        updateMembership(
-                          { projectId: team.id, joined: true },
-                          { onError: (error) => toast.error(error.message) },
-                        )
-                      }
-                      onDelete={() =>
-                        setDeleting({ id: team.id, name: team.name })
-                      }
-                    />
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {t("settings:teams.empty")}
-        </p>
-      )}
-      <CreateProjectModal
-        open={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-      />
-      <LeaveTeamDialog
-        workspaceId={workspaceId}
-        team={leaving}
-        onClose={() => setLeaving(null)}
-      />
-      <ConfirmDialog
-        open={!!deleting}
-        onOpenChange={(open) => !open && setDeleting(null)}
-        title={t("settings:projectGeneral.deleteModalTitle")}
-        description={t("settings:projectGeneral.deleteModalDescription", {
-          name: deleting?.name,
-        })}
-        confirmLabel={t("settings:projectGeneral.deleteModalConfirm")}
-        pendingLabel={t("common:actions.deleting")}
-        pending={isDeleting}
-        onConfirm={confirmDelete}
-      />
-    </SettingsPage>
+            <SelectTrigger
+              aria-label={t("settings:teams.statusLabel")}
+              className="w-28"
+              size="sm"
+            >
+              <SelectValue>{t(`settings:teams.status.${status}`)}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {(["active", "archived"] as const).map((value) => (
+                <SelectItem key={value} value={value}>
+                  {t(`settings:teams.status.${value}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {teams?.length ? (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("settings:teams.columns.name")}</TableHead>
+                <TableHead>{t("settings:teams.columns.description")}</TableHead>
+                <TableHead>{t("settings:teams.columns.visibility")}</TableHead>
+                <TableHead>{t("settings:teams.columns.members")}</TableHead>
+                <TableHead>{t("settings:teams.columns.issues")}</TableHead>
+                <TableHead>{t("settings:teams.columns.created")}</TableHead>
+                <TableHead className="w-10" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow>
+                <TableCell colSpan={7} className="bg-muted/50 text-xs">
+                  <span className="font-medium">
+                    {t(`settings:teams.status.${status}`)}
+                  </span>{" "}
+                  <span className="text-muted-foreground">{teams.length}</span>
+                </TableCell>
+              </TableRow>
+              {teams.map((team) => {
+                const Icon =
+                  icons[team.icon as keyof typeof icons] || icons.Layout;
+                return (
+                  <TableRow key={team.id}>
+                    <TableCell>
+                      <Link
+                        to="/dashboard/settings/projects/$projectId/general"
+                        params={{ projectId: team.id }}
+                        className="flex items-center gap-2 font-medium hover:underline"
+                      >
+                        <Icon className="size-4 text-muted-foreground" />
+                        {team.name}
+                        <span className="font-normal text-muted-foreground">
+                          {team.slug}
+                        </span>
+                      </Link>
+                    </TableCell>
+                    <TableCell className="max-w-64 truncate text-muted-foreground">
+                      {team.description}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {visibility(team.isPublic)}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground tabular-nums">
+                      {team.memberCount}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground tabular-nums">
+                      {team.statistics?.totalTasks ?? 0}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {formatDateMedium(team.createdAt)}
+                    </TableCell>
+                    <TableCell>
+                      <TeamRowMenu
+                        joined={team.membership.joined}
+                        canDelete={canDeleteProjects()}
+                        onSettings={() =>
+                          navigate({
+                            to: "/dashboard/settings/projects/$projectId/general",
+                            params: { projectId: team.id },
+                          })
+                        }
+                        onLeave={() =>
+                          setLeaving({ id: team.id, name: team.name })
+                        }
+                        onJoin={() =>
+                          updateMembership(
+                            { projectId: team.id, joined: true },
+                            { onError: (error) => toast.error(error.message) },
+                          )
+                        }
+                        onDelete={() =>
+                          setDeleting({ id: team.id, name: team.name })
+                        }
+                      />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {t("settings:teams.empty")}
+          </p>
+        )}
+        <CreateProjectModal
+          open={isCreateOpen}
+          onClose={() => setIsCreateOpen(false)}
+        />
+        <LeaveTeamDialog
+          workspaceId={workspaceId}
+          team={leaving}
+          onClose={() => setLeaving(null)}
+        />
+        <ConfirmDialog
+          open={!!deleting}
+          onOpenChange={(open) => !open && setDeleting(null)}
+          title={t("settings:projectGeneral.deleteModalTitle")}
+          description={t("settings:projectGeneral.deleteModalDescription", {
+            name: deleting?.name,
+          })}
+          confirmLabel={t("settings:projectGeneral.deleteModalConfirm")}
+          pendingLabel={t("common:actions.deleting")}
+          pending={isDeleting}
+          onConfirm={confirmDelete}
+        />
+      </SettingsPage>
+    </>
   );
 }

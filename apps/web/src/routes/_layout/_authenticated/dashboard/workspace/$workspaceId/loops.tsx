@@ -20,10 +20,7 @@ function RouteComponent() {
   return (
     <>
       <PageTitle title={t("navigation:loops.title")} />
-      <WorkspaceLayout
-        title={t("navigation:loops.title")}
-        crumbs={<span className="text-xs">{t("navigation:loops.title")}</span>}
-      >
+      <WorkspaceLayout title={t("navigation:loops.title")}>
         <LoopsPage workspaceId={workspaceId} />
       </WorkspaceLayout>
     </>

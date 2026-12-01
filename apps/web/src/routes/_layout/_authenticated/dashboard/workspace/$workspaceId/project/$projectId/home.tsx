@@ -4,11 +4,13 @@ import { useTranslation } from "react-i18next";
 import ProjectLayout from "@/components/common/project-layout";
 import { TeamResources } from "@/components/documents/team-resources";
 import PageTitle from "@/components/page-title";
+import { teamPageTitle } from "@/lib/team-page-title";
 import { MentionedIn } from "@/components/references/mentioned-in";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import icons from "@/constants/project-icons";
 import useGetProject from "@/hooks/queries/project/use-get-project";
 import useGetProjectMembers from "@/hooks/queries/workspace-users/use-get-project-members";
+import { getInitials } from "@/lib/get-initials";
 import { teamColor } from "@/lib/team-color";
 
 export const Route = createFileRoute(
@@ -54,7 +56,9 @@ function RouteComponent() {
 
   return (
     <>
-      <PageTitle title={t("navigation:teamHome.pageTitle")} />
+      <PageTitle
+        title={teamPageTitle(project?.name, t("navigation:teamHome.pageTitle"))}
+      />
       <ProjectLayout
         projectId={projectId}
         workspaceId={workspaceId}
@@ -85,7 +89,7 @@ function RouteComponent() {
                   <Avatar className="size-5">
                     <AvatarImage src={member.image ?? undefined} />
                     <AvatarFallback className="text-[10px]">
-                      {(member.name ?? "?").slice(0, 1).toUpperCase()}
+                      {getInitials(member.name)}
                     </AvatarFallback>
                   </Avatar>
                   {member.name}

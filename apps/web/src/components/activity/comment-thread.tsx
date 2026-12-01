@@ -165,7 +165,7 @@ export default function CommentThread({ root, replies }: CommentThreadProps) {
             expanded ? t("activity:comment.collapseThread") : undefined
           }
           className={cn(
-            "flex w-full items-center gap-2 border-border/80 border-t px-3 py-2.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:bg-accent/50",
+            "flex w-full items-center gap-2 border-border/80 border-t px-3 py-2.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
             // Stays in reach while reading a long opened thread.
             expanded &&
               hidden.length >= 2 &&

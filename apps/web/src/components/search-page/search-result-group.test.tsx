@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { SearchResult } from "@/components/search-page/types";
 import { SearchResultGroup } from "./search-result-group";
 
+vi.mock("@/lib/format", () => ({ formatRelativeTime: () => "2 hours ago" }));
+vi.mock("@/lib/i18n/domain", () => ({ getStatusLabel: (s: string) => s }));
+
 const message = (patch: Partial<SearchResult>) =>
   ({
     id: "message-1",

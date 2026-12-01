@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,6 @@ import { progressPercent } from "@/lib/work-project/progress";
 import type { WorkProjectStatus } from "@/fetchers/work-project/types";
 import { WorkProjectFields } from "./work-project-fields";
 import { WorkProjectLabels } from "./work-project-labels";
-import { WorkProjectIcon } from "./work-project-icon";
 import { WorkProjectIssues } from "./work-project-issues";
 import { WorkProjectMilestones } from "./work-project-milestones";
 import { WorkProjectComments } from "./work-project-comments";
@@ -73,17 +72,7 @@ export function WorkProjectDetail({ workspaceId, workProjectId }: Props) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b px-4 text-[13px]">
-        <Link
-          to="/dashboard/workspace/$workspaceId/work-projects"
-          params={{ workspaceId }}
-          className="text-muted-foreground hover:text-foreground"
-        >
-          {t("workspace:workProject.pageTitle")}
-        </Link>
-        <span className="text-muted-foreground">/</span>
-        <WorkProjectIcon icon={project.icon} color={project.color} />
-        <span className="font-medium">{project.name}</span>
-        <div role="tablist" className="ml-4 flex gap-1">
+        <div role="tablist" className="flex gap-1">
           {(["overview", "issues"] as const).map((id) => (
             <button
               key={id}

@@ -13,6 +13,8 @@ import {
   searchResultTitle,
 } from "@/components/search-page/search-result-title";
 import type { SearchResult } from "@/components/search-page/types";
+import { formatRelativeTime } from "@/lib/format";
+import { getStatusLabel } from "@/lib/i18n/domain";
 import { getPriorityIcon } from "@/lib/priority";
 
 const ICONS: Record<string, typeof FileText> = {
@@ -38,6 +40,12 @@ export function SearchResultRow({
   const detail = searchResultDetail(result);
   const where =
     result.type === "message" ? result.userName : result.projectName;
+  const byline =
+    result.type === "comment"
+      ? [result.userName, formatRelativeTime(result.createdAt)]
+          .filter(Boolean)
+          .join(" · ")
+      : undefined;
 
   return (
     <button
@@ -68,6 +76,11 @@ export function SearchResultRow({
             {detail}
           </span>
         )}
+        {byline && (
+          <span className="text-xs text-muted-foreground/80 truncate block">
+            {byline}
+          </span>
+        )}
       </div>
 
       {where && (
@@ -78,7 +91,7 @@ export function SearchResultRow({
 
       {result.type === "task" && result.status && (
         <span className="text-[10px] font-medium px-2 py-0.5 rounded border border-border bg-muted/55 text-muted-foreground flex-shrink-0">
-          {result.status}
+          {getStatusLabel(result.status)}
         </span>
       )}
     </button>

@@ -1,4 +1,4 @@
-import { Folder, Library } from "lucide-react";
+import { Folder, FolderPlus, Library } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { useMoveDocumentPage } from "@/hooks/mutations/document/use-document-mut
 import { usePageTree } from "@/hooks/queries/document/use-documents";
 import { toast } from "@/lib/toast";
 import { folderChoices } from "./folder-choices";
+import { NewFolderDialog } from "./new-folder-dialog";
 
 const TOP = "";
 
@@ -56,6 +57,7 @@ export function MoveToFolderDialog({
   // Null until the person picks: the folders may load after the dialog
   // opens, and until then the place it sits in is not known.
   const [picked, setPicked] = useState<string | null>(null);
+  const [making, setMaking] = useState(false);
   const target = picked ?? here;
   const top = t("navigation:documents.library.top");
 
@@ -91,72 +93,94 @@ export function MoveToFolderDialog({
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogPopup>
-        <DialogHeader>
-          <DialogTitle id={labelId}>
-            {rows.length === 1
-              ? t("navigation:documents.library.moveTitle", {
-                  title: rows[0]?.title || t("navigation:documents.untitled"),
-                })
-              : t("navigation:documents.library.moveMany", {
-                  count: rows.length,
-                })}
-          </DialogTitle>
-          <DialogDescription>
-            {t("navigation:documents.library.moveHint")}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
-          <RadioGroup
-            aria-labelledby={labelId}
-            value={target}
-            onValueChange={(value) => setPicked(String(value))}
-            className="max-h-72 gap-0.5 overflow-y-auto"
-          >
-            <Label className="min-h-9 rounded-md px-2 hover:bg-accent/50">
-              <Radio value={TOP} />
-              <Library aria-hidden className="size-4 text-muted-foreground" />
-              {top}
-            </Label>
-            {choices.map((choice) => (
-              <Label
-                key={choice.id}
-                className="min-h-9 rounded-md px-2 hover:bg-accent/50"
-                style={{ paddingInlineStart: 8 + (choice.depth + 1) * 16 }}
-              >
-                <Radio value={choice.id} />
-                <Folder aria-hidden className="size-4 text-muted-foreground" />
-                <span className="min-w-0 truncate">
-                  {choice.title || t("navigation:documents.untitled")}
-                </span>
-                {choice.id === here && (
-                  <span className="ms-auto shrink-0 text-muted-foreground text-xs">
-                    {t("navigation:documents.library.current")}
-                  </span>
-                )}
+    <>
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogPopup>
+          <DialogHeader>
+            <DialogTitle id={labelId}>
+              {rows.length === 1
+                ? t("navigation:documents.library.moveTitle", {
+                    title: rows[0]?.title || t("navigation:documents.untitled"),
+                  })
+                : t("navigation:documents.library.moveMany", {
+                    count: rows.length,
+                  })}
+            </DialogTitle>
+            <DialogDescription>
+              {t("navigation:documents.library.moveHint")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogPanel>
+            <RadioGroup
+              aria-labelledby={labelId}
+              value={target}
+              onValueChange={(value) => setPicked(String(value))}
+              className="max-h-72 gap-0.5 overflow-y-auto"
+            >
+              <Label className="min-h-9 rounded-md px-2 hover:bg-accent/50">
+                <Radio value={TOP} />
+                <Library aria-hidden className="size-4 text-muted-foreground" />
+                {top}
               </Label>
-            ))}
-          </RadioGroup>
-          {choices.length === 0 && (
-            <p className="px-2 pt-2 text-muted-foreground text-xs">
-              {t("navigation:documents.library.noFolders")}
-            </p>
-          )}
-        </DialogPanel>
-        <DialogFooter>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            {t("common:actions.cancel")}
-          </Button>
-          <Button
-            size="sm"
-            disabled={target === here || move.isPending}
-            onClick={submit}
-          >
-            {t("navigation:documents.library.moveHere")}
-          </Button>
-        </DialogFooter>
-      </DialogPopup>
-    </Dialog>
+              {choices.map((choice) => (
+                <Label
+                  key={choice.id}
+                  className="min-h-9 rounded-md px-2 hover:bg-accent/50"
+                  style={{ paddingInlineStart: 8 + (choice.depth + 1) * 16 }}
+                >
+                  <Radio value={choice.id} />
+                  <Folder
+                    aria-hidden
+                    className="size-4 text-muted-foreground"
+                  />
+                  <span className="min-w-0 truncate">
+                    {choice.title || t("navigation:documents.untitled")}
+                  </span>
+                  {choice.id === here && (
+                    <span className="ms-auto shrink-0 text-muted-foreground text-xs">
+                      {t("navigation:documents.library.current")}
+                    </span>
+                  )}
+                </Label>
+              ))}
+            </RadioGroup>
+            {choices.length === 0 && (
+              <div className="flex items-center gap-2 px-2 pt-2">
+                <p className="text-muted-foreground text-xs">
+                  {t("navigation:documents.library.noFolders")}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="ms-auto shrink-0"
+                  onClick={() => setMaking(true)}
+                >
+                  <FolderPlus aria-hidden />
+                  {t("navigation:documents.library.newFolder")}
+                </Button>
+              </div>
+            )}
+          </DialogPanel>
+          <DialogFooter>
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              {t("common:actions.cancel")}
+            </Button>
+            <Button
+              size="sm"
+              disabled={target === here || move.isPending}
+              onClick={submit}
+            >
+              {t("navigation:documents.library.moveHere")}
+            </Button>
+          </DialogFooter>
+        </DialogPopup>
+      </Dialog>
+      {making && (
+        <NewFolderDialog
+          workspaceId={workspaceId}
+          onClose={() => setMaking(false)}
+        />
+      )}
+    </>
   );
 }

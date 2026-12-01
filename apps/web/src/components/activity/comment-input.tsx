@@ -158,6 +158,7 @@ export default function CommentInput({
                   size="xs"
                   variant="default"
                   onClick={handleSubmit}
+                  aria-label={t("activity:comment.submitShortcut")}
                   disabled={isPending || !content.trim()}
                   className={cn(
                     isPending ||

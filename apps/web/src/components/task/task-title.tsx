@@ -97,6 +97,7 @@ export default function TaskTitle({ taskId, size = "md" }: TaskTitleProps) {
             }}
             rows={1}
             placeholder={t("tasks:detail.titlePlaceholder")}
+            aria-label={t("tasks:detail.titleLabel")}
             readOnly={!canEdit}
             className={cn(
               "block h-auto w-full resize-none appearance-none overflow-hidden border-0 bg-transparent p-0 font-heading font-semibold text-2xl text-foreground leading-[1.25] tracking-[-0.02em] outline-none placeholder:text-foreground/45",

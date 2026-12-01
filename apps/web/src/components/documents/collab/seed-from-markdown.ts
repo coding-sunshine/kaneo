@@ -1,6 +1,7 @@
 import { Editor } from "@tiptap/core";
 import { prosemirrorJSONToYXmlFragment } from "@tiptap/y-tiptap";
 import type * as Y from "yjs";
+import { githubMarkdownExtras } from "@/lib/github-markdown";
 import { normalizeCommentMarkdown } from "@/lib/normalize-comment-markdown";
 import { documentSchemaExtensions } from "./document-schema-extensions";
 
@@ -8,7 +9,7 @@ import { documentSchemaExtensions } from "./document-schema-extensions";
 export function seedFromMarkdown(doc: Y.Doc, markdown: string) {
   const editor = new Editor({
     extensions: documentSchemaExtensions(),
-    content: normalizeCommentMarkdown(markdown),
+    content: normalizeCommentMarkdown(githubMarkdownExtras(markdown)),
     contentType: "markdown",
   });
   try {

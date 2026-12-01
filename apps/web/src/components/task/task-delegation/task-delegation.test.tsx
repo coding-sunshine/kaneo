@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
     name: string | null;
   },
   mutate: vi.fn(),
+  canManage: true,
 }));
 
 vi.mock("react-i18next", () => ({
@@ -34,6 +35,9 @@ vi.mock("@/hooks/queries/agent/use-task-delegations", () => ({
     ],
   }),
 }));
+vi.mock("@/hooks/use-workspace-permission", () => ({
+  useWorkspacePermission: () => ({ canManageWorkspace: () => m.canManage }),
+}));
 vi.mock("@/hooks/mutations/agent/use-delegate-task", () => ({
   useDelegateTask: () => ({ mutate: m.mutate, isPending: false }),
 }));
@@ -58,8 +62,17 @@ describe("TaskDelegation", () => {
 
   it("says no coding agent is set up instead of offering the button", () => {
     m.agent = { configured: false, name: null };
+    m.canManage = true;
     render(<TaskDelegation workspaceId="w1" taskId="t1" />);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByText("tasks:delegation.notConfigured")).toBeTruthy();
+  });
+
+  it("hides the setup hint from people who cannot manage the workspace", () => {
+    m.agent = { configured: false, name: null };
+    m.canManage = false;
+    render(<TaskDelegation workspaceId="w1" taskId="t1" />);
+    expect(screen.queryByText("tasks:delegation.notConfigured")).toBeNull();
+    m.canManage = true;
   });
 });

@@ -20,7 +20,7 @@ import {
 } from "@/components/documents/document-tab";
 import { cn } from "@/lib/cn";
 
-const GROUPS: {
+export const GROUPS: {
   key: "browse" | "triage" | "files" | "bin";
   views: DocumentTabKey[];
 }[] = [
@@ -93,6 +93,7 @@ export function LibraryRail({ workspaceId, value }: LibraryRailProps) {
                 to="/dashboard/workspace/$workspaceId/documents/$tab"
                 params={{ workspaceId, tab: slug }}
                 aria-current={current}
+                activeOptions={{ exact: true }}
                 className={className}
               >
                 {label}
@@ -103,6 +104,7 @@ export function LibraryRail({ workspaceId, value }: LibraryRailProps) {
                 to="/dashboard/workspace/$workspaceId/documents"
                 params={{ workspaceId }}
                 aria-current={current}
+                activeOptions={{ exact: true }}
                 className={className}
               >
                 {label}

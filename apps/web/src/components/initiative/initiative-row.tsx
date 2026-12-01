@@ -17,7 +17,7 @@ export function InitiativeRow({ initiative, workspaceId, ownerName }: Props) {
     <Link
       to="/dashboard/workspace/$workspaceId/initiatives/$initiativeId"
       params={{ workspaceId, initiativeId: initiative.id }}
-      className="grid h-12 grid-cols-[minmax(0,1fr)_9rem_9rem_7rem_6rem] items-center gap-4 border-border/40 border-b px-6 text-[13px] outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent/50"
+      className="grid h-12 grid-cols-[minmax(0,1fr)_9rem_9rem_7rem_6rem] items-center gap-4 border-border/40 border-b px-6 text-[13px] outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     >
       <span className="truncate font-medium">{initiative.name}</span>
       <WorkProjectHealth health={initiative.rolledUpHealth} />

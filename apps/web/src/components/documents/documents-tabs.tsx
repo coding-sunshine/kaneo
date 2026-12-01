@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { GROUPS } from "@/components/library/library-rail";
 import { ShortcutTooltipLabel } from "@/components/shortcuts/shortcut-tooltip-label";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,11 +13,12 @@ import { cn } from "@/lib/cn";
 import { useShortcut } from "@/lib/shortcuts/use-shortcut";
 import { DOCUMENT_TABS, type DocumentTabKey } from "./document-tab";
 
-// The strip opens on the Library's folders; the rest keep their order.
-const STRIP = [
-  ...DOCUMENT_TABS.filter((tab) => tab.filter === "folders"),
-  ...DOCUMENT_TABS.filter((tab) => tab.filter !== "folders"),
-];
+// The strip has the Library rail's order, so a phone and a desktop agree.
+const STRIP = GROUPS.flatMap((group) =>
+  group.views.flatMap((view) =>
+    DOCUMENT_TABS.filter((tab) => tab.filter === view),
+  ),
+);
 
 type DocumentsTabsProps = {
   workspaceId: string;

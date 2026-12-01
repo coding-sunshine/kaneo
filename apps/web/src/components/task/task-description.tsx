@@ -490,6 +490,9 @@ export default function TaskDescription({ taskId }: TaskDescriptionProps) {
       editorProps: {
         attributes: {
           class: "kaneo-tiptap-prose",
+          role: "textbox",
+          "aria-multiline": "true",
+          "aria-label": t("tasks:detail.editor.ariaLabel"),
         },
         handlePaste: (view, event) => {
           const pastedFiles = Array.from(event.clipboardData?.files || []);

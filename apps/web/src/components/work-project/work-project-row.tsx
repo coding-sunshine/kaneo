@@ -37,7 +37,7 @@ export function WorkProjectRow({
     <Link
       to="/dashboard/workspace/$workspaceId/work-projects/$workProjectId"
       params={{ workspaceId, workProjectId: project.id }}
-      className={`${WORK_PROJECT_GRID} h-12 border-border/40 border-b text-[13px] outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent/50`}
+      className={`${WORK_PROJECT_GRID} h-12 border-border/40 border-b text-[13px] outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset`}
     >
       <span className="flex min-w-0 items-center gap-3">
         <WorkProjectIcon

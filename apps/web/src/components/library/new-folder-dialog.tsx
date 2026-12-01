@@ -57,6 +57,7 @@ export function NewFolderDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogPopup>
         <form
+          className="contents"
           onSubmit={(event) => {
             event.preventDefault();
             if (ready) submit();

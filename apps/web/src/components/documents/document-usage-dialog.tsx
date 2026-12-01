@@ -11,6 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDocumentUsage } from "@/hooks/queries/document/use-documents";
 import { formatDateShort } from "@/lib/format";
 
+const DAY_MS = 86_400_000;
+
 type DocumentUsageDialogProps = { workspaceId: string; onClose: () => void };
 
 /** Four weeks of counts, newest first. Numbers only: no title, topic or person. */
@@ -69,7 +71,12 @@ export function DocumentUsageDialog({
                           ? t("navigation:documents.usage.thisWeek")
                           : t("navigation:documents.usage.range", {
                               from: formatDateShort(week.from),
-                              to: formatDateShort(week.to),
+                              // `to` is where the next week starts.
+                              to: formatDateShort(
+                                new Date(
+                                  Date.parse(week.to) - DAY_MS,
+                                ).toISOString(),
+                              ),
                             })}
                       </th>
                       <td className="py-1.5 text-right">{week.added}</td>

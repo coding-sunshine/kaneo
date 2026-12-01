@@ -59,7 +59,9 @@ export function FolderItems({
         <div
           className={cn(
             "mt-2 grid h-9 ps-2.5 pe-2 text-muted-foreground text-xs sm:h-8",
-            FOLDER_COLUMNS,
+            view === "list"
+              ? FOLDER_COLUMNS
+              : "grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-3",
           )}
         >
           {pickable.length ? (
@@ -72,9 +74,9 @@ export function FolderItems({
           ) : (
             <span aria-hidden />
           )}
-          <span aria-hidden>{t("navigation:documents.columns.name")}</span>
-          {view === "list" && (
+          {view === "list" ? (
             <>
+              <span aria-hidden>{t("navigation:documents.columns.name")}</span>
               <span aria-hidden className={WIDE_ONLY}>
                 {t("navigation:documents.columns.visibility")}
               </span>
@@ -82,6 +84,12 @@ export function FolderItems({
                 {t("navigation:documents.columns.lastActivity")}
               </span>
             </>
+          ) : (
+            <span aria-hidden>
+              {pickable.length
+                ? t("navigation:documents.library.selectAll")
+                : null}
+            </span>
           )}
         </div>
       )}

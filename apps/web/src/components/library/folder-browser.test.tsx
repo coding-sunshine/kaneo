@@ -217,7 +217,7 @@ describe("FolderBrowser", () => {
     expect(options("Open")).toBeTruthy();
   });
 
-  it("offers Rename, Move to and Delete on a folder", async () => {
+  it("offers Rename, Move to, Copy link, Favorite and Move to trash on a folder", async () => {
     mocks.getDocuments.mockResolvedValue([item("f1", "Specs", true)]);
     mocks.getDocumentPageTree.mockResolvedValue([]);
     show();
@@ -227,7 +227,7 @@ describe("FolderBrowser", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((entry) => entry.textContent),
-    ).toEqual(["Rename", "Move to…", "Delete"]);
+    ).toEqual(["Rename", "Move to…", "Copy link", "Favorite", "Move to trash"]);
   });
 
   it("offers no Rename on a page", async () => {
@@ -240,7 +240,7 @@ describe("FolderBrowser", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((entry) => entry.textContent),
-    ).toEqual(["Move to…", "Delete"]);
+    ).toEqual(["Move to…", "Copy link", "Favorite", "Move to trash"]);
   });
 
   it("shows New folder and New page to an editor", async () => {
@@ -481,7 +481,7 @@ describe("FolderBrowser selection", () => {
     await screen.findByText("Alpha");
     pick("Alpha");
     pick("Beta");
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move to trash" }));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         expect.stringContaining("Not deleted: Beta."),

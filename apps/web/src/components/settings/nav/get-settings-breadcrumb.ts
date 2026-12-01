@@ -12,6 +12,8 @@ export function normalizeSettingsPath(pathname: string) {
 export function getSettingsBreadcrumb(
   nav: SettingsNav,
   pathname: string,
+  /** Workspace pages that are reachable but not in the nav, by path. */
+  unlisted: Record<string, string> = {},
 ): SettingsBreadcrumb | null {
   const path = normalizeSettingsPath(pathname);
 
@@ -28,6 +30,9 @@ export function getSettingsBreadcrumb(
       return { section: project.name, page: link.label };
     }
   }
+
+  const page = unlisted[path];
+  if (page && nav.workspace) return { section: nav.workspace.label, page };
 
   return null;
 }

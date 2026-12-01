@@ -5,6 +5,7 @@ import { useDelegateTask } from "@/hooks/mutations/agent/use-delegate-task";
 import { useHasAgent } from "@/hooks/queries/agent/use-agent";
 import { useCodingAgent } from "@/hooks/queries/agent/use-coding-agent";
 import { useTaskDelegations } from "@/hooks/queries/agent/use-task-delegations";
+import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { TaskDelegationRun } from "./task-delegation-run";
 
 /**
@@ -23,7 +24,10 @@ export function TaskDelegation({
   const { data: agent } = useCodingAgent(workspaceId);
   const { data: runs } = useTaskDelegations(workspaceId, taskId);
   const delegate = useDelegateTask(workspaceId, taskId);
+  const { canManageWorkspace } = useWorkspacePermission();
   if (!hasAgent || !agent) return null;
+  // The setup hint names server variables: only people who run the workspace can act on it.
+  if (!agent.configured && !canManageWorkspace() && !runs?.length) return null;
   return (
     <section
       aria-label={t("tasks:delegation.title")}
@@ -42,11 +46,11 @@ export function TaskDelegation({
             {t("tasks:delegation.action", { name: agent.name })}
           </Button>
         </div>
-      ) : (
+      ) : canManageWorkspace() ? (
         <p className="text-muted-foreground text-xs">
           {t("tasks:delegation.notConfigured")}
         </p>
-      )}
+      ) : null}
       {delegate.isError ? (
         <p role="alert" className="text-destructive text-sm">
           {delegate.error.message}

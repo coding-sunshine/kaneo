@@ -77,7 +77,7 @@ describe("DocumentUsageButton", () => {
       "3",
     ]);
     expect(cells(earlier)).toEqual([
-      'navigation:documents.usage.range {"from":"2026-01-15","to":"2026-01-22"}',
+      'navigation:documents.usage.range {"from":"2026-01-15","to":"2026-01-21"}',
       "20",
       "4",
       "1",

@@ -11,6 +11,7 @@ import { useAuth } from "@/components/providers/auth-provider/hooks/use-auth";
 import { SequenceHint } from "./components/shortcuts/sequence-hint";
 import { ShortcutsPanel } from "./components/shortcuts/shortcuts-panel";
 import { BootFrame } from "./components/common/boot-frame";
+import { NotFound } from "./components/common/not-found";
 import AuthProvider from "./components/providers/auth-provider";
 import { ThemeProvider } from "./components/providers/theme-provider";
 import { ErrorBoundary } from "./components/ui/error-boundary";
@@ -51,6 +52,7 @@ const router = createRouter({
   defaultPreload: "intent",
   defaultPreloadStaleTime: 0,
   defaultPendingComponent: BootFrame,
+  defaultNotFoundComponent: NotFound,
   context: {
     user: null,
     queryClient,

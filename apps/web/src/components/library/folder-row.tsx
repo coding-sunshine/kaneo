@@ -119,7 +119,12 @@ export function FolderRow({
         })}
       </time>
       {row.canEdit ? (
-        <RowMenu row={row} title={title} onAction={onAction} />
+        <RowMenu
+          workspaceId={workspaceId}
+          row={row}
+          title={title}
+          onAction={onAction}
+        />
       ) : (
         <span aria-hidden />
       )}

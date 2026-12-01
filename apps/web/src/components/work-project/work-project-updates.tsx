@@ -28,6 +28,7 @@ export function WorkProjectUpdates({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!body.trim()) return;
     try {
       await post({ health, body: body.trim() });
       setBody("");
@@ -54,7 +55,7 @@ export function WorkProjectUpdates({
             placeholder={t("workspace:workProject.updates.placeholder")}
             aria-label={t("workspace:workProject.updates.placeholder")}
           />
-          <Button type="submit" size="sm" disabled={isPending}>
+          <Button type="submit" size="sm" disabled={isPending || !body.trim()}>
             {t("workspace:workProject.updates.post")}
           </Button>
         </form>

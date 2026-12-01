@@ -13,6 +13,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { CreateWorkProjectModal } from "@/components/work-project/create-work-project-modal";
 import { WorkProjectTimeline } from "@/components/work-project/work-project-timeline";
 import { WorkProjectList } from "@/components/work-project/work-project-list";
+import { useGetWorkProject } from "@/hooks/queries/work-project/use-get-work-project";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 
 const VIEWS = ["list", "timeline"] as const;
@@ -38,11 +39,30 @@ function RouteComponent() {
     shouldThrow: false,
   });
 
+  const { data: detailProject } = useGetWorkProject(
+    detail?.params.workProjectId ?? "",
+  );
+
   return (
     <>
-      <PageTitle title={t("workspace:workProject.pageTitle")} />
+      <PageTitle
+        title={
+          detail && detailProject?.name
+            ? detailProject.name
+            : t("workspace:workProject.pageTitle")
+        }
+      />
       <WorkspaceLayout
         title={t("workspace:workProject.pageTitle")}
+        titleLink={
+          detail ? (
+            <Link
+              to="/dashboard/workspace/$workspaceId/work-projects"
+              params={{ workspaceId }}
+            />
+          ) : undefined
+        }
+        trail={detail ? detailProject?.name : undefined}
         headerActions={
           detail ? undefined : (
             <>
@@ -63,15 +83,24 @@ function RouteComponent() {
               <Link
                 to="/dashboard/workspace/$workspaceId/initiatives"
                 params={{ workspaceId }}
+                aria-label={t("workspace:initiative.pageTitle")}
                 className={buttonVariants({ size: "sm", variant: "ghost" })}
               >
                 <Target />
-                {t("workspace:initiative.pageTitle")}
+                <span className="hidden sm:inline">
+                  {t("workspace:initiative.pageTitle")}
+                </span>
               </Link>
               {canUpdateTasks() && (
-                <Button size="sm" onClick={() => setCreating(true)}>
+                <Button
+                  size="sm"
+                  aria-label={t("workspace:workProject.newProject")}
+                  onClick={() => setCreating(true)}
+                >
                   <Plus />
-                  {t("workspace:workProject.newProject")}
+                  <span className="hidden sm:inline">
+                    {t("workspace:workProject.newProject")}
+                  </span>
                 </Button>
               )}
             </>

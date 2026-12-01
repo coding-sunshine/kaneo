@@ -172,6 +172,10 @@
 		"mentionedIn": {
 			"title": "Mentioned in",
 			"directMessage": "Direct message"
+		},
+		"notFound": {
+			"description": "This page does not exist, or you do not have access to it.",
+			"title": "Page not found"
 		}
 	},
 	"auth": {
@@ -5638,7 +5642,8 @@
 				"send": "Send reply",
 				"sent": "Reply sent",
 				"title": "Email"
-			}
+			},
+			"titleLabel": "Issue title"
 		},
 		"entity": {
 			"task": "Задача",

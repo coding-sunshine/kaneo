@@ -41,6 +41,14 @@ describe("getSettingsBreadcrumb", () => {
     });
   });
 
+  it("names unlisted workspace pages under the workspace", () => {
+    expect(
+      getSettingsBreadcrumb(nav, "/dashboard/settings/workspace/billing", {
+        "/dashboard/settings/workspace/billing": "Billing",
+      }),
+    ).toEqual({ section: "Acme", page: "Billing" });
+  });
+
   it("returns null for paths outside the nav", () => {
     expect(getSettingsBreadcrumb(nav, "/dashboard/settings/unknown")).toBe(
       null,

@@ -60,7 +60,7 @@ export function DuplicateSuggestionBanner({
       </p>
       <ul className="flex flex-col gap-1.5">
         {suggestions.map((suggestion) => (
-          <li key={suggestion.id} className="flex items-center gap-2">
+          <li key={suggestion.id} className="flex flex-wrap items-center gap-2">
             <Link
               to="/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId"
               params={{
@@ -68,7 +68,7 @@ export function DuplicateSuggestionBanner({
                 projectId: suggestion.projectId,
                 taskId: suggestion.id,
               }}
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-w-0 basis-full items-center gap-2 rounded-sm sm:flex-1 sm:basis-0 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="shrink-0 font-mono text-muted-foreground">
                 {suggestion.ticket}

@@ -1,4 +1,4 @@
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { GitPullRequest, ListFilterPlus, Search } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +16,13 @@ import {
   useReviewsFilterBinder,
   useReviewsFilterSubjects,
 } from "@/components/reviews/use-reviews-filter-subjects";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -30,6 +37,7 @@ import {
   useReviewsList,
   useReviewsStatus,
 } from "@/hooks/queries/github-reviews/use-github-reviews";
+import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { cn } from "@/lib/cn";
 import {
   countAdvancedConditions,
@@ -83,6 +91,7 @@ export function ReviewsPage({
   const [filterOpen, setFilterOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const { data: workspace } = useActiveWorkspace();
   const status = useReviewsStatus();
   const connected = status.data?.state === "connected";
   const list = useReviewsList(fetchWindow(views), connected, workspaceId);
@@ -166,9 +175,32 @@ export function ReviewsPage({
         >
           <Layout.Header className="items-center gap-1">
             <SidebarTrigger className="-ml-1 size-6 shrink-0" />
-            <h1 className="ml-1 min-w-0 flex-1 truncate font-medium text-[13px]">
-              {title}
-            </h1>
+            <Breadcrumb className="ml-1 min-w-0 flex-1 text-[13px]">
+              <BreadcrumbList className="flex-nowrap text-[13px] sm:gap-1.5">
+                {workspace?.name && (
+                  <>
+                    <BreadcrumbItem className="hidden min-w-0 sm:inline-flex">
+                      <BreadcrumbLink
+                        render={
+                          <Link
+                            to="/dashboard/workspace/$workspaceId"
+                            params={{ workspaceId: workspace.id }}
+                            activeOptions={{ exact: true }}
+                          />
+                        }
+                        className="min-w-0 truncate"
+                      >
+                        {workspace.name}
+                      </BreadcrumbLink>
+                    </BreadcrumbItem>
+                    <BreadcrumbSeparator className="hidden sm:block" />
+                  </>
+                )}
+                <BreadcrumbItem className="min-w-0">
+                  <h1 className="truncate font-medium text-[13px]">{title}</h1>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
             {connected && (
               <>
                 <FilterMenu

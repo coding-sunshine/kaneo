@@ -594,6 +594,9 @@ export default function CommentEditor({
             proseClassName || "kaneo-comment-editor-prose",
             readOnly && "kaneo-comment-editor-prose-readonly",
           ),
+          role: "textbox",
+          "aria-multiline": "true",
+          "aria-label": resolvedPlaceholder.replace(/[.…]+$/, ""),
         },
         handlePaste: (view, event) => {
           if (readOnly || disabled) return false;

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ProjectLayout from "@/components/common/project-layout";
 import PageTitle from "@/components/page-title";
+import { teamPageTitle } from "@/lib/team-page-title";
+import useGetProject from "@/hooks/queries/project/use-get-project";
 import { Button } from "@/components/ui/button";
 import { CreateWorkProjectModal } from "@/components/work-project/create-work-project-modal";
 import { WorkProjectList } from "@/components/work-project/work-project-list";
@@ -18,12 +20,18 @@ export const Route = createFileRoute(
 function RouteComponent() {
   const { t } = useTranslation();
   const { workspaceId, projectId } = Route.useParams();
+  const { data: project } = useGetProject({ id: projectId, workspaceId });
   const [creating, setCreating] = useState(false);
   const { canUpdateTasks } = useWorkspacePermission();
 
   return (
     <>
-      <PageTitle title={t("workspace:workProject.pageTitle")} />
+      <PageTitle
+        title={teamPageTitle(
+          project?.name,
+          t("workspace:workProject.pageTitle"),
+        )}
+      />
       <ProjectLayout
         projectId={projectId}
         workspaceId={workspaceId}

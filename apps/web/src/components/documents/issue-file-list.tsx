@@ -34,7 +34,7 @@ export function IssueFileList({
           return (
             <li
               key={file.id}
-              className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-border/60 border-b px-4 py-2 text-[13px]"
+              className="flex h-11 items-center gap-3 border-border/60 border-b px-4 text-[13px]"
             >
               <Paperclip
                 aria-hidden
@@ -45,7 +45,7 @@ export function IssueFileList({
                 target="_blank"
                 rel="noopener noreferrer"
                 title={file.filename}
-                className="min-w-0 max-w-full truncate font-medium outline-none hover:underline focus-visible:underline"
+                className="min-w-0 shrink-[2] truncate font-medium outline-none hover:underline focus-visible:underline"
               >
                 {file.filename}
               </a>
@@ -59,7 +59,7 @@ export function IssueFileList({
                   projectId: file.task.projectId,
                   taskId: file.task.id,
                 }}
-                className="flex min-w-0 max-w-full items-center gap-2 outline-none hover:underline focus-visible:underline"
+                className="flex min-w-0 shrink items-center gap-2 outline-none hover:underline focus-visible:underline"
               >
                 <span className="shrink-0 font-medium">
                   {`${file.task.projectSlug.toUpperCase()}-${file.task.number}`}
@@ -67,14 +67,14 @@ export function IssueFileList({
                 <span className="min-w-0 truncate">{file.task.title}</span>
               </Link>
               {topics.length === 0 ? (
-                <span className="text-muted-foreground">
+                <span className="shrink-0 whitespace-nowrap text-muted-foreground">
                   {t("navigation:documents.issueFiles.noTopic")}
                 </span>
               ) : (
                 topics.map((topic) => (
                   <span
                     key={topic.id}
-                    className="flex min-w-0 max-w-full items-center gap-2"
+                    className="flex min-w-0 shrink items-center gap-2"
                   >
                     {!topicId && (
                       <Link

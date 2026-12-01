@@ -1,6 +1,6 @@
 import { ShortcutKeys } from "@/components/shortcuts/shortcut-keys";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import Layout from "@/components/common/layout";
 import {
@@ -24,6 +24,10 @@ type WorkspaceLayoutProps = {
   title: string;
   /** Replaces the workspace › title breadcrumb, e.g. a document's parent. */
   crumbs?: ReactNode;
+  /** Makes the title a link to its parent page, used with `trail`. */
+  titleLink?: ReactElement;
+  /** A last crumb after the title, e.g. the open project's name. */
+  trail?: string;
   headerActions?: ReactNode;
   children: ReactNode;
   onCreateProject?: () => void;
@@ -33,6 +37,8 @@ type WorkspaceLayoutProps = {
 export default function WorkspaceLayout({
   title,
   crumbs,
+  titleLink,
+  trail,
   headerActions,
   children,
   className,
@@ -71,6 +77,7 @@ export default function WorkspaceLayout({
                             <Link
                               to="/dashboard/workspace/$workspaceId"
                               params={{ workspaceId: workspace.id }}
+                              activeOptions={{ exact: true }}
                             />
                           }
                           className="min-w-0 truncate"
@@ -84,10 +91,29 @@ export default function WorkspaceLayout({
                     </>
                   )}
                   <BreadcrumbItem className="min-w-0">
-                    <span className="truncate text-xs font-normal text-card-foreground">
-                      {title}
-                    </span>
+                    {titleLink && trail ? (
+                      <BreadcrumbLink
+                        render={titleLink}
+                        className="min-w-0 truncate text-xs font-normal text-card-foreground"
+                      >
+                        {title}
+                      </BreadcrumbLink>
+                    ) : (
+                      <span className="truncate text-xs font-normal text-card-foreground">
+                        {title}
+                      </span>
+                    )}
                   </BreadcrumbItem>
+                  {trail && (
+                    <>
+                      <BreadcrumbSeparator />
+                      <BreadcrumbItem className="min-w-0">
+                        <span className="truncate text-xs font-normal text-card-foreground">
+                          {trail}
+                        </span>
+                      </BreadcrumbItem>
+                    </>
+                  )}
                 </BreadcrumbList>
               </Breadcrumb>
             )}
