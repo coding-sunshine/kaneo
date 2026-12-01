@@ -3748,8 +3748,10 @@ export const agentMessageTable = pgTable(
 
 // A write the agent proposed in a chat. Nothing changes until the person who
 // asked accepts it; the row then is the audit record: the prompt, the tool
-// call that proposed it, the sources, who accepted and what came back. Task and
-// project ids are kept without a foreign key so the record outlives them.
+// call that proposed it, the sources, who accepted and what came back. It goes
+// with its task. `project_id` has no foreign key because it holds a team's id,
+// or a work project's or topic's for a project update, digest or decision;
+// deleting a team removes its proposals in the delete itself.
 export const agentProposalTable = pgTable(
   "agent_proposal",
   {
@@ -3773,7 +3775,10 @@ export const agentProposalTable = pgTable(
     toolCallId: text("tool_call_id").notNull(),
     tool: text("tool").notNull(),
     arguments: jsonb("arguments").$type<Record<string, unknown>>().notNull(),
-    taskId: text("task_id"),
+    taskId: text("task_id").references(() => taskTable.id, {
+      onDelete: "cascade",
+      onUpdate: "cascade",
+    }),
     projectId: text("project_id").notNull(),
     prompt: text("prompt").notNull(),
     toolCalls: jsonb("tool_calls")

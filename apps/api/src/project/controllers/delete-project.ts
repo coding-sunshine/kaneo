@@ -1,7 +1,11 @@
 import { and, eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { projectTable, assetTable } from "../../database/schema";
+import {
+  agentProposalTable,
+  projectTable,
+  assetTable,
+} from "../../database/schema";
 import { releaseChildPages } from "../../document/release-child-pages";
 import { publishEvent } from "../../events";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
@@ -42,6 +46,16 @@ async function deleteProject(id: string, workspaceId: string) {
         SELECT task.id FROM task WHERE task.project_id = ${id}
       )`,
     );
+    // `agent_proposal.project_id` has no foreign key (it also holds work
+    // project and topic ids), so the team's proposals go here.
+    await tx
+      .delete(agentProposalTable)
+      .where(
+        and(
+          eq(agentProposalTable.projectId, id),
+          eq(agentProposalTable.workspaceId, workspaceId),
+        ),
+      );
     const [deleted] = await tx
       .delete(projectTable)
       .where(

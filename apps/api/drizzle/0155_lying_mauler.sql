@@ -1,0 +1,3 @@
+-- A deleted task left its proposals behind; drop them so the constraint can be added.
+DELETE FROM "agent_proposal" WHERE "task_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "task" WHERE "task"."id" = "agent_proposal"."task_id");--> statement-breakpoint
+ALTER TABLE "agent_proposal" ADD CONSTRAINT "agent_proposal_task_id_task_id_fk" FOREIGN KEY ("task_id") REFERENCES "public"."task"("id") ON DELETE cascade ON UPDATE cascade;

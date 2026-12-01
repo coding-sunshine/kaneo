@@ -1086,6 +1086,13 @@
       "when": 1796035589292,
       "tag": "0154_amused_legion",
       "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1796086742585,
+      "tag": "0155_lying_mauler",
+      "breakpoints": true
     }
   ]
 }
