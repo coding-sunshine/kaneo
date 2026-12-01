@@ -28,6 +28,7 @@ import {
   listTaskStatements,
   setTaskStatementDismissed,
 } from "./controllers/task-statements";
+import { listTaskFacts } from "./controllers/task-facts";
 import { updateTopic } from "./controllers/update-topic";
 import {
   createTopicBody,
@@ -56,6 +57,7 @@ import {
 } from "./slot-routes";
 import {
   dismissTaskStatementRoute,
+  listTaskFactsRoute,
   listTaskStatementsRoute,
   restoreTaskStatementRoute,
 } from "./task-statement-routes";
@@ -415,6 +417,13 @@ const topic = apiRouter()
     const { workspaceId, taskId } = c.req.valid("param");
     return c.json(
       await listTaskTopics(workspaceId, taskId, c.get("userId")),
+      200,
+    );
+  })
+  .openapi(listTaskFactsRoute, async (c) => {
+    const { workspaceId, taskId } = c.req.valid("param");
+    return c.json(
+      await listTaskFacts(workspaceId, taskId, c.get("userId")),
       200,
     );
   })

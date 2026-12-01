@@ -4181,7 +4181,18 @@
 				"hideDismissed": "Hide dismissed",
 				"addFailed": "Could not add the issue to the topic",
 				"dismissFailed": "Could not dismiss this",
-				"restoreFailed": "Could not restore this"
+				"restoreFailed": "Could not restore this",
+				"filterLabel": "Filter facts found in issues",
+				"filterPlaceholder": "Filter by issue, title, fact or value",
+				"noMatches": "No facts match this filter"
+			},
+			"taskFacts": {
+				"title": "Facts found in this issue",
+				"hint": "Read by AI from this issue. Nothing here changes what a topic states.",
+				"inFile": "in the file {{filename}}",
+				"onTopic": "Issue is on this topic",
+				"notOnTopic": "Issue is not on this topic",
+				"loadFailed": "Could not load the facts found in this issue"
 			},
 			"taskTopic": {
 				"matches": "Topics that match",

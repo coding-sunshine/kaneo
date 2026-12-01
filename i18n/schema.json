@@ -17044,6 +17044,15 @@
 								},
 								"restoreFailed": {
 									"type": "string"
+								},
+								"filterLabel": {
+									"type": "string"
+								},
+								"filterPlaceholder": {
+									"type": "string"
+								},
+								"noMatches": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -17060,7 +17069,42 @@
 								"hideDismissed",
 								"addFailed",
 								"dismissFailed",
-								"restoreFailed"
+								"restoreFailed",
+								"filterLabel",
+								"filterPlaceholder",
+								"noMatches"
+							]
+						},
+						"taskFacts": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"hint": {
+									"type": "string"
+								},
+								"inFile": {
+									"type": "string"
+								},
+								"onTopic": {
+									"type": "string"
+								},
+								"notOnTopic": {
+									"type": "string"
+								},
+								"loadFailed": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"hint",
+								"inFile",
+								"onTopic",
+								"notOnTopic",
+								"loadFailed"
 							]
 						},
 						"taskTopic": {
@@ -18517,6 +18561,7 @@
 						"makeCurrent",
 						"setAside",
 						"issueFacts",
+						"taskFacts",
 						"taskTopic",
 						"decision",
 						"usage",

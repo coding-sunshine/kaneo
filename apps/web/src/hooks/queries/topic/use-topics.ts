@@ -6,6 +6,7 @@ import {
   getTopics,
   getTopicTasks,
 } from "@/fetchers/topic/topics";
+import { getTaskFacts } from "@/fetchers/topic/task-facts";
 import { getTopicTaskStatements } from "@/fetchers/topic/task-statements";
 import { topicsKey } from "./topic-keys";
 
@@ -49,6 +50,15 @@ export function useTaskTopics(workspaceId: string, taskId: string) {
     enabled: Boolean(workspaceId && taskId),
     queryKey: [...topicsKey(workspaceId), "task", taskId],
     queryFn: () => getTaskTopics(workspaceId, taskId),
+  });
+}
+
+// Under the topics key, so linking the issue or dismissing a fact refreshes it.
+export function useTaskFacts(workspaceId: string, taskId: string) {
+  return useQuery({
+    enabled: Boolean(workspaceId && taskId),
+    queryKey: [...topicsKey(workspaceId), "task", taskId, "facts"],
+    queryFn: () => getTaskFacts(workspaceId, taskId),
   });
 }
 

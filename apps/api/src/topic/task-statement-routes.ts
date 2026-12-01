@@ -2,8 +2,10 @@ import { createRoute, errorResponse, jsonResponse } from "../openapi";
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
 import {
+  taskFactListSchema,
   taskStatementDismissedSchema,
   taskStatementListSchema,
+  taskTopicsParam,
   topicFactParam,
   topicParam,
 } from "./schema";
@@ -36,6 +38,25 @@ export const listTaskStatementsRoute = createRoute({
   responses: {
     200: jsonResponse("Facts read from issues", taskStatementListSchema),
     404: errorResponse("Topic not found"),
+  },
+});
+
+export const listTaskFactsRoute = createRoute({
+  method: "get",
+  operationId: "listTaskFacts",
+  path: "/workspace/{workspaceId}/task/{taskId}/facts",
+  tags,
+  summary: "List what an issue says about topics",
+  description:
+    "Facts the assistant read from one issue, its comments and its text files, for the topics you can open. Each one is a proposal with the words it was read from. Dismissed facts are left out. An issue you cannot open answers like one that does not exist.",
+  middleware: [
+    workspaceAccess.fromParam(),
+    requireWorkspacePermission({ task: ["read"] }),
+  ] as const,
+  request: { params: taskTopicsParam },
+  responses: {
+    200: jsonResponse("Facts read from the issue", taskFactListSchema),
+    404: errorResponse("Issue not found"),
   },
 });
 

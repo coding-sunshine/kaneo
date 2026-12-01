@@ -7962,6 +7962,76 @@
           "updatedAt"
         ]
       },
+      "TaskFact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string",
+            "description": "The key of the slot."
+          },
+          "slotName": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string",
+            "description": "The words of the issue or the file that state the value."
+          },
+          "topic": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "file": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "filename": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "filename"
+            ],
+            "description": "The file on the issue the words are from. Empty when they are from the issue's own text or a comment."
+          },
+          "onTopic": {
+            "type": "boolean",
+            "description": "The issue is already on this topic."
+          }
+        },
+        "required": [
+          "id",
+          "slot",
+          "slotName",
+          "value",
+          "quote",
+          "topic",
+          "file",
+          "onTopic"
+        ]
+      },
       "TopicNeedsReview": {
         "type": "object",
         "properties": {
@@ -45943,6 +46013,81 @@
           },
           "404": {
             "description": "Topic or issue not found. One you cannot open answers the same.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/topic/workspace/{workspaceId}/task/{taskId}/facts": {
+      "get": {
+        "operationId": "listTaskFacts",
+        "tags": [
+          "Topics"
+        ],
+        "summary": "List what an issue says about topics",
+        "description": "Facts the assistant read from one issue, its comments and its text files, for the topics you can open. Each one is a proposal with the words it was read from. Dismissed facts are left out. An issue you cannot open answers like one that does not exist.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "taskId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Facts read from the issue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TaskFact"
+                      },
+                      "description": "Facts read from this issue for topics you can open. Dismissed facts and topics you cannot open are left out."
+                    }
+                  },
+                  "required": [
+                    "facts"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Issue not found",
             "content": {
               "application/json": {
                 "schema": {

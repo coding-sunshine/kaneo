@@ -4397,7 +4397,10 @@
 				"restoreLabel": "Restore {{name}}: {{value}}",
 				"showDismissed_other": "Show {{count}} dismissed",
 				"title": "Found in issues",
-				"showDismissed_one": "Hiện {{count}} mục đã bỏ qua"
+				"showDismissed_one": "Hiện {{count}} mục đã bỏ qua",
+				"filterLabel": "Filter facts found in issues",
+				"filterPlaceholder": "Filter by issue, title, fact or value",
+				"noMatches": "No facts match this filter"
 			},
 			"replaceIntent": {
 				"hidden": "a document you cannot open",
@@ -4572,6 +4575,14 @@
 				"title": "Meeting notes",
 				"transcribing": "Turning the recording into text…",
 				"transcript": "Transcript"
+			},
+			"taskFacts": {
+				"hint": "Read by AI from this issue. Nothing here changes what a topic states.",
+				"inFile": "in the file {{filename}}",
+				"loadFailed": "Could not load the facts found in this issue",
+				"notOnTopic": "Issue is not on this topic",
+				"onTopic": "Issue is on this topic",
+				"title": "Facts found in this issue"
 			}
 		},
 		"drafts": {

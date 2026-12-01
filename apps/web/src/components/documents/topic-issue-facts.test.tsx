@@ -139,6 +139,44 @@ describe("TopicIssueFacts", () => {
     );
   });
 
+  it("filters rows by issue key, and says when nothing matches", async () => {
+    const issue = (number: number, title: string) => ({
+      ...statement().task,
+      id: `t${number}`,
+      number,
+      title,
+    });
+    show([
+      statement({ id: "f97", task: issue(97, "Owner of coverage") }),
+      statement({ id: "f970", task: issue(970, "Another issue") }),
+      statement({
+        id: "f5",
+        slotName: "Owner",
+        value: "Darryl",
+        task: issue(5, "Fifth"),
+      }),
+    ]);
+    expect(await screen.findByText("GRW-970")).toBeTruthy();
+    const filter = screen.getByRole("searchbox", { name: `${P}.filterLabel` });
+
+    fireEvent.change(filter, { target: { value: "grw-97" } });
+    await vi.waitFor(() => expect(screen.queryByText("GRW-970")).toBeNull());
+    expect(screen.getByText("GRW-97")).toBeTruthy();
+    expect(screen.queryByText("GRW-5")).toBeNull();
+
+    fireEvent.change(filter, { target: { value: "darryl" } });
+    expect(await screen.findByText("GRW-5")).toBeTruthy();
+    expect(screen.queryByText("GRW-97")).toBeNull();
+
+    fireEvent.change(filter, { target: { value: "no such thing" } });
+    expect(await screen.findByText(`${P}.noMatches`)).toBeTruthy();
+    expect(screen.getByText(`${P}.title`)).toBeTruthy();
+
+    fireEvent.change(filter, { target: { value: "" } });
+    expect(await screen.findByText("GRW-970")).toBeTruthy();
+    expect(screen.queryByText(`${P}.noMatches`)).toBeNull();
+  });
+
   it("hides the buttons from a person who cannot update tasks", async () => {
     show([statement(), statement({ id: "f2", dismissed: true })], false);
     expect(await screen.findByText("Venue")).toBeTruthy();

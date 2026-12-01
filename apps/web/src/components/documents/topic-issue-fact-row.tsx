@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -7,6 +8,7 @@ import {
   useSetTaskStatementDismissed,
 } from "@/hooks/mutations/topic/use-topic-mutations";
 import { toast } from "@/lib/toast";
+import { issueKey } from "./issue-key";
 
 type TopicIssueFactRowProps = {
   workspaceId: string;
@@ -17,8 +19,12 @@ type TopicIssueFactRowProps = {
 
 const linkClass = "text-info-foreground underline underline-offset-2";
 
-/** One fact found in an issue: where it came from, and what a person can do with it. */
-export function TopicIssueFactRow({
+/**
+ * One fact found in an issue: where it came from, and what a person can do
+ * with it. Memoized: a topic can hold ~2,000 of these, and typing in the
+ * filter must not re-render the rows that stay.
+ */
+export const TopicIssueFactRow = memo(function TopicIssueFactRow({
   workspaceId,
   topicId,
   fact,
@@ -28,7 +34,7 @@ export function TopicIssueFactRow({
   const link = useLinkTaskTopic(workspaceId);
   const dismiss = useSetTaskStatementDismissed(workspaceId);
   const { task } = fact;
-  const key = `${task.projectSlug.toUpperCase()}${task.number == null ? "" : `-${task.number}`}`;
+  const key = issueKey(task);
   const setDismissed = (dismissed: boolean) =>
     dismiss.mutate(
       { id: topicId, factId: fact.id, dismissed },
@@ -115,4 +121,4 @@ export function TopicIssueFactRow({
       </div>
     </li>
   );
-}
+});

@@ -187,6 +187,35 @@ const taskStatementSchema = z
 export const taskStatementListSchema = z.object({
   statements: z.array(taskStatementSchema),
 });
+
+const taskFactSchema = z
+  .object({
+    id: z.string(),
+    slot: z.string().openapi({ description: "The key of the slot." }),
+    slotName: z.string(),
+    value: z.string(),
+    quote: z.string().openapi({
+      description: "The words of the issue or the file that state the value.",
+    }),
+    topic: z.object({ id: z.string(), name: z.string() }),
+    file: z
+      .object({ id: z.string(), filename: z.string() })
+      .nullable()
+      .openapi({
+        description:
+          "The file on the issue the words are from. Empty when they are from the issue's own text or a comment.",
+      }),
+    onTopic: z.boolean().openapi({
+      description: "The issue is already on this topic.",
+    }),
+  })
+  .openapi("TaskFact");
+export const taskFactListSchema = z.object({
+  facts: z.array(taskFactSchema).openapi({
+    description:
+      "Facts read from this issue for topics you can open. Dismissed facts and topics you cannot open are left out.",
+  }),
+});
 export const taskStatementDismissedSchema = z.object({
   id: z.string(),
   dismissed: z.boolean(),
