@@ -1,8 +1,10 @@
-import { and, eq, max, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, max, ne, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import db from "../../database";
 import {
+  agentProposalTable,
+  topicTable,
   workProjectMilestoneTable,
   workProjectTable,
 } from "../../database/schema";
@@ -16,7 +18,33 @@ export async function deleteWorkProject(id: string) {
   // The project's documents go with it.
   await db.transaction(async (tx) => {
     await assertUnrelied(tx, { workProjectId: id });
+    const [project] = await tx
+      .select({ workspaceId: workProjectTable.workspaceId })
+      .from(workProjectTable)
+      .where(eq(workProjectTable.id, id))
+      .for("update");
+    if (!project)
+      throw new HTTPException(404, { message: "Project not found" });
     await releaseChildPages(tx, sql`doomed.work_project_id = ${id}`);
+    // `agent_proposal.project_id` has no foreign key: a digest or project
+    // update keeps this project's id there, a decision its topic's.
+    await tx
+      .delete(agentProposalTable)
+      .where(
+        and(
+          eq(agentProposalTable.workspaceId, project.workspaceId),
+          or(
+            eq(agentProposalTable.projectId, id),
+            inArray(
+              agentProposalTable.projectId,
+              tx
+                .select({ id: topicTable.id })
+                .from(topicTable)
+                .where(eq(topicTable.workProjectId, id)),
+            ),
+          ),
+        ),
+      );
     await tx.delete(workProjectTable).where(eq(workProjectTable.id, id));
   });
   return { id };

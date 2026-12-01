@@ -1,10 +1,11 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
   agentProposalTable,
   projectTable,
   assetTable,
+  topicTable,
 } from "../../database/schema";
 import { releaseChildPages } from "../../document/release-child-pages";
 import { publishEvent } from "../../events";
@@ -47,13 +48,23 @@ async function deleteProject(id: string, workspaceId: string) {
       )`,
     );
     // `agent_proposal.project_id` has no foreign key (it also holds work
-    // project and topic ids), so the team's proposals go here.
+    // project and topic ids), so the team's proposals, and its topics'
+    // decisions, go here before the topics cascade away.
     await tx
       .delete(agentProposalTable)
       .where(
         and(
-          eq(agentProposalTable.projectId, id),
           eq(agentProposalTable.workspaceId, workspaceId),
+          or(
+            eq(agentProposalTable.projectId, id),
+            inArray(
+              agentProposalTable.projectId,
+              tx
+                .select({ id: topicTable.id })
+                .from(topicTable)
+                .where(eq(topicTable.projectId, id)),
+            ),
+          ),
         ),
       );
     const [deleted] = await tx

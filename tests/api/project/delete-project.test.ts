@@ -50,7 +50,9 @@ function seed(backgroundObjectKey: string | null, assets: string[] = []) {
       from: () => ({
         where: async () => assets.map((objectKey) => ({ objectKey })),
       }),
-    });
+    })
+    // The team's topic ids, a subquery of the proposal delete.
+    .mockReturnValueOnce({ from: () => ({ where: () => [] }) });
   mocks.update.mockReturnValue({
     set: () => ({ where: async () => undefined }),
   });
