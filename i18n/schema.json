@@ -19274,6 +19274,25 @@
 										}
 									},
 									"required": ["title", "description", "action", "instructions"]
+								},
+								"myday": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										},
+										"action": {
+											"type": "string"
+										},
+										"instructions": {
+											"type": "string"
+										}
+									},
+									"required": ["title", "description", "action", "instructions"]
 								}
 							},
 							"required": [
@@ -19283,8 +19302,28 @@
 								"wrap",
 								"requests",
 								"priority",
-								"digest"
+								"digest",
+								"myday"
 							]
+						},
+						"planDay": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"copyAddress": {
+									"type": "string"
+								},
+								"ask": {
+									"type": "string"
+								}
+							},
+							"required": ["title", "description", "copyAddress", "ask"]
 						}
 					},
 					"required": [
@@ -19329,7 +19368,8 @@
 						"frequency",
 						"event",
 						"category",
-						"templates"
+						"templates",
+						"planDay"
 					]
 				},
 				"customizeSidebar": {

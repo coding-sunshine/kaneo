@@ -6,6 +6,7 @@ import {
   MessageCircle,
   type LucideIcon,
   CalendarDays,
+  Sunrise,
 } from "lucide-react";
 
 export type LoopFrequency =
@@ -81,6 +82,15 @@ export type LoopTemplate = {
 // Copy (title, description, action, instructions) lives under
 // navigation:loops.templates.<id>.
 export const LOOP_TEMPLATES: LoopTemplate[] = [
+  {
+    id: "myday",
+    icon: Sunrise,
+    iconClass: "text-amber-500",
+    categories: ["featured", "reporting"],
+    actions: [],
+    trigger: "schedule",
+    frequency: "daily",
+  },
   {
     id: "digest",
     icon: CalendarDays,

@@ -13,6 +13,18 @@ describe("weekly digest loop template", () => {
     expect(en.navigation.loops.templates.digest.title).toBe("Weekly digest");
   });
 
+  it("offers a daily plan of the creator's day that changes nothing", () => {
+    const myday = LOOP_TEMPLATES.find((template) => template.id === "myday");
+    expect(myday).toMatchObject({
+      trigger: "schedule",
+      frequency: "daily",
+      actions: [],
+    });
+    expect(en.navigation.loops.templates.myday.instructions).toMatch(
+      /get_my_day/,
+    );
+  });
+
   it("names every action a loop may take", () => {
     for (const action of LOOP_ACTIONS) {
       expect(en.navigation.loops.action[action], action).toBeTruthy();

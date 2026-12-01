@@ -12,6 +12,7 @@ import {
   type LoopTemplate,
 } from "@/components/loops/loop-templates";
 import { PillTabs } from "@/components/loops/pill-tabs";
+import { PlanMyDayCard } from "@/components/loops/plan-my-day-card";
 import { Button } from "@/components/ui/button";
 import { useLoopMutations } from "@/hooks/mutations/loop/use-loop-mutations";
 import { useLoops } from "@/hooks/queries/loop/use-loops";
@@ -89,6 +90,7 @@ export function LoopsPage({ workspaceId }: { workspaceId: string }) {
         onOpenRuns={setRunsFor}
       />
       <div className="mx-auto flex max-w-[752px] flex-col gap-4 px-4 pt-14 pb-16">
+        <PlanMyDayCard />
         <div className="flex items-end justify-between gap-4">
           <div>
             <h2 className="font-medium text-[15px]">

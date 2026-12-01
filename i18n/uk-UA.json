@@ -4851,13 +4851,25 @@
 					"description": "Drafts a weekly digest for leadership: what shipped, what is at risk, what needs a decision and what is blocked, with a link to every issue.",
 					"instructions": "Review the issues updated in the last 7 days. Put each one under shipped, at risk, needs decision or blocked, with a short note, and draft the weekly digest for the company-wide project. Leave out anything that fits none of them.",
 					"title": "Weekly digest"
+				},
+				"myday": {
+					"action": "Write the plan",
+					"description": "Each morning, reads the issues assigned to you and the reviews waiting on you, and writes a plan for the day. Read it in the loop's run history.",
+					"instructions": "Call get_my_day for this workspace. Write my plan for today: overdue and due-today issues first, then issues in the running cycle by priority, then reviews waiting on me. For each issue give its key, title and status, name what blocks it, and list its pull requests and branches. End with the one issue to start on and why. Change nothing.",
+					"title": "Plan my day"
 				}
 			},
 			"title": "Loops",
 			"trigger": "Trigger",
 			"trigger_event": "Event",
 			"trigger_manual": "Run now",
-			"trigger_schedule": "Scheduled"
+			"trigger_schedule": "Scheduled",
+			"planDay": {
+				"ask": "Then ask: \"What is on my plate today?\" Open Claude in your repository and it can pick up the first issue with you.",
+				"copyAddress": "Copy address",
+				"description": "Add this address to Claude as a custom connector and sign in. Claude can then read the issues assigned to you, their due dates and blockers, the reviews waiting on you, and each issue's pull requests and branches.",
+				"title": "Plan your day with Claude"
+			}
 		},
 		"teamHome": {
 			"descriptionPlaceholder": "Add a description...",
