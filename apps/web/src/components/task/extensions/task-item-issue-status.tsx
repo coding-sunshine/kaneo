@@ -1,14 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import getTask from "@/fetchers/task/get-task";
+import { taskQueryOptions } from "@/hooks/queries/task/use-get-task";
 import { getStatusDisplayLabel } from "@/lib/i18n/domain";
 
 /** The status of the issue a checklist line links to. */
 export function TaskItemIssueStatus({ taskId }: { taskId: string }) {
   const { t } = useTranslation();
   const { data: task } = useQuery({
-    queryKey: ["task", taskId, "kaneo-issue-link"],
-    queryFn: () => getTask(taskId),
+    ...taskQueryOptions(taskId),
     staleTime: 1000 * 60,
     retry: false,
   });

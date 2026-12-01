@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import getTask from "@/fetchers/task/get-task";
 
 type CachedTask = Awaited<ReturnType<typeof getTask>>;
@@ -8,14 +8,25 @@ type BoardCache = {
   archivedTasks?: Array<{ id: string }>;
 };
 
+/** The one cache entry for a task, shared by every reader of it. */
+export function taskQueryOptions(taskId: string) {
+  return queryOptions({
+    queryKey: ["task", taskId],
+    queryFn: () => getTask(taskId),
+  });
+}
+
 function useGetTask(taskId: string, refreshWhileVisible = false) {
   const queryClient = useQueryClient();
   return useQuery({
-    queryKey: ["task", taskId],
-    queryFn: () => getTask(taskId),
+    ...taskQueryOptions(taskId),
     enabled: Boolean(taskId),
-    refetchOnMount: "always",
-    staleTime: 0,
+    // A task page mounts many readers of this task; they share one fetch.
+    // Edits and realtime events invalidate the key, so a stale or invalidated
+    // task still refetches on the next mount. The inbox has no project
+    // socket, so it keeps refetching on every open.
+    refetchOnMount: refreshWhileVisible ? "always" : true,
+    staleTime: 30_000,
     refetchInterval: refreshWhileVisible ? 30_000 : false,
     refetchOnWindowFocus: refreshWhileVisible ? "always" : false,
     // Peek and full page paint instantly from the already-loaded board card;

@@ -11,8 +11,8 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "@/components/ui/preview-card";
-import getProject from "@/fetchers/project/get-project";
-import getTask from "@/fetchers/task/get-task";
+import { projectQueryOptions } from "@/hooks/queries/project/use-get-project";
+import { taskQueryOptions } from "@/hooks/queries/task/use-get-task";
 import { parseTaskRouteFromUrl } from "./parse-task-route";
 
 function KaneoIssueLinkView({ node }: NodeViewProps) {
@@ -23,24 +23,18 @@ function KaneoIssueLinkView({ node }: NodeViewProps) {
   const taskRoute = parseTaskRouteFromUrl(url);
   const taskId = taskIdAttr || taskRoute?.taskId || "";
 
+  // Shares the task page's cache entries, so a link to a loaded issue costs
+  // no request.
   const { data: task, isError } = useQuery({
-    queryKey: ["task", taskId, "kaneo-issue-link"],
-    queryFn: () => getTask(taskId),
+    ...taskQueryOptions(taskId),
     enabled: Boolean(taskId),
     staleTime: 1000 * 60,
   });
   const { data: project } = useQuery({
-    queryKey: [
-      "projects",
-      taskRoute?.workspaceId,
-      taskRoute?.projectId,
-      "kaneo-issue-link",
-    ],
-    queryFn: () =>
-      getProject({
-        id: taskRoute?.projectId ?? "",
-        workspaceId: taskRoute?.workspaceId ?? "",
-      }),
+    ...projectQueryOptions({
+      id: taskRoute?.projectId ?? "",
+      workspaceId: taskRoute?.workspaceId ?? "",
+    }),
     enabled: Boolean(taskRoute?.workspaceId && taskRoute?.projectId),
     staleTime: 1000 * 60,
   });

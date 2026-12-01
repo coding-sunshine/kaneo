@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { useGetActiveWorkspaceUser } from "./use-active-workspace-user";
 import { useGetActiveWorkspaceUsers } from "./use-get-active-workspace-users";
+import useGetWorkspaceUsers from "./use-get-workspace-users";
 
 const { listMembers } = vi.hoisted(() => ({ listMembers: vi.fn() }));
 
@@ -57,5 +58,31 @@ describe("active workspace member", () => {
       query: { organizationId: "w1" },
       fetchOptions: { disableSignal: true },
     });
+  });
+
+  it("serves the settings member list from the same request", async () => {
+    const members = [
+      { userId: "u1", role: "owner" },
+      { userId: "u2", role: "member" },
+    ];
+    listMembers.mockResolvedValue({
+      data: { members, total: 2 },
+      error: null,
+    });
+    const queryClient = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => ({
+        all: useGetActiveWorkspaceUsers("w1"),
+        list: useGetWorkspaceUsers({ workspaceId: "w1", limit: 100 }),
+      }),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.list.data).toEqual(members));
+    expect(result.current.all.data).toMatchObject({ total: 2 });
+    expect(listMembers).toHaveBeenCalledOnce();
   });
 });

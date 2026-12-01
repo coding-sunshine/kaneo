@@ -108,4 +108,26 @@ describe("KaneoIssueLink in a posted update", () => {
     ]);
     expect(mocks.getTask).toHaveBeenCalledWith("t2");
   });
+
+  it("reuses the task and project the page already loaded", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["task", "t1"], {
+      id: "t1",
+      title: "Search ships",
+      number: 3,
+    });
+    queryClient.setQueryData(["projects", "w1", "web"], {
+      id: "web",
+      slug: "web",
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CommentEditor value={link("web", "t1", "WEB-3")} readOnly />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Search ships")).toBeTruthy();
+    expect(mocks.getTask).not.toHaveBeenCalled();
+    expect(mocks.getProject).not.toHaveBeenCalled();
+  });
 });

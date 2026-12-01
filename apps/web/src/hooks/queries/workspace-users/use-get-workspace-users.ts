@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { authClient } from "@/lib/auth-client";
+import { activeWorkspaceUsersQueryOptions } from "./use-get-active-workspace-users";
 
 type GetWorkspaceUsersRequest = {
   workspaceId?: string;
@@ -12,43 +12,13 @@ type GetWorkspaceUsersRequest = {
   filterValue?: string;
 };
 
-function useGetWorkspaceUsers({
-  workspaceId,
-  limit,
-  offset,
-  sortBy,
-  sortDirection,
-  filterField,
-  filterOperator,
-  filterValue,
-}: GetWorkspaceUsersRequest) {
+// The list request never sent the paging, sort or filter fields, so this
+// reads the shared member list instead of keying a second copy of it.
+function useGetWorkspaceUsers({ workspaceId }: GetWorkspaceUsersRequest) {
   return useQuery({
-    queryKey: [
-      "workspace-users",
-      workspaceId,
-      limit,
-      offset,
-      sortBy,
-      sortDirection,
-      filterField,
-      filterOperator,
-      filterValue,
-    ],
+    ...activeWorkspaceUsersQueryOptions(workspaceId ?? ""),
     enabled: !!workspaceId,
-    queryFn: async () => {
-      const { data, error } = await authClient.organization.listMembers({
-        query: {
-          organizationId: workspaceId,
-        },
-        fetchOptions: { disableSignal: true },
-      });
-
-      if (error) {
-        throw new Error(error.message || "Failed to get workspace users");
-      }
-
-      return data.members;
-    },
+    select: (data) => ("members" in data ? data.members : []),
   });
 }
 

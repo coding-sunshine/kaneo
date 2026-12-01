@@ -1,19 +1,22 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import getProject from "@/fetchers/project/get-project";
 import type getProjects from "@/fetchers/project/get-projects";
 
-function useGetProject({
-  id,
-  workspaceId,
-}: {
-  id: string;
-  workspaceId: string;
-}) {
+type ProjectRef = { id: string; workspaceId: string };
+
+/** The one cache entry for a project, shared by every reader of it. */
+export function projectQueryOptions({ id, workspaceId }: ProjectRef) {
+  return queryOptions({
+    queryKey: ["projects", workspaceId, id],
+    queryFn: () => getProject({ id, workspaceId }),
+  });
+}
+
+function useGetProject({ id, workspaceId }: ProjectRef) {
   const queryClient = useQueryClient();
 
   return useQuery({
-    queryFn: () => getProject({ id, workspaceId }),
-    queryKey: ["projects", workspaceId, id],
+    ...projectQueryOptions({ id, workspaceId }),
     enabled: !!id,
     placeholderData: () =>
       queryClient

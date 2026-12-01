@@ -41,6 +41,18 @@ describe("TaskItemIssueStatus", () => {
     expect(shown.getAttribute("aria-hidden")).toBe("true");
   });
 
+  it("reads the task the page already loaded instead of fetching it again", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["task", "t1"], { id: "t1", status: "done" });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TaskItemIssueStatus taskId="t1" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("label:done")).toBeTruthy();
+    expect(mocks.getTask).not.toHaveBeenCalled();
+  });
+
   it("shows nothing when the issue cannot be loaded", async () => {
     mocks.getTask.mockRejectedValue(new Error("no"));
     const { container } = show();
