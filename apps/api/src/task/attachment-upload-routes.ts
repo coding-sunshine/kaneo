@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { requireEntitlement } from "../billing/require-entitlement-middleware";
 import { DOCUMENT_SOURCE_CLIENTS } from "../database/schema";
@@ -113,6 +114,16 @@ const attachAssistantFileRoute = createRoute({
   description:
     "Store a file an assistant sends for a task: base64 bytes up to 700,000 bytes, or an https URL the API downloads (25,000,000 bytes, 60 seconds at most). The filename extension decides the stored type. The same idempotency key answers with the first file instead of storing twice.",
   middleware: [
+    // Room for 700,000 bytes of base64 and the other fields. Refused from the
+    // declared size, or once a body without one passes it, before parsing.
+    bodyLimit({
+      maxSize: 1_100_000,
+      onError: () => {
+        throw new HTTPException(413, {
+          message: "The request is over 1.1 MB. Send a downloadUrl instead.",
+        });
+      },
+    }),
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
     requireEntitlement,

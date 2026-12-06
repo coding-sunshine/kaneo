@@ -26,6 +26,22 @@ import {
 } from "./helpers/fixtures";
 import { createTaskFixture } from "./helpers/project-access/create-task-fixture";
 
+const guarded = vi.hoisted(() => ({
+  fetch: null as null | ((url: string) => Promise<Response>),
+}));
+vi.mock("../../apps/api/src/import/destination-fetch", async (original) => {
+  const actual =
+    await original<
+      typeof import("../../apps/api/src/import/destination-fetch")
+    >();
+  return {
+    destinationFetch: (input: string, init?: RequestInit) =>
+      guarded.fetch
+        ? guarded.fetch(input)
+        : actual.destinationFetch(input, init),
+  };
+});
+
 // What an assistant sends when a person asks it to put a file on a ticket.
 // The bytes come in the request (base64) or behind an https URL; the API
 // stores them and the ticket's attachment list shows them.
@@ -149,6 +165,7 @@ describe("API integration: a file from an assistant goes onto a ticket", () => {
   });
 
   afterEach(() => {
+    guarded.fetch = null;
     vi.restoreAllMocks();
   });
 
@@ -323,5 +340,69 @@ describe("API integration: a file from an assistant goes onto a ticket", () => {
     expect(response.status).toBe(400);
     expect(send()).not.toHaveBeenCalled();
     expect(await assetRows()).toHaveLength(0);
+  });
+
+  it("refuses an https URL that redirects to plain http", async () => {
+    const w = await world();
+    mockAuthenticatedSession(w.owner.user);
+    const seen: string[] = [];
+    guarded.fetch = async (url) => {
+      seen.push(url);
+      return url.startsWith("https:")
+        ? new Response(null, {
+            status: 302,
+            headers: { location: "http://93.184.216.34/plan.pdf" },
+          })
+        : new Response(PDF);
+    };
+
+    const response = await attach(
+      w.app,
+      w.task.id,
+      fileBody({
+        contentBase64: undefined,
+        downloadUrl: "https://93.184.216.34/plan.pdf",
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(seen).toEqual(["https://93.184.216.34/plan.pdf"]);
+    expect(send()).not.toHaveBeenCalled();
+    expect(await assetRows()).toHaveLength(0);
+  });
+
+  it("answers a repeated key before it downloads anything", async () => {
+    const w = await world();
+    mockAuthenticatedSession(w.owner.user);
+    const first = await attach(w.app, w.task.id, fileBody());
+    expect(first.status).toBe(200);
+    const stored = (await first.json()) as Stored;
+    guarded.fetch = async () => {
+      throw new Error("must not download");
+    };
+
+    const again = await attach(
+      w.app,
+      w.task.id,
+      fileBody({
+        contentBase64: undefined,
+        downloadUrl: "https://93.184.216.34/plan.pdf",
+      }),
+    );
+
+    expect(again.status).toBe(200);
+    expect(((await again.json()) as Stored).id).toBe(stored.id);
+  });
+
+  it("refuses an oversize body with 413 before reading it", async () => {
+    const w = await world();
+    mockAuthenticatedSession(w.owner.user);
+    const response = await attach(
+      w.app,
+      w.task.id,
+      fileBody({ contentBase64: "A".repeat(1_200_000) }),
+    );
+    expect(response.status).toBe(413);
+    expect(send()).not.toHaveBeenCalled();
   });
 });

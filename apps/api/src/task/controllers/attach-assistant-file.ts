@@ -6,6 +6,7 @@ import { documentFileLine } from "../../document/controllers/file-line";
 import { documentFileContentType } from "../../document/file-types";
 import { MAX_CHAT_FILE_BYTES } from "../../document/schema";
 import { publishEvent } from "../../events";
+import { destinationFetch } from "../../import/destination-fetch";
 import { createGuardedFetch } from "../../import/guarded-fetch";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
 import {
@@ -55,6 +56,17 @@ function decode(contentBase64: string) {
   }
 }
 
+class PlainHttpError extends Error {}
+
+// The guarded fetch follows redirects itself and allows plain http, so every
+// hop is checked here, just before it is sent.
+const httpsOnlyFetch: typeof destinationFetch = (input, init) => {
+  if (new URL(String(input)).protocol !== "https:") {
+    throw new PlainHttpError("The download left https.");
+  }
+  return destinationFetch(input, init);
+};
+
 async function download(downloadUrl: string) {
   let parsed: URL;
   try {
@@ -73,6 +85,7 @@ async function download(downloadUrl: string) {
   const controller = new AbortController();
   const guard = createGuardedFetch("File download", {
     cancelSignal: controller.signal,
+    baseFetch: httpsOnlyFetch,
   });
   const timer = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
   try {
@@ -113,6 +126,11 @@ async function download(downloadUrl: string) {
     return Buffer.concat(chunks);
   } catch (error) {
     if (error instanceof HTTPException) throw error;
+    if (error instanceof PlainHttpError) {
+      throw new HTTPException(400, {
+        message: "The download URL must use https, also after a redirect.",
+      });
+    }
     if (guard.failure()?.kind === "destination") {
       throw new HTTPException(400, {
         message: "That download URL is not allowed.",
@@ -184,6 +202,26 @@ export async function attachAssistantFile({
     });
   }
 
+  const context = {
+    workspaceId: task.workspaceId,
+    projectId: task.projectId,
+    taskId: task.id,
+    surface: body.surface,
+    userId,
+    idempotencyKey: body.idempotencyKey,
+  };
+  const key = taskFileObjectKey({ ...context, filename: body.filename });
+
+  // A retry with a key that stored before finds the first file and is done.
+  const [existing] = await db
+    .select()
+    .from(assetTable)
+    .where(eq(assetTable.objectKey, key))
+    .limit(1);
+  if (existing) {
+    return responseFor(existing, apiBaseUrl);
+  }
+
   let bytes: Buffer;
   if (body.contentBase64 !== undefined) {
     bytes = decode(body.contentBase64);
@@ -211,26 +249,6 @@ export async function attachAssistantFile({
       `A file for a task was refused: ${error instanceof Error ? error.message : notConfigured}`,
     );
     throw new HTTPException(503, { message: notConfigured });
-  }
-
-  const context = {
-    workspaceId: task.workspaceId,
-    projectId: task.projectId,
-    taskId: task.id,
-    surface: body.surface,
-    userId,
-    idempotencyKey: body.idempotencyKey,
-  };
-  const key = taskFileObjectKey({ ...context, filename: body.filename });
-
-  // A retry with a key that stored before finds the first file and is done.
-  const [existing] = await db
-    .select()
-    .from(assetTable)
-    .where(eq(assetTable.objectKey, key))
-    .limit(1);
-  if (existing) {
-    return responseFor(existing, apiBaseUrl);
   }
 
   try {
