@@ -243,6 +243,7 @@ export async function restoreDocumentVersion(
 ) {
   const response = await one.versions[":versionId"].restore.$post({
     param: { workspaceId, id, versionId },
+    json: {},
   });
   if (!response.ok) throw await HttpError.fromResponse(response);
   return response.json();
