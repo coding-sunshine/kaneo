@@ -861,7 +861,9 @@ export async function putTaskFile({
   } catch (error) {
     const status = (error as { $metadata?: { httpStatusCode?: number } })
       .$metadata?.httpStatusCode;
-    if (status !== 412) throw error;
+    // 412 PreconditionFailed (SeaweedFS, S3) or 409 ConditionalRequestConflict
+    // (S3 while a concurrent write to the key is in flight): already stored.
+    if (status !== 412 && status !== 409) throw error;
   }
   return key;
 }

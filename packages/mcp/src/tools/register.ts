@@ -2288,6 +2288,15 @@ export function registerTools(
     content: string;
     contentHash: string;
   };
+  // update, move and restore all touch a document that is not on a topic.
+  const refuseUnlessPlainDraft = (head: DocumentHead, outcome: string) => {
+    if (head.status === "draft" && !head.topicId) return;
+    throw new Error(
+      head.status === "superseded"
+        ? `This document is superseded. ${outcome}`
+        : `This document is on a topic. Do not change it here: save a revision with file_document. ${outcome}`,
+    );
+  };
 
   registerTool(
     "list_documents",
@@ -2444,13 +2453,7 @@ export function registerTools(
         if (args.markdown !== undefined) checkTextSize(args.markdown);
         const path = docPath(args.workspaceId, args.documentId);
         const head = await client.json<DocumentHead>(path, { method: "GET" });
-        if (head.status !== "draft") {
-          throw new Error(
-            head.status === "superseded"
-              ? "This document is superseded and cannot be edited. Nothing was changed."
-              : "This document is on a topic. Do not edit it: save a revision with file_document. Nothing was changed.",
-          );
-        }
+        refuseUnlessPlainDraft(head, "Nothing was changed.");
         if (head.isFolder && args.markdown !== undefined) {
           throw new Error("A folder holds no text. Nothing was changed.");
         }
@@ -2488,7 +2491,7 @@ export function registerTools(
         openWorldHint: false,
       },
       description:
-        "Move a page or folder: send scope (private, workspace, team, project or issue, with projectId, workProjectId or taskId as the place needs) to change who can open it (a move to private drops everyone it was shared with), or parentDocumentId (null for the top) to put it under another page. Send one of them. Refused for a document filed on a topic as a proposal.",
+        "Move a page or folder: send scope (private, workspace, team, project or issue, with projectId, workProjectId or taskId as the place needs) to change who can open it (a move to private drops everyone it was shared with), or parentDocumentId (null for the top) to put it under another page. Send one of them. Refused for a document on a topic (a move would unfile it) and for a superseded one.",
       inputSchema: z.object({
         workspaceId: nonEmptyString.describe("Workspace ID"),
         documentId: nonEmptyString.describe("The document's id"),
@@ -2512,11 +2515,7 @@ export function registerTools(
         }
         const path = docPath(args.workspaceId, args.documentId);
         const head = await client.json<DocumentHead>(path, { method: "GET" });
-        if (head.status === "in_review" || head.status === "current") {
-          throw new Error(
-            "This document is on a topic: a move would unfile it. Nothing was moved.",
-          );
-        }
+        refuseUnlessPlainDraft(head, "Nothing was moved.");
         if (byParent) {
           return client.json(`${path}/parent`, {
             method: "PUT",
@@ -2573,7 +2572,7 @@ export function registerTools(
         openWorldHint: false,
       },
       description:
-        "Bring a document back from the trash, or with versionId put an older text back (see list_document_versions). A version restore needs baseHash, the contentHash from get_document, and is refused if the text changed since. The current text stays in the history.",
+        "Bring a document back from the trash, or with versionId put an older text back (see list_document_versions). A version restore needs baseHash, the contentHash from get_document, and is refused if the text changed since. The current text stays in the history. A version restore is refused for a document on a topic, a superseded one, or one someone is editing right now: use file_document to save a revision of a topic's document.",
       inputSchema: z.object({
         workspaceId: nonEmptyString.describe("Workspace ID"),
         documentId: nonEmptyString.describe("The document's id"),
@@ -2593,11 +2592,7 @@ export function registerTools(
           );
         }
         const head = await client.json<DocumentHead>(path, { method: "GET" });
-        if (head.status !== "draft" || head.topicId) {
-          throw new Error(
-            "This document is on a topic or superseded. Do not restore its text: save a revision with file_document. Nothing was restored.",
-          );
-        }
+        refuseUnlessPlainDraft(head, "Nothing was restored.");
         return client.json(
           `${path}/versions/${encodeURIComponent(args.versionId)}/restore`,
           {

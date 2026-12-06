@@ -1570,6 +1570,28 @@ describe("registerTools", () => {
       }
     });
 
+    it("update, move and restore refuse any document with a topicId or a status other than draft", async () => {
+      const cases: Array<[string, Record<string, unknown>]> = [
+        ["update_document", { baseHash: "h1", title: "T" }],
+        ["move_document", { scope: "team" }],
+        ["restore_document", { versionId: "v1", baseHash: "h1" }],
+      ];
+      for (const [name, args] of cases) {
+        for (const head of [
+          { status: "draft", topicId: "tp" },
+          { status: "superseded" },
+          { status: "in_review", topicId: "tp" },
+        ]) {
+          const { tools, client } = setup(() => doc(head));
+          const result = await tools
+            .get(name)
+            ?.handler({ workspaceId: "ws1", documentId: "d1", ...args });
+          expect(result?.isError, `${name} ${JSON.stringify(head)}`).toBe(true);
+          expect(calls(client), name).toEqual([`GET ${base}/d1`]);
+        }
+      }
+    });
+
     it("update_document needs baseHash for a text change and sends none for a title", async () => {
       const { tools, client } = setup(() => doc());
       const tool = tools.get("update_document");

@@ -423,4 +423,20 @@ describe("API integration: a file from an assistant goes onto a ticket", () => {
     expect(put.input.IfNoneMatch).toBe("*");
     expect(await assetRows()).toHaveLength(1);
   });
+
+  it("treats a 409 ConditionalRequestConflict like an existing key", async () => {
+    const w = await world();
+    mockAuthenticatedSession(w.owner.user);
+    send().mockRejectedValueOnce(
+      Object.assign(new Error("conflict"), {
+        name: "ConditionalRequestConflict",
+        $metadata: { httpStatusCode: 409 },
+      }),
+    );
+
+    const response = await attach(w.app, w.task.id, fileBody());
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await assetRows()).toHaveLength(1);
+  });
 });
