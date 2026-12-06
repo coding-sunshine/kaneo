@@ -3,7 +3,11 @@ import { registerTools } from "./register.js";
 
 type RegisteredTool = {
   name: string;
-  config: { inputSchema?: { parse: (args: unknown) => unknown } };
+  config: {
+    title?: string;
+    annotations?: Record<string, unknown>;
+    inputSchema?: { parse: (args: unknown) => unknown };
+  };
   handler: (args: Record<string, unknown>) => Promise<{
     content: Array<{ type: string; text: string }>;
     isError?: boolean;
@@ -47,6 +51,28 @@ describe("registerTools", () => {
       expect.any(Object),
       expect.any(Function),
     );
+  });
+
+  it("gives every tool a title and all four annotation hints", () => {
+    const { server, tools } = createServerMock();
+
+    registerTools(server as never, { client: { json: vi.fn() } as never });
+
+    expect(tools.size).toBeGreaterThan(0);
+    for (const [name, tool] of tools) {
+      expect(typeof tool.config.title, name).toBe("string");
+      expect(tool.config.title?.length, name).toBeGreaterThan(0);
+      for (const hint of [
+        "readOnlyHint",
+        "destructiveHint",
+        "idempotentHint",
+        "openWorldHint",
+      ]) {
+        expect(typeof tool.config.annotations?.[hint], `${name}.${hint}`).toBe(
+          "boolean",
+        );
+      }
+    }
   });
 
   it("proposes a delegation card instead of starting the coding agent", async () => {

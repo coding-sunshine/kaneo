@@ -1,5 +1,8 @@
 import { registerTools, type ToolRegistrar } from "@kaneo/mcp/tools";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type {
+  CallToolResult,
+  ToolAnnotations,
+} from "@modelcontextprotocol/sdk/types.js";
 import type { z } from "zod";
 
 export type McpToolRegistrar = ToolRegistrar;
@@ -7,7 +10,13 @@ export type McpToolRegistrar = ToolRegistrar;
 type ShapeToolServer = {
   registerTool(
     name: string,
-    config: { description: string; inputSchema: z.ZodRawShape },
+    config: {
+      title?: string;
+      description: string;
+      inputSchema: z.ZodRawShape;
+      annotations?: ToolAnnotations;
+      _meta?: Record<string, unknown>;
+    },
     callback: (args: unknown) => Promise<CallToolResult>,
   ): unknown;
 };
@@ -20,6 +29,11 @@ export function toMcpToolRegistrar(server: ShapeToolServer): McpToolRegistrar {
         {
           description: config.description,
           inputSchema: config.inputSchema.shape,
+          ...(config.title !== undefined && { title: config.title }),
+          ...(config.annotations !== undefined && {
+            annotations: config.annotations,
+          }),
+          ...(config._meta !== undefined && { _meta: config._meta }),
         },
         (args) => callback(args),
       ),

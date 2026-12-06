@@ -33,6 +33,43 @@ describe("buildAgentTools", () => {
     });
   });
 
+  it("offers exactly this set of tools by default", () => {
+    // Reads follow each tool's readOnlyHint; this list was taken from the old
+    // name regex, so a change to either path shows here.
+    expect(names).toEqual([
+      "whoami",
+      "list_workspaces",
+      "list_projects",
+      "get_project",
+      "list_tasks",
+      "get_task",
+      "get_task_by_ticket_id",
+      "create_task",
+      "update_task",
+      "update_task_status",
+      "list_task_comments",
+      "create_task_comment",
+      "list_workspace_labels",
+      "get_task_relations",
+      "list_workspace_members",
+      "search",
+      "list_project_columns",
+      "list_project_custom_fields",
+      "get_task_custom_field_values",
+      "update_task_assignee",
+      "list_task_time_entries",
+      "get_time_entry",
+      "list_task_activity",
+      "get_my_day",
+      "list_notifications",
+      "get_current",
+      "list_topics",
+      "list_unreviewed",
+      "get_document",
+      "list_work_projects",
+    ]);
+  });
+
   it("validates arguments and reports unknown tools as errors", async () => {
     expect(await tools.call("delete_task", "{}")).toContain("Unknown tool");
     expect(await tools.call("get_task", "not json")).toContain(

@@ -56,9 +56,8 @@ import {
 
 const MAX_RESULT_CHARS = 20_000;
 
-// Reads: every list_/get_ tool plus search and whoami. Writes are an explicit
+// Reads: every tool that declares readOnlyHint. Writes are an explicit
 // allowlist; everything else (deletes, labels, time entries...) stays out.
-const READ_TOOLS = /^(list_|get_)|^(search|whoami)$/;
 export const WRITE_TOOLS = [
   "create_task",
   "update_task",
@@ -172,7 +171,10 @@ export function buildAgentTools(
   const collector: ToolRegistrar = {
     registerTool(name, config, callback) {
       const isWrite = isWriteTool(name);
-      if (isWrite ? !allowed.has(name) : !READ_TOOLS.test(name)) return;
+      if (
+        isWrite ? !allowed.has(name) : config.annotations?.readOnlyHint !== true
+      )
+        return;
       const { $schema: _omit, ...parameters } = z.toJSONSchema(
         config.inputSchema,
       ) as Record<string, unknown>;
@@ -196,21 +198,26 @@ export function buildAgentTools(
     description: string,
     inputSchema: S,
     apply: (args: z.output<S>) => Promise<unknown>,
+    readOnly = false,
   ) =>
-    collector.registerTool(name, { description, inputSchema }, async (args) => {
-      const parsed = inputSchema.safeParse(args);
-      const text = (data: unknown, isError = false) => ({
-        content: [{ type: "text" as const, text: JSON.stringify(data) }],
-        isError,
-      });
-      if (!parsed.success)
-        return text({ error: z.prettifyError(parsed.error) }, true);
-      return apply(parsed.data).then(
-        (data) => text(data),
-        (e: unknown) =>
-          text({ error: e instanceof Error ? e.message : String(e) }, true),
-      );
-    });
+    collector.registerTool(
+      name,
+      { description, inputSchema, annotations: { readOnlyHint: readOnly } },
+      async (args) => {
+        const parsed = inputSchema.safeParse(args);
+        const text = (data: unknown, isError = false) => ({
+          content: [{ type: "text" as const, text: JSON.stringify(data) }],
+          isError,
+        });
+        if (!parsed.success)
+          return text({ error: z.prettifyError(parsed.error) }, true);
+        return apply(parsed.data).then(
+          (data) => text(data),
+          (e: unknown) =>
+            text({ error: e instanceof Error ? e.message : String(e) }, true),
+        );
+      },
+    );
   local("change_task", CHANGE_TASK_DESCRIPTION, changeTaskSchema, (args) =>
     applyChangeTask(client, args),
   );
@@ -225,6 +232,7 @@ export function buildAgentTools(
     LIST_WORK_PROJECTS_DESCRIPTION,
     listWorkProjectsSchema,
     (args) => listWorkProjects(client, args),
+    true,
   );
   local(
     THREAD_TICKET_TOOL,

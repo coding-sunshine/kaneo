@@ -1,4 +1,7 @@
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type {
+  CallToolResult,
+  ToolAnnotations,
+} from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { encodeCustomFieldValue } from "../kaneo/custom-field-value.js";
 import { buildFullTaskUpdateBody } from "../kaneo/task-helpers.js";
@@ -23,7 +26,13 @@ export type ToolClient = {
 export type ToolRegistrar = {
   registerTool(
     name: string,
-    config: { description: string; inputSchema: z.ZodObject },
+    config: {
+      title?: string;
+      description: string;
+      inputSchema: z.ZodObject;
+      annotations?: ToolAnnotations;
+      _meta?: Record<string, unknown>;
+    },
     callback: (args: unknown) => Promise<CallToolResult>,
   ): unknown;
 };
@@ -74,7 +83,13 @@ export function registerTools(
   const { client } = ctx;
   const registerTool = <S extends z.ZodObject>(
     name: string,
-    config: { description: string; inputSchema: S },
+    config: {
+      title?: string;
+      description: string;
+      inputSchema: S;
+      annotations?: ToolAnnotations;
+      _meta?: Record<string, unknown>;
+    },
     callback: (args: z.output<S>) => Promise<CallToolResult>,
   ) =>
     server.registerTool(name, config, async (args) => {
@@ -86,6 +101,13 @@ export function registerTools(
   registerTool(
     "whoami",
     {
+      title: "Who am I",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Return the current Kaneo user for the configured authentication method.",
       inputSchema: z.object({}),
@@ -96,6 +118,13 @@ export function registerTools(
   registerTool(
     "list_workspaces",
     {
+      title: "List workspaces",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "List workspaces (Better Auth organizations) the signed-in user can access.",
       inputSchema: z.object({}),
@@ -107,6 +136,13 @@ export function registerTools(
   registerTool(
     "list_projects",
     {
+      title: "List projects",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "List projects in a workspace.",
       inputSchema: z.object({
         workspaceId: nonEmptyString.describe("Workspace ID"),
@@ -131,6 +167,13 @@ export function registerTools(
   registerTool(
     "get_project",
     {
+      title: "Get project",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "Get a single project by ID.",
       inputSchema: z.object({ id: nonEmptyString }),
     },
@@ -141,6 +184,13 @@ export function registerTools(
   registerTool(
     "create_project",
     {
+      title: "Create project",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
       description: "Create a project in a workspace.",
       inputSchema: z.object({
         name: nonEmptyString,
@@ -166,6 +216,13 @@ export function registerTools(
   registerTool(
     "update_project",
     {
+      title: "Update project",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Update project metadata (PATCH-style: only provided fields are changed).",
       inputSchema: z.object({
@@ -244,6 +301,13 @@ export function registerTools(
   registerTool(
     "list_tasks",
     {
+      title: "List tasks",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "List a bounded page of tasks for a project (50 by default, maximum 100). Use pagination.totalPages and page to retrieve the rest; filters and sorting apply before pagination. For every task page, also follow relatedPage through pagination.relatedTotalPages for complete labels, links and column metadata. Custom field values are not included; use get_task_custom_field_values.",
       inputSchema: listTasksSchema,
@@ -266,6 +330,13 @@ export function registerTools(
   registerTool(
     "get_task",
     {
+      title: "Get task",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Get a task by ID. Custom field values are not included; use get_task_custom_field_values.",
       inputSchema: z.object({ taskId: nonEmptyString }),
@@ -281,6 +352,13 @@ export function registerTools(
   registerTool(
     "get_task_by_ticket_id",
     {
+      title: "Get task by ticket ID",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Get one task by its ticket ID (project key and number, e.g. KAN-12). If multiple accessible tasks share the ID, provide workspaceId or projectId.",
       inputSchema: z.object({
@@ -306,6 +384,13 @@ export function registerTools(
   registerTool(
     "create_task",
     {
+      title: "Create task",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
       description: "Create a task in a project.",
       inputSchema: z.object({
         projectId: nonEmptyString,
@@ -350,6 +435,13 @@ export function registerTools(
   registerTool(
     "duplicate_task",
     {
+      title: "Duplicate task",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
       description:
         "Duplicate a task in the same project, copying its fields and labels. Pass title to rename the copy.",
       inputSchema: z.object({
@@ -387,6 +479,13 @@ export function registerTools(
   registerTool(
     "update_task",
     {
+      title: "Update task",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Update a task (fetches current task, merges fields, then full update).",
       inputSchema: updateTaskSchema,
@@ -410,6 +509,13 @@ export function registerTools(
   registerTool(
     "move_task",
     {
+      title: "Move task",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Move a task to another project (and optional column status).",
       inputSchema: z.object({
@@ -435,6 +541,13 @@ export function registerTools(
   registerTool(
     "update_task_status",
     {
+      title: "Update task status",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "Update only the status (column) of a task.",
       inputSchema: z.object({
         taskId: nonEmptyString,
@@ -453,6 +566,13 @@ export function registerTools(
   registerTool(
     "list_task_comments",
     {
+      title: "List task comments",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "List comments on a task.",
       inputSchema: z.object({ taskId: nonEmptyString }),
     },
@@ -467,6 +587,13 @@ export function registerTools(
   registerTool(
     "create_task_comment",
     {
+      title: "Create task comment",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
       description: "Add a comment to a task.",
       inputSchema: z.object({
         taskId: nonEmptyString,
@@ -485,6 +612,13 @@ export function registerTools(
   registerTool(
     "delegate_task_to_agent",
     {
+      title: "Propose task delegation to coding agent",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
       description:
         "Propose handing a task to the server's coding agent. It puts a card on the task for you to accept in the app; nothing is sent to the agent before that.",
       inputSchema: z.object({
@@ -504,6 +638,13 @@ export function registerTools(
   registerTool(
     "update_task_comment",
     {
+      title: "Update task comment",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "Update one of your comments on a task.",
       inputSchema: z.object({
         commentId: nonEmptyString,
@@ -522,6 +663,13 @@ export function registerTools(
   registerTool(
     "delete_task_comment",
     {
+      title: "Delete task comment",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "Delete one of your comments from a task.",
       inputSchema: z.object({ commentId: nonEmptyString }),
     },
@@ -536,6 +684,13 @@ export function registerTools(
   registerTool(
     "list_workspace_labels",
     {
+      title: "List workspace labels",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "List labels defined in a workspace.",
       inputSchema: z.object({ workspaceId: nonEmptyString }),
     },
@@ -551,6 +706,13 @@ export function registerTools(
   registerTool(
     "create_label",
     {
+      title: "Create label",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
       description:
         "Create a label in a workspace (optionally attach to a task).",
       inputSchema: z.object({
@@ -577,6 +739,13 @@ export function registerTools(
   registerTool(
     "attach_label_to_task",
     {
+      title: "Attach label to task",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "Attach an existing label to a task.",
       inputSchema: z.object({
         labelId: nonEmptyString,
@@ -595,6 +764,13 @@ export function registerTools(
   registerTool(
     "detach_label_from_task",
     {
+      title: "Detach label from task",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "Detach a label from its current task.",
       inputSchema: z.object({ labelId: nonEmptyString }),
     },
@@ -609,6 +785,13 @@ export function registerTools(
   registerTool(
     "create_task_relation",
     {
+      title: "Create task relation",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
       description:
         "Create a relation between two tasks. relationType: 'subtask' (sourceTaskId is the parent, targetTaskId the child), 'blocks' (sourceTaskId blocks targetTaskId), or 'related' (bidirectional).",
       inputSchema: z.object({
@@ -633,6 +816,13 @@ export function registerTools(
   registerTool(
     "get_task_relations",
     {
+      title: "Get task relations",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "List all relations (subtask/blocks/related) involving a task.",
       inputSchema: z.object({ taskId: nonEmptyString }),
@@ -648,6 +838,13 @@ export function registerTools(
   registerTool(
     "delete_task_relation",
     {
+      title: "Delete task relation",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "Delete a task relation by its relation ID.",
       inputSchema: z.object({ id: nonEmptyString }),
     },
@@ -662,6 +859,13 @@ export function registerTools(
   registerTool(
     "delete_label",
     {
+      title: "Delete label",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Delete a task or workspace label by ID. Workspace-label cascades resume automatically; repeat the tool if pendingDeletion remains true.",
       inputSchema: z.object({ id: nonEmptyString }),
@@ -697,6 +901,13 @@ export function registerTools(
   registerTool(
     "list_workspace_members",
     {
+      title: "List workspace members",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "List the members of a workspace. Use this to resolve the user ID an assignee tool expects.",
       inputSchema: z.object({ workspaceId: nonEmptyString }),
@@ -712,6 +923,13 @@ export function registerTools(
   registerTool(
     "search",
     {
+      title: "Search",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Search across tasks, projects, workspaces, comments, activities, documents, chat messages the caller can read (direct messages only if the caller included them in Settings; channels marked no AI never), and workspace members.",
       inputSchema: z.object({
@@ -758,6 +976,13 @@ export function registerTools(
   registerTool(
     "list_project_columns",
     {
+      title: "List project columns",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "List a project's columns. Their slugs are the values update_task_status and create_task accept as a status.",
       inputSchema: z.object({ projectId: nonEmptyString }),
@@ -771,6 +996,13 @@ export function registerTools(
   registerTool(
     "list_project_custom_fields",
     {
+      title: "List project custom fields",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "List a project's custom field definitions: id, name, type (text, number, date, dropdown, boolean, multiselect), required, options, and defaultValue.",
       inputSchema: z.object({ projectId: nonEmptyString }),
@@ -786,6 +1018,13 @@ export function registerTools(
   registerTool(
     "get_task_custom_field_values",
     {
+      title: "Get task custom field values",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "List a task's custom field values with each field's name, type, and options. Fields without a value are omitted. Multiselect values are JSON array strings.",
       inputSchema: z.object({ taskId: nonEmptyString }),
@@ -801,6 +1040,13 @@ export function registerTools(
   registerTool(
     "set_task_custom_field_value",
     {
+      title: "Set task custom field value",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Set or clear one custom field value on a task. Get fieldId from list_project_custom_fields. Pass dates as YYYY-MM-DD, a dropdown value as one of its options, multiselect values as an array of options, and null to clear the value (required fields can't be cleared).",
       inputSchema: z.object({
@@ -828,6 +1074,13 @@ export function registerTools(
   registerTool(
     "delete_task",
     {
+      title: "Delete task",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "Delete a task by ID.",
       inputSchema: z.object({ taskId: nonEmptyString }),
     },
@@ -842,6 +1095,13 @@ export function registerTools(
   registerTool(
     "update_task_assignee",
     {
+      title: "Update task assignee",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Assign a task to a workspace member, or pass a null userId to unassign it.",
       inputSchema: z.object({
@@ -863,6 +1123,13 @@ export function registerTools(
   registerTool(
     "update_task_due_date",
     {
+      title: "Update task due date",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "Set a task's due date. Omit dueDate to clear it.",
       inputSchema: z.object({
         taskId: nonEmptyString,
@@ -883,6 +1150,13 @@ export function registerTools(
   registerTool(
     "update_task_recurrence",
     {
+      title: "Update task recurrence",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Make a task repeat, or omit frequency to stop it repeating. When a repeating task moves into a final column, the next task is created in the first open column, due one step after the completed task's due date.",
       inputSchema: z.object({
@@ -928,6 +1202,13 @@ export function registerTools(
   registerTool(
     "list_task_time_entries",
     {
+      title: "List task time entries",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "List the time entries logged against a task.",
       inputSchema: z.object({ taskId: nonEmptyString }),
     },
@@ -940,6 +1221,13 @@ export function registerTools(
   registerTool(
     "get_time_entry",
     {
+      title: "Get time entry",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "Get a single time entry by ID.",
       inputSchema: z.object({ id: nonEmptyString }),
     },
@@ -950,6 +1238,13 @@ export function registerTools(
   registerTool(
     "create_time_entry",
     {
+      title: "Create time entry",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
       description:
         "Log time against a task. Omit endTime to leave the entry running.",
       inputSchema: z.object({
@@ -976,6 +1271,13 @@ export function registerTools(
   registerTool(
     "update_time_entry",
     {
+      title: "Update time entry",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Update a time entry. startTime is required; omitting endTime keeps the stored one. startTime cannot be later than the end time.",
       inputSchema: z.object({
@@ -1001,6 +1303,13 @@ export function registerTools(
   registerTool(
     "list_task_activity",
     {
+      title: "List task activity",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "List a task's activity history.",
       inputSchema: z.object({ taskId: nonEmptyString }),
     },
@@ -1013,6 +1322,13 @@ export function registerTools(
   registerTool(
     "get_my_day",
     {
+      title: "Get my day",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Call this first when the person asks what is on their plate, what to work on today or how to plan their day. It returns their open work in one workspace, across every project they can open. assigned holds the tasks assigned to them, ordered by due date (undated last) and then priority, with status, priority, dueDate, inCycle (in the running cycle), labels, links (its pull requests and branches, as addresses to open in the repository) and blockedBy (the keys of the open tasks that block it). hasHiddenBlocker true means a task the person cannot open also blocks it: say it is blocked, not by what. toReview holds the tasks that wait for their design review, oldest request first, with reviewSlaDueAt. Each list holds at most 100 tasks; total counts all of them. Plan from this: overdue and due today first, then the running cycle by priority, and say which tasks are blocked and by what. Use get_task for a task's description and list_task_comments for its discussion.",
       inputSchema: z.object({
@@ -1037,6 +1353,13 @@ export function registerTools(
   registerTool(
     "list_notifications",
     {
+      title: "List notifications",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description: "List the signed-in user's notifications.",
       inputSchema: z.object({}),
     },
@@ -1067,6 +1390,13 @@ export function registerTools(
   registerTool(
     "get_current",
     {
+      title: "Get approved current document",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Call this before you draft, answer or save anything about a topic. It returns what is approved: each matching topic's current document, who approved it, when and why, and its approved text. Answer from that text and quote it. The text comes only when one topic matches. With several, call again with one topic's id. An empty list, or a topic whose current is null, means nothing is approved on this: say so and do not guess. unreviewed counts the documents that wait for a decision. They are not approved. answers holds one entry per fact the topic keeps (its slots): the approved value, the quote it rests on, the document and who approved it. Prefer an answer with its quote over your own reading of the text. A null value means nobody confirmed a value for that fact: answer it from the approved text, and say nothing is approved only when the text is silent or current is null. proposedIn names documents that wait for a decision and state something for it. Never present what they say as approved.",
       inputSchema: z.object({
@@ -1091,6 +1421,13 @@ export function registerTools(
   registerTool(
     "list_topics",
     {
+      title: "List topics",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "List the topics the person can open in a workspace: each topic's id, name, the team or project it lives in, its decider, and its current document. Use it when file_document finds no topic whose name matches the title, so the author can pick one for settle_document. Then call get_current with that topic's id.",
       inputSchema: z.object({
@@ -1125,6 +1462,13 @@ export function registerTools(
   registerTool(
     "list_unreviewed",
     {
+      title: "List unreviewed documents",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "List the documents that wait for a decision on a topic: filed on it, and not approved by its decider. Titles only. Never present one as decided, and never answer from one as if it were. Use get_current for what is approved.",
       inputSchema: z.object(topicRead),
@@ -1135,6 +1479,13 @@ export function registerTools(
   registerTool(
     "get_document",
     {
+      title: "Get document",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Read one document someone can open: its title, status, topic and text.",
       inputSchema: z.object({
@@ -1153,6 +1504,13 @@ export function registerTools(
   registerTool(
     "file_document",
     {
+      title: "File document draft",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Save a text from this conversation as a document. Call get_current first, so you know what is already approved on its topic. Send the whole text as Markdown, unchanged. It is saved as a private draft that only its author can open. Nothing is filed or replaced yet. The result lists the topics whose name matches the title, each with its current document. When revisionOf is set, the text looks like a revision of that older document: tell the author its title. When needsDecision is true, show the author those topics and ask what the draft is: a replacement for a current document, a proposal, a brainstorm, or something to discard. Then call settle_document with their answer. Until then the draft stays private. The Markdown can be at most 900,000 bytes as JSON.",
       inputSchema: z.object({
@@ -1192,6 +1550,13 @@ export function registerTools(
   registerTool(
     "attach_document_file",
     {
+      title: "Attach file to document",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
       description:
         "Put a file from this conversation into a document, when the person asks for it. Anyone who can edit the document's text can add a file. The file is stored with the document and linked at the end of its text; whoever can open the document can open the file. Send the bytes as base64, at most 700,000 bytes before encoding. The name's extension decides the type: PDF, Office and OpenDocument files, plain text, Markdown, CSV and pictures are taken. When the instance has no file storage, nothing is stored and the error says so: tell the person.",
       inputSchema: z.object({
@@ -1233,6 +1598,13 @@ export function registerTools(
   registerTool(
     "settle_document",
     {
+      title: "Settle document draft",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       description:
         "Record what the author decided for a draft saved with file_document. Ask the author first and send their answer, not your own guess. replace and proposal file the draft on the topic in topicId, where everyone who can open that topic can read it. replace also records that the author means it to replace the topic's current document. brainstorm keeps the draft private. discard moves it to trash. No choice makes a document current: only the topic's decider or the workspace owner can approve it.",
       inputSchema: z.object({

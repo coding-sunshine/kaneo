@@ -122,6 +122,31 @@ describe("MCP 2026-07-28 stateless HTTP", () => {
     );
   });
 
+  it("tools/list carries annotations", async () => {
+    const handler = createModernMcpHandler("test-token", "http://api.test");
+
+    const response = await handler.fetch(modernRequest("tools/list", 1));
+    const body = (await rpcBody(response)) as unknown as {
+      result: {
+        tools: Array<{
+          name: string;
+          title?: string;
+          annotations?: Record<string, unknown>;
+        }>;
+      };
+    };
+    const tools = body.result.tools;
+    const byName = new Map(tools.map((tool) => [tool.name, tool]));
+
+    expect(tools.length).toBeGreaterThan(0);
+    for (const tool of tools) {
+      expect(typeof tool.annotations?.readOnlyHint, tool.name).toBe("boolean");
+    }
+    expect(byName.get("delete_task")?.annotations?.destructiveHint).toBe(true);
+    expect(byName.get("get_task")?.annotations?.readOnlyHint).toBe(true);
+    expect(byName.get("create_task")?.annotations?.readOnlyHint).toBe(false);
+  });
+
   it("handles concurrent read-only calls with per-request authentication", async () => {
     const apiFetch = vi.fn(
       async (_input: RequestInfo | URL, init?: RequestInit) => {
