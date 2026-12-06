@@ -235,6 +235,26 @@ const refused: [string, (w: World) => readonly [string, string, unknown?]][] = [
   ["read billing", (w) => ["GET", `/billing/${w.ws}`]],
   ["list own sessions", () => ["GET", "/user/sessions"]],
   [
+    "ask the Library",
+    (w) => ["POST", `/library/workspace/${w.ws}/ask`, { question: "What?" }],
+  ],
+  [
+    "add an external link",
+    (w) => [
+      "POST",
+      `/external-link/task/${w.task}`,
+      { url: "https://example.com", resourceType: "url" },
+    ],
+  ],
+  [
+    "decline a duplicate suggestion",
+    (w) => [
+      "POST",
+      `/duplicate-suggestion/task/${w.task}/decline`,
+      { duplicateTaskId: w.task },
+    ],
+  ],
+  [
     "prefix-only /documentx",
     (w) => ["POST", "/documentx", { workspaceId: w.ws, title: "x" }],
   ],
@@ -301,12 +321,34 @@ describe("MCP token scope", () => {
       `/workspace/${w.ws}/members`,
       `/document/workspace/${w.ws}`,
       `/topic/workspace/${w.ws}`,
+      // Library files and words, task references, links and duplicates.
+      `/file-library/workspace/${w.ws}/files`,
+      `/reference/task/${w.task}`,
+      `/reference/project/${w.team}`,
+      `/external-link/task/${w.task}`,
+      `/duplicate-suggestion/task/${w.task}`,
     ]) {
       expect({
         path,
         status: (await send(w, w.docs, "GET", path)).status,
       }).toEqual({ path, status: 200 });
     }
+  });
+
+  it("lets a documents token read the words of a Library file", async () => {
+    const w = await world();
+    const doc = await send(w, w.docs, "POST", "/document", {
+      workspaceId: w.ws,
+      title: "Page",
+    });
+    const { id } = (await doc.json()) as { id: string };
+    const words = await send(
+      w,
+      w.docs,
+      "GET",
+      `/library/workspace/${w.ws}/document/${id}/file-words`,
+    );
+    expect(words.status).toBe(200);
   });
 
   it("lets a documents token write documents and topics", async () => {

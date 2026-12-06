@@ -31,35 +31,47 @@ export function createSelfClient(
   auth: Headers,
   internalUserId?: string,
 ): ToolClient {
+  async function jsonWithHeaders<T = unknown>(
+    path: string,
+    options?: RequestInit & { timeoutMs?: number },
+  ): Promise<{ data: T; headers: Headers }> {
+    // In-process: there is no network to time out on.
+    const { timeoutMs: _timeoutMs, ...init } = options ?? {};
+    if (!selfFetch) throw new Error("API is not ready");
+    const headers = new Headers(init.headers);
+    for (const [name, value] of auth) headers.set(name, value);
+    if (init.body != null && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+    const request = new Request(`http://localhost${path}`, {
+      ...init,
+      headers,
+    });
+    if (internalUserId) markInternalRequest(request, internalUserId);
+    const res = await selfFetch(request);
+    const text = await res.text();
+    let body: unknown = text || null;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {}
+    if (!res.ok) {
+      const detail =
+        typeof body === "object" && body !== null && "message" in body
+          ? String((body as { message: unknown }).message)
+          : `HTTP ${res.status}`;
+      throw Object.assign(new Error(`${path}: ${detail}`), {
+        status: res.status,
+      });
+    }
+    return { data: body as T, headers: res.headers };
+  }
+
   return {
     // Routes whoami to /api/user/me, which works for every credential type.
     usingApiKey: true,
     async json<T = unknown>(path: string, init?: RequestInit): Promise<T> {
-      if (!selfFetch) throw new Error("API is not ready");
-      const headers = new Headers(init?.headers);
-      for (const [name, value] of auth) headers.set(name, value);
-      if (init?.body != null && !headers.has("Content-Type")) {
-        headers.set("Content-Type", "application/json");
-      }
-      const request = new Request(`http://localhost${path}`, {
-        ...init,
-        headers,
-      });
-      if (internalUserId) markInternalRequest(request, internalUserId);
-      const res = await selfFetch(request);
-      const text = await res.text();
-      let body: unknown = text || null;
-      try {
-        body = text ? JSON.parse(text) : null;
-      } catch {}
-      if (!res.ok) {
-        const detail =
-          typeof body === "object" && body !== null && "message" in body
-            ? String((body as { message: unknown }).message)
-            : `HTTP ${res.status}`;
-        throw new Error(`${path}: ${detail}`);
-      }
-      return body as T;
+      return (await jsonWithHeaders<T>(path, init)).data;
     },
+    jsonWithHeaders,
   };
 }

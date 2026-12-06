@@ -144,4 +144,63 @@ describe("KaneoClient", () => {
       /^\/api\/task\/missing: Task not found$/,
     );
   });
+
+  describe("jsonWithHeaders, status and timeoutMs", () => {
+    const auth = () => ({
+      getAccessToken: vi.fn().mockResolvedValue("t"),
+      clearToken: vi.fn().mockResolvedValue(undefined),
+    });
+    const make = () =>
+      new KaneoClient({
+        baseUrl: "https://api.example.com",
+        auth: auth() as never,
+      });
+
+    it("returns the body with the response headers", async () => {
+      globalThis.fetch = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify([{ id: "f1" }]), {
+          status: 200,
+          headers: { "X-Next-Cursor": "abc" },
+        }),
+      ) as typeof fetch;
+      const { data, headers } = await make().jsonWithHeaders("/api/x");
+      expect(data).toEqual([{ id: "f1" }]);
+      expect(headers.get("x-next-cursor")).toBe("abc");
+    });
+
+    it("carries status and code on errors and keeps the message", async () => {
+      globalThis.fetch = vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            JSON.stringify({ message: "Changed", code: "DOCUMENT_CHANGED" }),
+            { status: 409 },
+          ),
+        ) as typeof fetch;
+      const error = await make()
+        .json("/api/doc")
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toBe(
+        "/api/doc: Changed (DOCUMENT_CHANGED)",
+      );
+      expect((error as { status: number }).status).toBe(409);
+      expect((error as { code?: string }).code).toBe("DOCUMENT_CHANGED");
+    });
+
+    it("uses timeoutMs for the request signal, 10 s by default", async () => {
+      const spy = vi.spyOn(AbortSignal, "timeout");
+      globalThis.fetch = vi
+        .fn()
+        .mockImplementation(
+          async () => new Response("{}", { status: 200 }),
+        ) as typeof fetch;
+      await make().json("/api/a");
+      await make().json("/api/b", { timeoutMs: 60_000 });
+      expect(spy.mock.calls.map(([ms]) => ms)).toEqual([10_000, 60_000]);
+      const init = (globalThis.fetch as ReturnType<typeof vi.fn>).mock
+        .calls[1][1];
+      expect(init).not.toHaveProperty("timeoutMs");
+    });
+  });
 });

@@ -8,6 +8,25 @@ export type Json =
   | Json[]
   | { [key: string]: Json };
 
+export type RequestOptions = RequestInit & {
+  /** How long the request may run. Default 10 s. */
+  timeoutMs?: number;
+};
+
+export const DEFAULT_TIMEOUT_MS = 10_000;
+
+/** A failed API call. The message is `<path>: <detail> (<code>)`. */
+export class KaneoHttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "KaneoHttpError";
+  }
+}
+
 export class KaneoClient {
   readonly baseUrl: string;
   private readonly auth: AuthService;
@@ -23,9 +42,10 @@ export class KaneoClient {
 
   private async authorizedFetch(
     path: string,
-    init?: RequestInit,
+    options?: RequestOptions,
     didRetry = false,
   ): Promise<Response> {
+    const { timeoutMs = DEFAULT_TIMEOUT_MS, ...init } = options ?? {};
     const token = await this.auth.getAccessToken();
     const headers = new Headers(init?.headers);
     headers.set("Authorization", `Bearer ${token}`);
@@ -34,7 +54,7 @@ export class KaneoClient {
     }
 
     const url = `${this.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
-    const timeoutSignal = AbortSignal.timeout(10_000);
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
     const signal = init?.signal
       ? AbortSignal.any([init.signal, timeoutSignal])
       : timeoutSignal;
@@ -44,13 +64,21 @@ export class KaneoClient {
     // instead of looping back into the interactive device flow.
     if (res.status === 401 && !didRetry && !this.auth.usingApiKey) {
       await this.auth.clearToken();
-      return this.authorizedFetch(path, init, true);
+      return this.authorizedFetch(path, options, true);
     }
 
     return res;
   }
 
-  async json<T = Json>(path: string, init?: RequestInit): Promise<T> {
+  async json<T = Json>(path: string, init?: RequestOptions): Promise<T> {
+    return (await this.jsonWithHeaders<T>(path, init)).data;
+  }
+
+  /** Like `json`, with the response headers, such as `X-Next-Cursor`. */
+  async jsonWithHeaders<T = Json>(
+    path: string,
+    init?: RequestOptions,
+  ): Promise<{ data: T; headers: Headers }> {
     const res = await this.authorizedFetch(path, init);
     const text = await res.text();
     let body: unknown = null;
@@ -80,10 +108,14 @@ export class KaneoClient {
         body !== null &&
         "code" in body &&
         typeof (body as { code: unknown }).code === "string"
-          ? ` (${(body as { code: string }).code})`
-          : "";
-      throw new Error(`${path}: ${detail}${code}`);
+          ? (body as { code: string }).code
+          : undefined;
+      throw new KaneoHttpError(
+        `${path}: ${detail}${code ? ` (${code})` : ""}`,
+        res.status,
+        code,
+      );
     }
-    return body as T;
+    return { data: body as T, headers: res.headers };
   }
 }

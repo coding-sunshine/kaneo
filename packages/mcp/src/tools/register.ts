@@ -21,7 +21,16 @@ export const AI_READER_HEADER = "x-kaneo-ai-reader";
 
 export type ToolClient = {
   readonly usingApiKey?: boolean;
-  json<T = unknown>(path: string, init?: RequestInit): Promise<T>;
+  json<T = unknown>(
+    path: string,
+    init?: RequestInit & { timeoutMs?: number },
+  ): Promise<T>;
+  // Optional so a small test double can leave it out; the real clients all
+  // have it. A tool that needs a response header must check it is there.
+  jsonWithHeaders?<T = unknown>(
+    path: string,
+    init?: RequestInit & { timeoutMs?: number },
+  ): Promise<{ data: T; headers: Headers }>;
 };
 export type ToolRegistrar = {
   registerTool(

@@ -47,10 +47,21 @@ class ApiClient {
     private token: string,
   ) {}
 
-  async json<T = unknown>(path: string, init?: RequestInit): Promise<T> {
-    const headers = new Headers(init?.headers);
+  async json<T = unknown>(
+    path: string,
+    init?: RequestInit & { timeoutMs?: number },
+  ): Promise<T> {
+    return (await this.jsonWithHeaders<T>(path, init)).data;
+  }
+
+  async jsonWithHeaders<T = unknown>(
+    path: string,
+    options?: RequestInit & { timeoutMs?: number },
+  ): Promise<{ data: T; headers: Headers }> {
+    const { timeoutMs = 10_000, ...init } = options ?? {};
+    const headers = new Headers(init.headers);
     headers.set("Authorization", `Bearer ${this.token}`);
-    if (init?.body != null && !headers.has("Content-Type")) {
+    if (init.body != null && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
 
@@ -58,9 +69,9 @@ class ApiClient {
     const res = await fetch(url, {
       ...init,
       headers,
-      signal: init?.signal
-        ? AbortSignal.any([init.signal, AbortSignal.timeout(10_000)])
-        : AbortSignal.timeout(10_000),
+      signal: init.signal
+        ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)])
+        : AbortSignal.timeout(timeoutMs),
     });
 
     const text = await res.text();
@@ -79,9 +90,18 @@ class ApiClient {
           : typeof body === "string" && body.length > 0
             ? body.slice(0, 500)
             : `HTTP ${res.status}`;
-      throw new Error(`${path}: ${detail}`);
+      throw Object.assign(new Error(`${path}: ${detail}`), {
+        status: res.status,
+        code:
+          typeof body === "object" &&
+          body !== null &&
+          "code" in body &&
+          typeof (body as { code: unknown }).code === "string"
+            ? (body as { code: string }).code
+            : undefined,
+      });
     }
-    return body as T;
+    return { data: body as T, headers: res.headers };
   }
 }
 

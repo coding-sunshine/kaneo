@@ -100,6 +100,7 @@ import {
   documentUserParam,
   documentVersionListSchema,
   documentVersionParam,
+  restoreVersionBody,
   handedOverSchema,
   handOverBody,
   idSchema,
@@ -427,6 +428,9 @@ const updateRoute = createRoute({
     200: jsonResponse("Document updated", documentSchema),
     403: noAccess,
     404: notFound,
+    409: errorResponse(
+      "DOCUMENT_CHANGED when the content changed since baseHash, COEDITING_ACTIVE when refuseWhileCoediting is set and someone edited live in the last 120 seconds",
+    ),
   },
 });
 
@@ -755,11 +759,18 @@ const restoreVersionRoute = createRoute({
   summary: "Restore version",
   description: "Replace the document's title and content with a past version.",
   middleware: [...write] as const,
-  request: { params: documentVersionParam },
+  request: {
+    params: documentVersionParam,
+    body: {
+      content: { "application/json": { schema: restoreVersionBody } },
+      required: false,
+    },
+  },
   responses: {
     200: jsonResponse("Version restored", documentSchema),
     403: noAccess,
     404: errorResponse("Version not found"),
+    409: errorResponse("The content changed since baseHash"),
   },
 });
 
@@ -1269,8 +1280,15 @@ const document = apiRouter()
   })
   .openapi(restoreVersionRoute, async (c) => {
     const { workspaceId, id, versionId } = c.req.valid("param");
+    const body = c.req.valid("json");
     return c.json(
-      await restoreVersion(workspaceId, id, c.get("userId"), versionId),
+      await restoreVersion(
+        workspaceId,
+        id,
+        c.get("userId"),
+        versionId,
+        body?.baseHash,
+      ),
       200,
     );
   })

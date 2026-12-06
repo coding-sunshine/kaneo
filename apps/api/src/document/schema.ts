@@ -150,6 +150,17 @@ export const updateDocumentBody = z.object({
     description:
       "The `contentHash` of the text this edit started from. When someone else saved the content since, the save is refused with 409 and code DOCUMENT_CHANGED. Leave it out to overwrite.",
   }),
+  refuseWhileCoediting: z.boolean().optional().openapi({
+    description:
+      "For an assistant: when someone edited this document live in the last 120 seconds, refuse the save with 409 and code COEDITING_ACTIVE before anything is written.",
+  }),
+});
+
+export const restoreVersionBody = z.object({
+  baseHash: z.string().max(128).optional().openapi({
+    description:
+      "The `contentHash` of the text the restore replaces. When the content changed since, the restore is refused with 409 and code DOCUMENT_CHANGED. Leave it out to restore anyway.",
+  }),
 });
 
 export const saveDraftBody = z.object({

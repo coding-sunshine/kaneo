@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import db from "../../database";
@@ -25,6 +25,29 @@ export function documentChanged(): never {
   });
 }
 
+// How long after the last live edit an assistant must keep its hands off.
+export const COEDITING_WINDOW_MS = 120_000;
+
+async function refuseWhileCoediting(documentId: string) {
+  const [live] = await db
+    .select({ documentId: documentCollabStateTable.documentId })
+    .from(documentCollabStateTable)
+    .where(
+      and(
+        eq(documentCollabStateTable.documentId, documentId),
+        gt(
+          documentCollabStateTable.updatedAt,
+          new Date(Date.now() - COEDITING_WINDOW_MS),
+        ),
+      ),
+    );
+  if (live)
+    throw new ApiError(409, {
+      code: "COEDITING_ACTIVE",
+      message: "Someone is editing this document right now",
+    });
+}
+
 export const isDocumentChanged = (error: unknown) =>
   error instanceof ApiError && error.code === "DOCUMENT_CHANGED";
 
@@ -42,6 +65,7 @@ export async function updateDocument(
   if (doc.isFolder && (body.content !== undefined || body.kind)) {
     throw new HTTPException(400, { message: "A folder has no text or kind" });
   }
+  if (body.refuseWhileCoediting) await refuseWhileCoediting(id);
   return writeDocument(doc, userId, body);
 }
 

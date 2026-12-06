@@ -9,6 +9,7 @@ import {
 import { fingerprint } from "../fingerprint";
 import { syncDocumentReferences } from "../../reference/sync-references";
 import { syncDocumentTaskLinks } from "../../task-document/sync-links";
+import { documentChanged } from "./update-document";
 import { assertNotSuperseded } from "./assert-not-superseded";
 import { getDocument } from "./get-document";
 import { proposeLineage } from "./lineage";
@@ -42,9 +43,12 @@ export async function restoreVersion(
   id: string,
   userId: string,
   versionId: string,
+  baseHash?: string,
 ) {
   const doc = await loadDocument(workspaceId, id, userId, { need: "edit" });
   assertNotSuperseded(doc);
+  if (baseHash !== undefined && (doc.contentHash ?? "") !== baseHash)
+    documentChanged();
   const [version] = await db
     .select({
       title: documentVersionTable.title,
