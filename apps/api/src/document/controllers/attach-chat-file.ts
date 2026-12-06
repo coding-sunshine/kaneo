@@ -10,6 +10,10 @@ import {
   putDocumentFile,
   validateTaskAssetUploadInput,
 } from "../../storage/s3";
+import {
+  Base64FileError,
+  decodeBase64File,
+} from "../../utils/decode-base64-file";
 import { documentFileContentType, fileTypeRefused } from "../file-types";
 import { type chatFileBody, MAX_CHAT_FILE_BYTES } from "../schema";
 import { assertNotSuperseded } from "./assert-not-superseded";
@@ -17,23 +21,20 @@ import { documentFileLine } from "./file-line";
 import { loadDocument } from "./load-document";
 import { writeDocument } from "./update-document";
 
-const BASE64 =
-  /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 const notConfigured = "File uploads are not configured on this instance.";
 
 function decode(contentBase64: string) {
-  // Buffer.from skips what is not base64, so a broken text would be stored
-  // as a shorter file.
-  if (!BASE64.test(contentBase64)) {
-    throw new HTTPException(400, { message: "The file is not valid base64." });
-  }
-  const bytes = Buffer.from(contentBase64, "base64");
-  if (bytes.byteLength > MAX_CHAT_FILE_BYTES) {
-    throw new HTTPException(400, {
-      message: `A file sent from a chat can be at most ${MAX_CHAT_FILE_BYTES.toLocaleString("en-US")} bytes.`,
+  try {
+    return decodeBase64File(contentBase64, {
+      maxBytes: MAX_CHAT_FILE_BYTES,
+      label: "A file sent from a chat",
     });
+  } catch (error) {
+    if (error instanceof Base64FileError) {
+      throw new HTTPException(400, { message: error.message });
+    }
+    throw error;
   }
-  return bytes;
 }
 
 /**

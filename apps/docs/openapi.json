@@ -2236,6 +2236,89 @@
           "tasks"
         ]
       },
+      "TaskAssistantFile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string",
+            "description": "Where the file is read back from. It opens for whoever can open the task."
+          },
+          "markup": {
+            "type": "string",
+            "description": "The line that embeds the file in a comment or description: an image embed for a picture, a file card otherwise."
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "mimeType",
+          "size",
+          "url",
+          "markup"
+        ]
+      },
+      "TaskAttachmentText": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "from": {
+            "type": "integer"
+          },
+          "to": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "from",
+          "to",
+          "total",
+          "truncated"
+        ]
+      },
+      "TaskAttachmentBytes": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "contentBase64": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "mimeType",
+          "size",
+          "contentBase64"
+        ]
+      },
       "Column": {
         "type": "object",
         "properties": {
@@ -24997,6 +25080,192 @@
             "$ref": "#/components/responses/ApiKeyRateLimited"
           }
         }
+      },
+      "post": {
+        "operationId": "attachTaskFileFromAssistant",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Attach a file sent by an assistant",
+        "description": "Store a file an assistant sends for a task: base64 bytes up to 700,000 bytes, or an https URL the API downloads (25,000,000 bytes, 60 seconds at most). The filename extension decides the stored type. The same idempotency key answers with the first file instead of storing twice.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "filename": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "description": "The file's name. Its extension decides the stored type; a type sent by the caller is never used."
+                  },
+                  "contentBase64": {
+                    "type": "string",
+                    "maxLength": 1000000,
+                    "description": "The file's bytes, base64 encoded. At most 700,000 bytes before encoding. Send exactly one of contentBase64 and downloadUrl."
+                  },
+                  "downloadUrl": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "format": "uri",
+                    "description": "An https URL the API downloads the file from: at most 25,000,000 bytes, 60 seconds at most. Send exactly one of contentBase64 and downloadUrl."
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "attachment",
+                      "comment"
+                    ],
+                    "default": "attachment",
+                    "description": "Where the file belongs: the task's attachments area, or a comment that quotes it."
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "A key the caller makes up once per file. A repeated call with the same key answers with the first file and stores nothing new."
+                  },
+                  "sourceClient": {
+                    "type": "string",
+                    "enum": [
+                      "claude",
+                      "chatgpt"
+                    ],
+                    "description": "The assistant that sends the file. The assistant names itself and nothing checks it."
+                  }
+                },
+                "required": [
+                  "filename",
+                  "idempotencyKey"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The stored file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskAssistantFile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid base64, an unusable download URL, or not exactly one of contentBase64 and downloadUrl",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing task:update permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is over the size limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "This kind of file cannot be attached to a task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many uploads still running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The file could not be downloaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "File uploads are not configured on this instance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The download took too long",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/task/attachments/{id}/{assetId}": {
@@ -25332,6 +25601,122 @@
           },
           "404": {
             "description": "Task not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/task/attachments/{id}/{assetId}/content": {
+      "get": {
+        "operationId": "getTaskAttachmentContent",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Read a task attachment",
+        "description": "Read one non-draft file on a task, including pictures. as=text returns 100,000 characters of the file's words, starting at textFrom. as=bytes returns the file as base64 when it is at most 700,000 bytes.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "assetId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "text",
+                "bytes"
+              ],
+              "description": "text returns a window of the file's words. bytes returns the file itself."
+            },
+            "required": true,
+            "description": "text returns a window of the file's words. bytes returns the file itself.",
+            "name": "as",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2000000,
+              "description": "Character offset when as=text. The answer holds the next 100,000 characters."
+            },
+            "required": false,
+            "description": "Character offset when as=text. The answer holds the next 100,000 characters.",
+            "name": "textFrom",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file's words, or its bytes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TaskAttachmentText"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TaskAttachmentBytes"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the project, or missing read permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task or attachment not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Attachment is too large to return as bytes",
             "content": {
               "application/json": {
                 "schema": {
@@ -43353,6 +43738,10 @@
                     "type": "string",
                     "maxLength": 128,
                     "description": "The `contentHash` of the text this edit started from. When someone else saved the content since, the save is refused with 409 and code DOCUMENT_CHANGED. Leave it out to overwrite."
+                  },
+                  "refuseWhileCoediting": {
+                    "type": "boolean",
+                    "description": "For an assistant: when someone edited this document live in the last 120 seconds, refuse the save with 409 and code COEDITING_ACTIVE before anything is written."
                   }
                 }
               }
@@ -43392,6 +43781,16 @@
           },
           "404": {
             "description": "Document not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DOCUMENT_CHANGED when the content changed since baseHash, COEDITING_ACTIVE when refuseWhileCoediting is set and someone edited live in the last 120 seconds",
             "content": {
               "application/json": {
                 "schema": {
@@ -46024,6 +46423,23 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "baseHash": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "The `contentHash` of the text the restore replaces. When the content changed since, the restore is refused with 409 and code DOCUMENT_CHANGED. Leave it out to restore anyway."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Version restored",
@@ -46057,6 +46473,16 @@
           },
           "404": {
             "description": "Version not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The content changed since baseHash",
             "content": {
               "application/json": {
                 "schema": {

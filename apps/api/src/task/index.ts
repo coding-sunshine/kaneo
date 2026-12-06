@@ -68,10 +68,15 @@ import updateTaskEstimate from "./controllers/update-task-estimate";
 import updateTaskPriority from "./controllers/update-task-priority";
 import updateTaskRecurrence from "./controllers/update-task-recurrence";
 import {
+  getTaskAttachmentContentRoute,
+  handleGetTaskAttachmentContent,
+} from "./attachment-content-routes";
+import {
   deleteTaskAttachment,
   listTaskAttachments,
 } from "./controllers/task-attachments";
 import { listArchivedTasks, unarchiveTask } from "./controllers/task-archive";
+import attachmentUploadRoutes from "./attachment-upload-routes";
 import updateTaskSnooze from "./controllers/update-task-snooze";
 import { updateTaskCycleBody } from "../cycle/schema";
 import updateTaskCycle from "./controllers/update-task-cycle";
@@ -1784,6 +1789,9 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     });
 
     return c.json(task, 200);
-  });
+  })
+  .route("/", attachmentUploadRoutes);
+
+task.openapi(getTaskAttachmentContentRoute, handleGetTaskAttachmentContent);
 
 export default task;

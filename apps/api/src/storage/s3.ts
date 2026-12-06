@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import {
   CopyObjectCommand,
@@ -792,6 +793,58 @@ export async function putDocumentFile({
     config.keyPrefix,
     `${buildDocumentFileObjectKeyPrefix(context)}/${buildObjectFileName(filename)}`,
   );
+  await getClient(config).send(
+    new PutObjectCommand({
+      Bucket: config.bucket,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+      ContentLength: body.byteLength,
+    }),
+  );
+  return key;
+}
+
+type TaskFileContext = Omit<
+  TaskImageUploadContext,
+  "filename" | "contentType"
+> & {
+  userId: string;
+  idempotencyKey: string;
+};
+
+/**
+ * The key of a file an assistant stores on a task. It comes from the caller's
+ * idempotency key, not from a random id, so a retry with the same key finds
+ * the row the first call made (`asset.object_key` is unique).
+ */
+export function taskFileObjectKey(
+  context: TaskFileContext & { filename: string },
+) {
+  const config = getStorageConfig();
+  const hash = createHash("sha256")
+    .update(`${context.userId}:${context.taskId}:${context.idempotencyKey}`)
+    .digest("hex");
+  const extension = getFileExtension(context.filename);
+  return applyKeyPrefix(
+    config.keyPrefix,
+    `${buildObjectKeyPrefix(context)}/${extension ? `${hash}.${extension}` : hash}`,
+  );
+}
+
+/** Stores bytes the API received itself as a file of a task. */
+export async function putTaskFile({
+  filename,
+  contentType,
+  body,
+  ...context
+}: TaskFileContext & {
+  filename: string;
+  contentType: string;
+  body: Uint8Array;
+}): Promise<string> {
+  const config = getStorageConfig();
+  const key = taskFileObjectKey({ filename, ...context });
   await getClient(config).send(
     new PutObjectCommand({
       Bucket: config.bucket,
