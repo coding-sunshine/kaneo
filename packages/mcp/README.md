@@ -126,6 +126,39 @@ For headless or sandboxed environments where opening a browser is impractical, s
 - Labels: `list_workspace_labels`, `create_label`, `attach_label_to_task`, `detach_label_from_task`, `delete_label`
 - Task relations: `create_task_relation`, `get_task_relations`, `delete_task_relation`
 
+More tools, one line each:
+
+- `attach_document_file`: attach a file to a page
+- `attach_task_file`: store a file (base64 or https URL) on a task or in a comment
+- `bulk_update_tasks`: apply one change to up to 100 tasks
+- `comment_on_document`: comment on a page, with mentions
+- `create_document`: create a page or folder from Markdown
+- `delegate_task_to_agent`: put a delegation card on the task; the person accepts it in the app before anything reaches the agent
+- `delete_document`: move a page to the trash
+- `delete_task_attachment`: remove an attachment from a task
+- `design_review`: ask a member to review a task's design, or approve it as the reviewer
+- `duplicate_task`: copy a task
+- `get_task_attachment`: read an attachment as text or bytes
+- `get_task_references`: list the pages and tasks that link to a task
+- `list_archived_tasks`: list archived tasks
+- `list_document_comments`: list the comments on a page
+- `list_document_versions`: list a page's saved versions
+- `list_documents`: list pages and folders, with filters and the tree
+- `list_duplicate_suggestions`: list suggested duplicates of a task
+- `list_library_files`: list the files you can open in the workspace (tickets and pages, not chat)
+- `list_task_attachments`: list a task's attachments
+- `list_task_links`: list a task's external links, such as pull requests and URLs
+- `mark_notifications`: mark notifications read or unread
+- `move_document`: move a page to another place or under another page
+- `resolve_comment_thread`: resolve or reopen a comment thread
+- `restore_document`: bring a page back from the trash, or put an older text back
+- `set_task_link`: add or remove a task link
+- `set_task_topic`: link a task to a topic, or unlink it
+- `unarchive_task`: bring an archived task back
+- `update_document`: change a page's title, icon or text (needs the baseHash from get_document; refused on a topic's pages and while someone edits live)
+- `update_task_planning`: set a task's estimate, cycle, project, milestone or snooze date
+- `watch_task`: subscribe to a task's notifications, or stop
+
 Call `list_project_columns` before setting a status: the column slugs it
 returns are the values `create_task` and `update_task_status` accept.
 Call `get_task_by_ticket_id` with a key such as `KAN-12` to retrieve one task

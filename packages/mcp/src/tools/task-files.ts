@@ -7,8 +7,9 @@ import type { ToolClient } from "./register.js";
 export const MAX_FILE_BYTES = 700_000;
 const MAX_FILE_BASE64 = Math.ceil(MAX_FILE_BYTES / 3) * 4;
 export const MAX_COMMENT_CHARS = 10_000;
-// A downloadUrl file can be 25 MB; the API allows its download 60 seconds.
-const DOWNLOAD_TIMEOUT_MS = 60_000;
+// A downloadUrl file can be 25 MB; the API allows its download 60 seconds, and
+// the client waits longer so the API's own answer arrives first.
+const DOWNLOAD_TIMEOUT_MS = 75_000;
 
 /** The shape ChatGPT fills in for a tool listed in `openai/fileParams`. */
 export const fileParamSchema = z.object({

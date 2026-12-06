@@ -1003,7 +1003,7 @@ describe("registerTools", () => {
       expect(result?.isError).toBe(false);
       expect(client.json).toHaveBeenCalledWith("/api/task/attachments/t%2F1", {
         method: "POST",
-        timeoutMs: 60_000,
+        timeoutMs: 75_000,
         body: JSON.stringify({
           filename: "Plan.pdf",
           downloadUrl: "https://files.example/a",

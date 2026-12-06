@@ -845,15 +845,24 @@ export async function putTaskFile({
 }): Promise<string> {
   const config = getStorageConfig();
   const key = taskFileObjectKey({ filename, ...context });
-  await getClient(config).send(
-    new PutObjectCommand({
-      Bucket: config.bucket,
-      Key: key,
-      Body: body,
-      ContentType: contentType,
-      ContentLength: body.byteLength,
-    }),
-  );
+  try {
+    await getClient(config).send(
+      new PutObjectCommand({
+        Bucket: config.bucket,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+        ContentLength: body.byteLength,
+        // The key holds one idempotency key's file: a second writer must not
+        // replace it.
+        IfNoneMatch: "*",
+      }),
+    );
+  } catch (error) {
+    const status = (error as { $metadata?: { httpStatusCode?: number } })
+      .$metadata?.httpStatusCode;
+    if (status !== 412) throw error;
+  }
   return key;
 }
 

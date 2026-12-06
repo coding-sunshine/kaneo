@@ -405,4 +405,22 @@ describe("API integration: a file from an assistant goes onto a ticket", () => {
     expect(response.status).toBe(413);
     expect(send()).not.toHaveBeenCalled();
   });
+
+  it("writes the object only if the key is free, and accepts one that already exists", async () => {
+    const w = await world();
+    mockAuthenticatedSession(w.owner.user);
+    send().mockRejectedValueOnce(
+      Object.assign(new Error("exists"), {
+        name: "PreconditionFailed",
+        $metadata: { httpStatusCode: 412 },
+      }),
+    );
+
+    const response = await attach(w.app, w.task.id, fileBody());
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const put = send().mock.calls[0]?.[0] as PutObjectCommand;
+    expect(put.input.IfNoneMatch).toBe("*");
+    expect(await assetRows()).toHaveLength(1);
+  });
 });
