@@ -7,6 +7,7 @@ import {
 } from "../openapi";
 import { imageUploadSchema } from "../task/response";
 import { apiBaseUrl } from "../utils/api-base-url";
+import { emptyJsonBodyAsObject } from "../utils/empty-json-body";
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
 import {
@@ -758,7 +759,7 @@ const restoreVersionRoute = createRoute({
   tags,
   summary: "Restore version",
   description: "Replace the document's title and content with a past version.",
-  middleware: [...write] as const,
+  middleware: [emptyJsonBodyAsObject, ...write] as const,
   request: {
     params: documentVersionParam,
     body: {
