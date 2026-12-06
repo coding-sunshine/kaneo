@@ -5,4 +5,6 @@ export const SERVER_INSTRUCTIONS =
   "Call get_current before you draft or save a document, so you know what is already approved on its topic. " +
   "Only a topic's current document is decided; never present a draft or a waiting proposal as decided. " +
   "Save a text with file_document, then call settle_document only after the author has answered what the draft is. " +
-  "Put a file from the conversation into a document with attach_document_file, only when the person asks for it.";
+  "Put a file from the conversation into a document with attach_document_file, only when the person asks for it. " +
+  "Attach a file from the conversation to a task with attach_task_file only when the person asks. " +
+  "To mention someone, pass their ids from list_workspace_members as mentionUserIds; a plain @name notifies nobody.";

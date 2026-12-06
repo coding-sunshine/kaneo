@@ -6,10 +6,12 @@ type RegisteredTool = {
   config: {
     title?: string;
     annotations?: Record<string, unknown>;
+    description?: string;
+    _meta?: Record<string, unknown>;
     inputSchema?: { parse: (args: unknown) => unknown };
   };
   handler: (args: Record<string, unknown>) => Promise<{
-    content: Array<{ type: string; text: string }>;
+    content: Array<{ type: string; text: string; [key: string]: unknown }>;
     isError?: boolean;
   }>;
 };
@@ -951,6 +953,249 @@ describe("registerTools", () => {
     expect(JSON.parse(result?.content[0]?.text ?? "{}")).toEqual({
       assigned: { tasks: [{ id: "task-1" }, { id: "task-2" }], total: 2 },
       toReview: { tasks: [{ id: "review-1" }], total: 1 },
+    });
+  });
+  describe("task files", () => {
+    const stored = (n: string) => ({
+      id: `asset-${n}`,
+      filename: "Plan.pdf",
+      mimeType: "application/pdf",
+      size: 12,
+      url: `https://x/asset/asset-${n}`,
+      markup: `<kaneo-attachment id="asset-${n}"></kaneo-attachment>`,
+    });
+    const setup = (impl?: (path: string) => unknown) => {
+      const { server, tools } = createServerMock();
+      const client = {
+        json: vi.fn((path: string) =>
+          Promise.resolve(impl ? impl(path) : stored("1")),
+        ),
+      };
+      registerTools(server as never, { client: client as never });
+      return { tools, client };
+    };
+    const file = {
+      download_url: "https://files.example/a",
+      file_id: "file_1",
+      mime_type: "application/pdf",
+      file_name: "Plan.pdf",
+    };
+
+    it("attach_task_file sends downloadUrl for a file param", async () => {
+      const { tools, client } = setup();
+      const tool = tools.get("attach_task_file");
+      expect(tool?.config._meta).toEqual({ "openai/fileParams": ["file"] });
+      expect(tool?.config.annotations).toEqual({
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      });
+      const result = await tool?.handler({
+        taskId: "t/1",
+        file,
+        idempotencyKey: "k1",
+        sourceClient: "chatgpt",
+      });
+      expect(result?.isError).toBe(false);
+      expect(client.json).toHaveBeenCalledWith("/api/task/attachments/t%2F1", {
+        method: "POST",
+        timeoutMs: 60_000,
+        body: JSON.stringify({
+          filename: "Plan.pdf",
+          downloadUrl: "https://files.example/a",
+          surface: "attachment",
+          idempotencyKey: "k1",
+          sourceClient: "chatgpt",
+        }),
+      });
+    });
+
+    it("attach_task_file sends contentBase64 and refuses oversize first", async () => {
+      const { tools, client } = setup();
+      const attach = (contentBase64: string) =>
+        tools.get("attach_task_file")?.handler({
+          taskId: "t1",
+          filename: "a.pdf",
+          contentBase64,
+          idempotencyKey: "k2",
+        });
+      expect((await attach("JVBERg=="))?.isError).toBe(false);
+      expect(JSON.parse(client.json.mock.calls[0]?.[1].body)).toMatchObject({
+        filename: "a.pdf",
+        contentBase64: "JVBERg==",
+        surface: "attachment",
+      });
+      const refused = await attach("A".repeat(933_340));
+      expect(refused?.isError).toBe(true);
+      expect(refused?.content[0]?.text).toContain("700,000");
+      expect(client.json).toHaveBeenCalledTimes(1);
+    });
+
+    it("attach_task_file needs exactly one of file and contentBase64", async () => {
+      const { tools, client } = setup();
+      const handler = tools.get("attach_task_file")?.handler;
+      const none = await handler?.({ taskId: "t1", idempotencyKey: "k" });
+      const both = await handler?.({
+        taskId: "t1",
+        file,
+        filename: "a.pdf",
+        contentBase64: "JVBERg==",
+        idempotencyKey: "k",
+      });
+      expect(none?.isError).toBe(true);
+      expect(both?.isError).toBe(true);
+      expect(client.json).not.toHaveBeenCalled();
+      const schema = tools.get("attach_task_file")?.config.inputSchema;
+      expect(() =>
+        schema?.parse({
+          taskId: "t1",
+          idempotencyKey: "k",
+          file: { download_url: "https://x/a" },
+        }),
+      ).toThrow();
+    });
+
+    it("create_task_comment builds mention tags and posts parentId", async () => {
+      const { tools, client } = setup();
+      const result = await tools.get("create_task_comment")?.handler({
+        taskId: "t1",
+        content: "Please look",
+        mentionUserIds: ["u1", "u2", "u1"],
+        parentId: "c0",
+      });
+      expect(result?.isError).toBe(false);
+      const body = JSON.parse(client.json.mock.calls[0]?.[1].body);
+      expect(body.content).toBe(
+        '<kaneo-mention id="u1" label=""></kaneo-mention> <kaneo-mention id="u2" label=""></kaneo-mention> Please look',
+      );
+      expect(body.parentId).toBe("c0");
+      const schema = tools.get("create_task_comment")?.config.inputSchema;
+      expect(() =>
+        schema?.parse({
+          taskId: "t1",
+          content: "x",
+          mentionUserIds: Array.from({ length: 21 }, (_, i) => `u${i}`),
+        }),
+      ).toThrow();
+      expect(tools.get("create_task_comment")?.config.description).toContain(
+        "@name",
+      );
+    });
+
+    it("create_task_comment with a file attaches first, then comments with the markup", async () => {
+      const { tools, client } = setup((path) =>
+        path.startsWith("/api/task/attachments") ? stored("9") : { id: "c1" },
+      );
+      const result = await tools.get("create_task_comment")?.handler({
+        taskId: "t1",
+        content: "See plan",
+        file,
+      });
+      expect(result?.isError).toBe(false);
+      expect(client.json.mock.calls[0]?.[0]).toBe("/api/task/attachments/t1");
+      expect(JSON.parse(client.json.mock.calls[0]?.[1].body)).toMatchObject({
+        surface: "comment",
+        downloadUrl: "https://files.example/a",
+        idempotencyKey: "comment:file_1",
+      });
+      expect(client.json.mock.calls[1]?.[0]).toBe("/api/comment/t1");
+      expect(JSON.parse(client.json.mock.calls[1]?.[1].body).content).toBe(
+        'See plan\n\n<kaneo-attachment id="asset-9"></kaneo-attachment>',
+      );
+    });
+
+    it("create_task_comment refuses long content before uploading", async () => {
+      const { tools, client } = setup();
+      const result = await tools.get("create_task_comment")?.handler({
+        taskId: "t1",
+        content: "x".repeat(9_900),
+        file,
+      });
+      expect(result?.isError).toBe(true);
+      expect(client.json).not.toHaveBeenCalled();
+    });
+
+    it("list_task_attachments reads the task's attachments", async () => {
+      const { tools, client } = setup(() => []);
+      const tool = tools.get("list_task_attachments");
+      expect(tool?.config.annotations?.readOnlyHint).toBe(true);
+      await tool?.handler({ taskId: "t/1" });
+      expect(client.json).toHaveBeenCalledWith("/api/task/attachments/t%2F1", {
+        method: "GET",
+      });
+    });
+
+    it("get_task_attachment reads text by default and sends textFrom", async () => {
+      const { tools, client } = setup(() => ({
+        text: "hi",
+        from: 5,
+        to: 7,
+        total: 7,
+        truncated: false,
+      }));
+      const tool = tools.get("get_task_attachment");
+      expect(tool?.config.annotations?.readOnlyHint).toBe(true);
+      const result = await tool?.handler({
+        taskId: "t1",
+        assetId: "a/1",
+        textFrom: 5,
+      });
+      expect(client.json).toHaveBeenCalledWith(
+        "/api/task/attachments/t1/a%2F1/content?as=text&textFrom=5",
+        { method: "GET" },
+      );
+      expect(result?.content[0]?.text).toContain('"text": "hi"');
+    });
+
+    it("get_task_attachment returns image content for a picture and a resource otherwise", async () => {
+      const bytes = (mimeType: string) => ({
+        filename: "f",
+        mimeType,
+        size: 3,
+        contentBase64: "QUJD",
+      });
+      const image = setup(() => bytes("image/png"));
+      const picture = await image.tools
+        .get("get_task_attachment")
+        ?.handler({ taskId: "t1", assetId: "a1", as: "bytes" });
+      expect(image.client.json).toHaveBeenCalledWith(
+        "/api/task/attachments/t1/a1/content?as=bytes",
+        { method: "GET" },
+      );
+      expect(picture?.content).toContainEqual({
+        type: "image",
+        data: "QUJD",
+        mimeType: "image/png",
+      });
+      const pdf = setup(() => bytes("application/pdf"));
+      const doc = await pdf.tools
+        .get("get_task_attachment")
+        ?.handler({ taskId: "t1", assetId: "a1", as: "bytes" });
+      expect(doc?.content).toContainEqual({
+        type: "resource",
+        resource: {
+          uri: "kaneo-attachment://t1/a1",
+          mimeType: "application/pdf",
+          blob: "QUJD",
+        },
+      });
+    });
+
+    it("delete_task_attachment deletes and is destructive", async () => {
+      const { tools, client } = setup(() => ({ success: true }));
+      const tool = tools.get("delete_task_attachment");
+      expect(tool?.config.annotations).toEqual({
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      });
+      await tool?.handler({ taskId: "t1", assetId: "a/1" });
+      expect(client.json).toHaveBeenCalledWith(
+        "/api/task/attachments/t1/a%2F1",
+        { method: "DELETE" },
+      );
     });
   });
 });

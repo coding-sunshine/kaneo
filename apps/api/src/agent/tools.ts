@@ -56,6 +56,18 @@ import {
 
 const MAX_RESULT_CHARS = 20_000;
 
+// Reads that return a file's bytes: the agent works with text only.
+const BYTE_READS: readonly string[] = ["get_task_attachment"];
+// The agent cannot hold a file from a conversation, so a comment of its own
+// offers no file inputs.
+const COMMENT_FILE_FIELDS = {
+  file: true,
+  fileName: true,
+  fileBase64: true,
+  fileIdempotencyKey: true,
+  sourceClient: true,
+} as const;
+
 // Reads: every tool that declares readOnlyHint. Writes are an explicit
 // allowlist; everything else (deletes, labels, time entries...) stays out.
 export const WRITE_TOOLS = [
@@ -175,8 +187,13 @@ export function buildAgentTools(
         isWrite ? !allowed.has(name) : config.annotations?.readOnlyHint !== true
       )
         return;
+      if (BYTE_READS.includes(name)) return;
+      const inputSchema =
+        name === "create_task_comment"
+          ? config.inputSchema.omit(COMMENT_FILE_FIELDS)
+          : config.inputSchema;
       const { $schema: _omit, ...parameters } = z.toJSONSchema(
-        config.inputSchema,
+        inputSchema,
       ) as Record<string, unknown>;
       definitions.push({
         type: "function",
@@ -188,7 +205,7 @@ export function buildAgentTools(
         },
       });
       handlers.set(name, callback);
-      schemas.set(name, config.inputSchema);
+      schemas.set(name, inputSchema);
     },
   };
   registerTools(collector, { client });

@@ -49,6 +49,7 @@ describe("buildAgentTools", () => {
       "update_task_status",
       "list_task_comments",
       "create_task_comment",
+      "list_task_attachments",
       "list_workspace_labels",
       "get_task_relations",
       "list_workspace_members",
@@ -68,6 +69,24 @@ describe("buildAgentTools", () => {
       "get_document",
       "list_work_projects",
     ]);
+  });
+
+  it("keeps byte reads and comment file inputs away from the agent", () => {
+    expect(names).not.toContain("get_task_attachment");
+    expect(names).not.toContain("attach_task_file");
+    expect(names).not.toContain("delete_task_attachment");
+    const comment = tools.definitions.find(
+      (tool) => tool.function.name === "create_task_comment",
+    );
+    const properties = Object.keys(
+      (comment?.function.parameters.properties ?? {}) as object,
+    );
+    expect(properties).toEqual(
+      expect.arrayContaining(["taskId", "content", "mentionUserIds"]),
+    );
+    for (const field of ["file", "fileName", "fileBase64"]) {
+      expect(properties).not.toContain(field);
+    }
   });
 
   it("validates arguments and reports unknown tools as errors", async () => {

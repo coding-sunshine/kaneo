@@ -8,6 +8,16 @@ import { buildFullTaskUpdateBody } from "../kaneo/task-helpers.js";
 import { errorResult, textResult } from "../utils/mcp-result.js";
 import { getCurrentUser } from "./get-current-user.js";
 import { readOn } from "./read-on.js";
+import {
+  attachmentBytesResult,
+  attachTaskFile,
+  checkCommentFile,
+  FILE_PARAMS_META,
+  fileParamSchema,
+  MAX_COMMENT_CHARS,
+  mentionTags,
+  sourceClientSchema,
+} from "./task-files.js";
 
 export { SERVER_INSTRUCTIONS } from "./instructions.js";
 
@@ -603,18 +613,197 @@ export function registerTools(
         idempotentHint: false,
         openWorldHint: false,
       },
-      description: "Add a comment to a task.",
+      _meta: FILE_PARAMS_META,
+      description:
+        "Add a comment to a task, or a reply when parentId is set. To notify people, pass their ids from list_workspace_members as mentionUserIds: a plain @name in the text notifies nobody. To add one file, send file (or fileName with fileBase64, at most 700,000 bytes before encoding): it is stored on the task and linked in the comment. A file needs task update access.",
       inputSchema: z.object({
         taskId: nonEmptyString,
         content: nonEmptyString,
+        parentId: optionalNonEmptyString.describe(
+          "The id of the comment to reply to",
+        ),
+        mentionUserIds: z
+          .array(nonEmptyString.regex(/^[\w-]+$/))
+          .max(20)
+          .optional()
+          .describe("User ids to notify, from list_workspace_members"),
+        file: fileParamSchema.optional(),
+        fileName: nonEmptyString.max(255).optional(),
+        fileBase64: z.string().optional(),
+        fileIdempotencyKey: nonEmptyString.max(200).optional(),
+        sourceClient: sourceClientSchema,
+      }),
+    },
+    async (args) =>
+      run(async () => {
+        const tags = mentionTags(args.mentionUserIds);
+        let content = tags ? `${tags} ${args.content}` : args.content;
+        if (args.file || args.fileBase64 !== undefined) {
+          const source = {
+            file: args.file,
+            filename: args.fileName,
+            contentBase64: args.fileBase64,
+          };
+          checkCommentFile(source);
+          // Room for the file's own line, which the API makes after the upload.
+          if (content.length > MAX_COMMENT_CHARS - 600) {
+            throw new Error(
+              `The comment is too long to hold a file line: keep it under ${MAX_COMMENT_CHARS - 600} characters. Nothing was stored.`,
+            );
+          }
+          const idempotencyKey =
+            args.fileIdempotencyKey ??
+            (args.file ? `comment:${args.file.file_id}` : undefined);
+          if (!idempotencyKey) {
+            throw new Error(
+              "Send fileIdempotencyKey with fileBase64. Nothing was stored.",
+            );
+          }
+          const stored = await attachTaskFile(client, {
+            ...source,
+            taskId: args.taskId,
+            surface: "comment",
+            idempotencyKey,
+            sourceClient: args.sourceClient,
+          });
+          content = `${content}\n\n${stored.markup}`;
+        }
+        if (content.length > MAX_COMMENT_CHARS) {
+          throw new Error(
+            `The comment is over ${MAX_COMMENT_CHARS.toLocaleString("en-US")} characters.`,
+          );
+        }
+        return client.json(`/api/comment/${encodeURIComponent(args.taskId)}`, {
+          method: "POST",
+          body: JSON.stringify({ content, parentId: args.parentId }),
+        });
+      }),
+  );
+
+  registerTool(
+    "attach_task_file",
+    {
+      title: "Attach file to task",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      _meta: FILE_PARAMS_META,
+      description:
+        "Put a file from this conversation into a task's attachments, when the person asks for it. Needs task update access. Send file when the client gives you a file; otherwise send filename and contentBase64 (at most 700,000 bytes before encoding). Send exactly one of the two. The name's extension decides the type: PDF, Office and OpenDocument files, plain text, Markdown, CSV and pictures are taken. A repeated call with the same idempotencyKey stores nothing new. When the instance has no file storage, nothing is stored and the error says so: tell the person.",
+      inputSchema: z.object({
+        taskId: nonEmptyString.describe("The task's id"),
+        file: fileParamSchema.optional(),
+        filename: nonEmptyString
+          .max(255)
+          .optional()
+          .describe("The file's name, with its extension"),
+        contentBase64: z
+          .string()
+          .optional()
+          .describe("The file's bytes, base64 encoded"),
+        idempotencyKey: nonEmptyString
+          .max(200)
+          .describe("Make one up per file; reuse it when you retry"),
+        sourceClient: sourceClientSchema,
+      }),
+    },
+    async (args) =>
+      run(() => attachTaskFile(client, { ...args, surface: "attachment" })),
+  );
+
+  registerTool(
+    "list_task_attachments",
+    {
+      title: "List task attachments",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "List the files attached to a task. Pictures inside the description or comments are not listed.",
+      inputSchema: z.object({ taskId: nonEmptyString }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(
+          `/api/task/attachments/${encodeURIComponent(args.taskId)}`,
+          { method: "GET" },
+        ),
+      ),
+  );
+
+  registerTool(
+    "get_task_attachment",
+    {
+      title: "Read task attachment",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "Read a file attached to a task, with the assetId from list_task_attachments. By default you get its words, 100,000 characters at a time: when truncated is true, call again with textFrom set to the answer's to. With as=bytes you get the file itself, only when it is at most 700,000 bytes: pictures come back as images, other files as an embedded resource.",
+      inputSchema: z.object({
+        taskId: nonEmptyString,
+        assetId: nonEmptyString,
+        as: z.enum(["text", "bytes"]).optional().describe("Default: text"),
+        textFrom: z
+          .number()
+          .int()
+          .min(0)
+          .max(2_000_000)
+          .optional()
+          .describe("Character offset for as=text"),
+      }),
+    },
+    async (args) => {
+      const base = `/api/task/attachments/${encodeURIComponent(args.taskId)}/${encodeURIComponent(args.assetId)}/content`;
+      const query = new URLSearchParams({ as: args.as ?? "text" });
+      if (args.textFrom !== undefined && args.as !== "bytes") {
+        query.set("textFrom", String(args.textFrom));
+      }
+      try {
+        const data = await client.json<never>(`${base}?${query}`, {
+          method: "GET",
+        });
+        return args.as === "bytes"
+          ? attachmentBytesResult(args.taskId, args.assetId, data)
+          : textResult(data);
+      } catch (e) {
+        return errorResult(e instanceof Error ? e.message : String(e));
+      }
+    },
+  );
+
+  registerTool(
+    "delete_task_attachment",
+    {
+      title: "Delete task attachment",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "Delete a file from a task's attachments, with the assetId from list_task_attachments. Needs task update access. A comment that already shows the file keeps its file line; only the stored file goes.",
+      inputSchema: z.object({
+        taskId: nonEmptyString,
+        assetId: nonEmptyString,
       }),
     },
     async (args) =>
       run(() =>
-        client.json(`/api/comment/${encodeURIComponent(args.taskId)}`, {
-          method: "POST",
-          body: JSON.stringify({ content: args.content }),
-        }),
+        client.json(
+          `/api/task/attachments/${encodeURIComponent(args.taskId)}/${encodeURIComponent(args.assetId)}`,
+          { method: "DELETE" },
+        ),
       ),
   );
 
