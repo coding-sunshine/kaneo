@@ -161,6 +161,10 @@ export const restoreVersionBody = z.object({
     description:
       "The `contentHash` of the text the restore replaces. When the content changed since, the restore is refused with 409 and code DOCUMENT_CHANGED. Leave it out to restore anyway.",
   }),
+  refuseWhileCoediting: z.boolean().optional().openapi({
+    description:
+      "For an assistant: when someone edited this document live in the last 120 seconds, refuse the restore with 409 and code COEDITING_ACTIVE before anything is written.",
+  }),
 });
 
 export const saveDraftBody = z.object({

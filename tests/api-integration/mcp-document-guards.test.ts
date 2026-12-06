@@ -138,4 +138,21 @@ describe("API integration: restore with baseHash", () => {
     expect(res.status).toBe(200);
     expect(await stored(id)).toBe("<p>one</p>");
   });
+
+  it("refuses with COEDITING_ACTIVE when refuseWhileCoediting is set and someone edits live", async () => {
+    const { id, call, restore, two } = await withHistory();
+    await collabTouchedAt(id, new Date(Date.now() - 10_000));
+    const res = await call(
+      restore,
+      json("POST", {
+        baseHash: two.contentHash,
+        refuseWhileCoediting: true,
+      }),
+    );
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { code: string }).code).toBe(
+      "COEDITING_ACTIVE",
+    );
+    expect(await stored(id)).toBe("<p>two</p>");
+  });
 });

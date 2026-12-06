@@ -1703,7 +1703,7 @@ describe("registerTools", () => {
     });
 
     it("restore_document restores from trash, or a version with baseHash", async () => {
-      const { tools, client } = setup();
+      const { tools, client } = setup(() => doc());
       const tool = tools.get("restore_document");
       await tool?.handler({ workspaceId: "ws1", documentId: "d1" });
       await tool?.handler({
@@ -1714,9 +1714,9 @@ describe("registerTools", () => {
       });
       expect(calls(client)).toEqual([
         `POST ${base}/d1/restore`,
+        `GET ${base}/d1`,
         `POST ${base}/d1/versions/v1/restore`,
       ]);
-      expect(bodyOf(client, 1)).toEqual({ baseHash: "h1" });
       client.json.mockClear();
       const result = await tool?.handler({
         workspaceId: "ws1",
@@ -1725,6 +1725,61 @@ describe("registerTools", () => {
       });
       expect(result?.isError).toBe(true);
       expect(client.json).not.toHaveBeenCalled();
+    });
+
+    it("restore_document with versionId refuses current and in_review documents with no POST sent", async () => {
+      for (const d of [
+        doc({ status: "current", topicId: "tp" }),
+        doc({ status: "in_review", topicId: "tp" }),
+      ]) {
+        const { tools, client } = setup(() => d);
+        const result = await tools.get("restore_document")?.handler({
+          workspaceId: "ws1",
+          documentId: "d1",
+          versionId: "v1",
+          baseHash: "h1",
+        });
+        expect(result?.isError).toBe(true);
+        expect(calls(client)).toEqual([`GET ${base}/d1`]);
+      }
+    });
+
+    it("restore_document version restore sends refuseWhileCoediting", async () => {
+      const { tools, client } = setup(() => doc());
+      await tools.get("restore_document")?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        versionId: "v1",
+        baseHash: "h1",
+      });
+      expect(calls(client)).toEqual([
+        `GET ${base}/d1`,
+        `POST ${base}/d1/versions/v1/restore`,
+      ]);
+      expect(bodyOf(client, 1)).toEqual({
+        baseHash: "h1",
+        refuseWhileCoediting: true,
+      });
+    });
+
+    it("move_document by parent refuses current documents", async () => {
+      const { tools, client } = setup(() =>
+        doc({ status: "current", topicId: "tp" }),
+      );
+      const result = await tools.get("move_document")?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        parentDocumentId: "p1",
+      });
+      expect(result?.isError).toBe(true);
+      expect(calls(client)).toEqual([`GET ${base}/d1`]);
+    });
+
+    it("restore_document and bulk_update_tasks are marked destructive", () => {
+      const { tools } = setup();
+      for (const n of ["restore_document", "bulk_update_tasks"]) {
+        expect(tools.get(n)?.config.annotations?.destructiveHint).toBe(true);
+      }
     });
 
     it("list_document_versions and list_document_comments are reads", async () => {

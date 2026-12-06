@@ -770,7 +770,9 @@ const restoreVersionRoute = createRoute({
     200: jsonResponse("Version restored", documentSchema),
     403: noAccess,
     404: errorResponse("Version not found"),
-    409: errorResponse("The content changed since baseHash"),
+    409: errorResponse(
+      "The content changed since baseHash, or someone is editing live and refuseWhileCoediting is set",
+    ),
   },
 });
 
@@ -1288,6 +1290,7 @@ const document = apiRouter()
         c.get("userId"),
         versionId,
         body?.baseHash,
+        body?.refuseWhileCoediting,
       ),
       200,
     );

@@ -28,7 +28,7 @@ export function documentChanged(): never {
 // How long after the last live edit an assistant must keep its hands off.
 export const COEDITING_WINDOW_MS = 120_000;
 
-async function refuseWhileCoediting(documentId: string) {
+export async function refuseWhileCoediting(documentId: string) {
   const [live] = await db
     .select({ documentId: documentCollabStateTable.documentId })
     .from(documentCollabStateTable)

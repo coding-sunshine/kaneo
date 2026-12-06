@@ -2007,7 +2007,7 @@ export function registerTools(
       title: "Update many tasks",
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: false,
         openWorldHint: false,
       },
@@ -2283,6 +2283,7 @@ export function registerTools(
   };
   type DocumentHead = {
     status: string;
+    topicId?: string | null;
     isFolder: boolean;
     content: string;
     contentHash: string;
@@ -2511,9 +2512,9 @@ export function registerTools(
         }
         const path = docPath(args.workspaceId, args.documentId);
         const head = await client.json<DocumentHead>(path, { method: "GET" });
-        if (head.status === "in_review") {
+        if (head.status === "in_review" || head.status === "current") {
           throw new Error(
-            "This document waits for a decision on a topic: a move would unfile it. Nothing was moved.",
+            "This document is on a topic: a move would unfile it. Nothing was moved.",
           );
         }
         if (byParent) {
@@ -2567,7 +2568,7 @@ export function registerTools(
       title: "Restore document",
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: false,
         openWorldHint: false,
       },
@@ -2581,7 +2582,7 @@ export function registerTools(
       }),
     },
     async (args) =>
-      run(() => {
+      run(async () => {
         const path = docPath(args.workspaceId, args.documentId);
         if (args.versionId === undefined) {
           return client.json(`${path}/restore`, { method: "POST" });
@@ -2591,9 +2592,21 @@ export function registerTools(
             "Send baseHash, the contentHash from get_document, with versionId. Nothing was restored.",
           );
         }
+        const head = await client.json<DocumentHead>(path, { method: "GET" });
+        if (head.status !== "draft" || head.topicId) {
+          throw new Error(
+            "This document is on a topic or superseded. Do not restore its text: save a revision with file_document. Nothing was restored.",
+          );
+        }
         return client.json(
           `${path}/versions/${encodeURIComponent(args.versionId)}/restore`,
-          { method: "POST", body: JSON.stringify({ baseHash: args.baseHash }) },
+          {
+            method: "POST",
+            body: JSON.stringify({
+              baseHash: args.baseHash,
+              refuseWhileCoediting: true,
+            }),
+          },
         );
       }),
   );
