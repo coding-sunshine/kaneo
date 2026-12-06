@@ -23,10 +23,14 @@ import {
   applyThreadOverrides,
   defaultThreadSubscribers,
 } from "../thread-subscribers";
+import { usersWhoCanOpenTask } from "../mention-access";
 import { upsertThreadSubscription } from "./set-thread-subscription";
 
-async function fillMentionLabels(content: string) {
-  const mentionedIds = parseMentionIds(content);
+async function fillMentionLabels(taskId: string, content: string) {
+  const mentionedIds = await usersWhoCanOpenTask(
+    taskId,
+    parseMentionIds(content),
+  );
   if (!mentionedIds.length) return content;
 
   const users = await db
@@ -122,7 +126,7 @@ async function createComment(
   parentId?: string,
 ) {
   const parent = parentId ? await threadRoot(taskId, parentId) : null;
-  const labeledContent = await fillMentionLabels(content);
+  const labeledContent = await fillMentionLabels(taskId, content);
 
   const [activity] = await db
     .insert(activityTable)
@@ -183,12 +187,15 @@ async function createComment(
   // Ignore ids with no user (stale or forged markup); both notifications and
   // thread subscriptions reference the user table.
   const mentionedIds = mentioned.length
-    ? (
-        await db
-          .select({ id: userTable.id })
-          .from(userTable)
-          .where(inArray(userTable.id, mentioned))
-      ).map((row) => row.id)
+    ? await usersWhoCanOpenTask(
+        taskId,
+        (
+          await db
+            .select({ id: userTable.id })
+            .from(userTable)
+            .where(inArray(userTable.id, mentioned))
+        ).map((row) => row.id),
+      )
     : [];
   for (const mentionedId of mentionedIds) {
     await createNotification({
