@@ -1,7 +1,8 @@
 import { and, asc, eq, not, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { assetTable } from "../../database/schema";
+import { assetTable, taskTable } from "../../database/schema";
+import { publishEvent } from "../../events";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
 
 /** Files shown in a task's attachments area: every non-image file, plus anything uploaded there directly. */
@@ -29,7 +30,7 @@ export async function listTaskAttachments(taskId: string) {
 }
 
 export async function deleteTaskAttachment(taskId: string, assetId: string) {
-  return db.transaction(async (tx) => {
+  const deleted = await db.transaction(async (tx) => {
     const [asset] = await tx
       .delete(assetTable)
       .where(
@@ -46,4 +47,13 @@ export async function deleteTaskAttachment(taskId: string, assetId: string) {
     await queueStorageCleanup(tx, [asset.objectKey]);
     return { id: asset.id };
   });
+  const [task] = await db
+    .select({ projectId: taskTable.projectId })
+    .from(taskTable)
+    .where(eq(taskTable.id, taskId))
+    .limit(1);
+  if (task) {
+    await publishEvent("task.updated", { taskId, projectId: task.projectId });
+  }
+  return deleted;
 }
