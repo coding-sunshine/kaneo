@@ -51,7 +51,13 @@ const fileLibrary = apiRouter().openapi(listFilesRoute, async (c) => {
     q,
     cursor,
     apiBaseUrl(c.req.url),
-    { source, images: images === "true" },
+    {
+      source,
+      images: images === "true",
+      skipChat: Boolean(
+        (c.get("session") as { mcpScope?: string | null } | null)?.mcpScope,
+      ),
+    },
   );
   return c.json(
     files,

@@ -3,6 +3,11 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { auth } from "../../apps/api/src/auth";
 import db, { schema } from "../../apps/api/src/database";
+import {
+  chatChannelTable,
+  chatMessageFileTable,
+  chatMessageTable,
+} from "../../apps/api/src/database/schema";
 import { createApp } from "../../apps/api/src/index";
 import {
   createAuthorizationRequest,
@@ -333,6 +338,43 @@ describe("MCP token scope", () => {
         status: (await send(w, w.docs, "GET", path)).status,
       }).toEqual({ path, status: 200 });
     }
+  });
+
+  it("never lists chat files to a documents token", async () => {
+    const w = await world();
+    const [channel] = await db
+      .insert(chatChannelTable)
+      .values({ workspaceId: w.ws, name: "general", createdBy: w.user.userId })
+      .returning();
+    const [message] = await db
+      .insert(chatMessageTable)
+      .values({ channelId: channel.id, userId: w.user.userId, body: "file" })
+      .returning();
+    await db.insert(chatMessageFileTable).values({
+      workspaceId: w.ws,
+      channelId: channel.id,
+      messageId: message.id,
+      objectKey: "chat/secret.pdf",
+      filename: "secret-chat.pdf",
+      mimeType: "application/pdf",
+      size: 10,
+      uploadedBy: w.user.userId,
+    });
+    const names = async (who: Token, query = "") => {
+      const res = await send(
+        w,
+        who,
+        "GET",
+        `/file-library/workspace/${w.ws}/files${query}`,
+      );
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { filename: string }[]).map(
+        (file) => file.filename,
+      );
+    };
+    expect(await names(w.full)).toContain("secret-chat.pdf");
+    expect(await names(w.docs)).not.toContain("secret-chat.pdf");
+    expect(await names(w.docs, "?source=chat")).toEqual([]);
   });
 
   it("lets a documents token read the words of a Library file", async () => {

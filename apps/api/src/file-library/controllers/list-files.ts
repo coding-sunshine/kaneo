@@ -56,7 +56,12 @@ export async function listFiles(
   apiBaseUrl: string,
   // `source` keeps one kind and skips the other two queries. `images` adds
   // the pictures pasted into a ticket's text, under the same team rule.
-  only: { source?: "ticket" | "document" | "chat"; images?: boolean } = {},
+  only: {
+    source?: "ticket" | "document" | "chat";
+    images?: boolean;
+    // A documents-only assistant session never sees files sent in chat.
+    skipChat?: boolean;
+  } = {},
 ) {
   const after = cursor ? decodeCursor(cursor) : null;
   const olderThanCursor = (created: PgColumn, id: PgColumn) => {
@@ -76,7 +81,8 @@ export async function listFiles(
   const guest = await isWorkspaceGuest(workspaceId, userId);
 
   const wants = (kind: "ticket" | "document" | "chat") =>
-    !only.source || only.source === kind;
+    !(kind === "chat" && only.skipChat) &&
+    (!only.source || only.source === kind);
 
   const tickets = !wants("ticket")
     ? []
