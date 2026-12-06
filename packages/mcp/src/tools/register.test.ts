@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { registerTools } from "./register.js";
+import { registerTools, SERVER_INSTRUCTIONS } from "./register.js";
+
+const initOf = (call: unknown[] | undefined): RequestInit =>
+  (call?.[1] ?? {}) as RequestInit;
 
 type RegisteredTool = {
   name: string;
@@ -1195,6 +1198,618 @@ describe("registerTools", () => {
       expect(client.json).toHaveBeenCalledWith(
         "/api/task/attachments/t1/a%2F1",
         { method: "DELETE" },
+      );
+    });
+  });
+
+  describe("task planning and comment tools", () => {
+    const setup = (impl?: (path: string, init?: RequestInit) => unknown) => {
+      const { server, tools } = createServerMock();
+      const client = {
+        json: vi.fn((path: string, init?: RequestInit) =>
+          Promise.resolve(impl ? impl(path, init) : { ok: true }),
+        ),
+      };
+      registerTools(server as never, { client: client as never });
+      return { tools, client };
+    };
+    const calls = (client: { json: { mock: { calls: unknown[][] } } }) =>
+      client.json.mock.calls.map(
+        (c) => `${(c[1] as RequestInit | undefined)?.method ?? "GET"} ${c[0]}`,
+      );
+    const bodyOf = (
+      client: { json: { mock: { calls: unknown[][] } } },
+      i = 0,
+    ) => JSON.parse((initOf(client.json.mock.calls[i]).body ?? "{}") as string);
+
+    it("update_task_planning calls only the routes of the fields given", async () => {
+      const { tools, client } = setup();
+      await tools.get("update_task_planning")?.handler({
+        taskId: "t1",
+        estimate: 3,
+        snoozedUntil: null,
+      });
+      expect(calls(client)).toEqual([
+        "PUT /api/task/estimate/t1",
+        "PUT /api/task/snooze/t1",
+      ]);
+      expect(bodyOf(client, 0)).toEqual({ estimate: 3 });
+      expect(bodyOf(client, 1)).toEqual({ snoozedUntil: null });
+    });
+
+    it("update_task_planning maps cycle and project with milestone, and refuses nothing-to-do", async () => {
+      const { tools, client } = setup();
+      await tools.get("update_task_planning")?.handler({
+        taskId: "t1",
+        cycleId: "c1",
+        workProjectId: "w1",
+        milestoneId: "m1",
+      });
+      expect(calls(client)).toEqual([
+        "PUT /api/task/cycle/t1",
+        "PUT /api/task/work-project/t1",
+      ]);
+      expect(bodyOf(client, 1)).toEqual({
+        workProjectId: "w1",
+        workProjectMilestoneId: "m1",
+      });
+      client.json.mockClear();
+      for (const args of [
+        { taskId: "t1" },
+        { taskId: "t1", milestoneId: "m1" },
+      ]) {
+        const result = await tools.get("update_task_planning")?.handler(args);
+        expect(result?.isError).toBe(true);
+      }
+      expect(client.json).not.toHaveBeenCalled();
+    });
+
+    it("watch_task subscribes and unsubscribes", async () => {
+      const { tools, client } = setup();
+      await tools.get("watch_task")?.handler({ taskId: "t1", watching: true });
+      await tools.get("watch_task")?.handler({ taskId: "t1", watching: false });
+      expect(calls(client)).toEqual([
+        "POST /api/task/t1/subscription",
+        "DELETE /api/task/t1/subscription",
+      ]);
+    });
+
+    it("list_archived_tasks and unarchive_task use the archive routes", async () => {
+      const { tools, client } = setup();
+      expect(
+        tools.get("list_archived_tasks")?.config.annotations?.readOnlyHint,
+      ).toBe(true);
+      await tools.get("list_archived_tasks")?.handler({ projectId: "p1" });
+      await tools.get("unarchive_task")?.handler({ taskId: "t1" });
+      expect(calls(client)).toEqual([
+        "GET /api/task/archived/p1",
+        "PUT /api/task/unarchive/t1",
+      ]);
+    });
+
+    it("bulk_update_tasks patches /bulk and has no delete operation", async () => {
+      const { tools, client } = setup();
+      const tool = tools.get("bulk_update_tasks");
+      await tool?.handler({
+        taskIds: ["a", "b"],
+        operation: "updateStatus",
+        value: "done",
+      });
+      expect(calls(client)).toEqual(["PATCH /api/task/bulk"]);
+      expect(bodyOf(client)).toEqual({
+        taskIds: ["a", "b"],
+        operation: "updateStatus",
+        value: "done",
+      });
+      client.json.mockClear();
+      const result = await tool?.handler({
+        taskIds: ["a"],
+        operation: "delete",
+      });
+      expect(result?.isError).toBe(true);
+      expect(client.json).not.toHaveBeenCalled();
+      expect(() =>
+        tool?.config.inputSchema?.parse({
+          taskIds: Array.from({ length: 101 }, (_, i) => `t${i}`),
+          operation: "updateStatus",
+          value: "done",
+        }),
+      ).toThrow();
+    });
+
+    it("resolve_comment_thread posts resolve or unresolve", async () => {
+      const { tools, client } = setup();
+      await tools
+        .get("resolve_comment_thread")
+        ?.handler({ commentId: "c1", resolved: true });
+      await tools
+        .get("resolve_comment_thread")
+        ?.handler({ commentId: "c1", resolved: false });
+      expect(calls(client)).toEqual([
+        "POST /api/activity/comment/resolve",
+        "POST /api/activity/comment/unresolve",
+      ]);
+      expect(bodyOf(client)).toEqual({ activityId: "c1" });
+    });
+
+    it("mark_notifications marks ids, marks all read, and refuses the rest", async () => {
+      const { tools, client } = setup();
+      const tool = tools.get("mark_notifications");
+      await tool?.handler({ ids: ["n1", "n2"], read: false });
+      await tool?.handler({ all: true, read: true });
+      expect(calls(client)).toEqual([
+        "PATCH /api/notification/n1/unread",
+        "PATCH /api/notification/n2/unread",
+        "PATCH /api/notification/read-all",
+      ]);
+      client.json.mockClear();
+      for (const args of [
+        { read: true },
+        { ids: ["n1"], all: true, read: true },
+        { all: true, read: false },
+      ]) {
+        expect((await tool?.handler(args))?.isError).toBe(true);
+      }
+      expect(client.json).not.toHaveBeenCalled();
+    });
+
+    it("get_task_references and list_duplicate_suggestions are reads", async () => {
+      const { tools, client } = setup();
+      for (const name of [
+        "get_task_references",
+        "list_duplicate_suggestions",
+      ]) {
+        expect(tools.get(name)?.config.annotations?.readOnlyHint).toBe(true);
+        await tools.get(name)?.handler({ taskId: "t/1" });
+      }
+      expect(calls(client)).toEqual([
+        "GET /api/reference/task/t%2F1",
+        "GET /api/duplicate-suggestion/task/t%2F1",
+      ]);
+    });
+
+    it("list_task_links reads and set_task_link adds or removes one link", async () => {
+      const { tools, client } = setup();
+      await tools.get("list_task_links")?.handler({ taskId: "t1" });
+      await tools
+        .get("set_task_link")
+        ?.handler({ taskId: "t1", url: "https://x.test/a", title: "A" });
+      await tools.get("set_task_link")?.handler({ taskId: "t1", remove: "l1" });
+      expect(calls(client)).toEqual([
+        "GET /api/external-link/task/t1",
+        "POST /api/external-link/task/t1",
+        "DELETE /api/external-link/task/t1/l1",
+      ]);
+      expect(bodyOf(client, 1)).toEqual({
+        url: "https://x.test/a",
+        title: "A",
+      });
+      client.json.mockClear();
+      for (const args of [
+        { taskId: "t1" },
+        { taskId: "t1", url: "https://x.test", remove: "l1" },
+      ]) {
+        expect((await tools.get("set_task_link")?.handler(args))?.isError).toBe(
+          true,
+        );
+      }
+      expect(client.json).not.toHaveBeenCalled();
+    });
+
+    it("design_review requests with a reviewer or approves", async () => {
+      const { tools, client } = setup();
+      const tool = tools.get("design_review");
+      await tool?.handler({
+        taskId: "t1",
+        action: "request",
+        reviewerId: "u2",
+      });
+      await tool?.handler({ taskId: "t1", action: "approve" });
+      expect(calls(client)).toEqual([
+        "POST /api/design-review/task/t1",
+        "POST /api/design-review/task/t1/approve",
+      ]);
+      expect(bodyOf(client, 0)).toEqual({ reviewerId: "u2" });
+      client.json.mockClear();
+      expect(
+        (await tool?.handler({ taskId: "t1", action: "request" }))?.isError,
+      ).toBe(true);
+      expect(client.json).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("document and library tools", () => {
+    type Doc = Record<string, unknown>;
+    const doc = (extra: Doc = {}): Doc => ({
+      id: "d1",
+      title: "Plan",
+      status: "draft",
+      topicId: null,
+      isFolder: false,
+      content: "Old text",
+      contentHash: "h1",
+      ...extra,
+    });
+    const setup = (
+      impl?: (path: string, init?: RequestInit) => unknown,
+      headers?: Record<string, string>,
+    ) => {
+      const { server, tools } = createServerMock();
+      const respond = (path: string, init?: RequestInit) =>
+        impl ? impl(path, init) : { ok: true };
+      const client = {
+        json: vi.fn((path: string, init?: RequestInit) =>
+          Promise.resolve(respond(path, init)),
+        ),
+        jsonWithHeaders: vi.fn((path: string, init?: RequestInit) =>
+          Promise.resolve({
+            data: respond(path, init),
+            headers: new Headers(headers),
+          }),
+        ),
+      };
+      registerTools(server as never, { client: client as never });
+      return { tools, client };
+    };
+    const calls = (client: { json: { mock: { calls: unknown[][] } } }) =>
+      client.json.mock.calls.map(
+        (c) => `${(c[1] as RequestInit | undefined)?.method ?? "GET"} ${c[0]}`,
+      );
+    const bodyOf = (
+      client: { json: { mock: { calls: unknown[][] } } },
+      i: number,
+    ) => JSON.parse((initOf(client.json.mock.calls[i]).body ?? "{}") as string);
+    const base = "/api/document/workspace/ws1";
+
+    it("list_documents builds the query, slices to limit, and reads the tree", async () => {
+      const { tools, client } = setup(() =>
+        Array.from({ length: 5 }, (_, i) => ({ id: `d${i}` })),
+      );
+      const tool = tools.get("list_documents");
+      expect(tool?.config.annotations?.readOnlyHint).toBe(true);
+      const result = await tool?.handler({
+        workspaceId: "ws1",
+        filter: "mine",
+        parentDocumentId: "root",
+        limit: 2,
+      });
+      expect(client.json).toHaveBeenCalledWith(
+        `${base}?filter=mine&parentDocumentId=root`,
+        { method: "GET" },
+      );
+      const out = JSON.parse(result?.content[0]?.text ?? "{}");
+      expect(out.items).toHaveLength(2);
+      expect(out).toMatchObject({ total: 5, truncated: true });
+      client.json.mockClear();
+      await tool?.handler({ workspaceId: "ws1", view: "tree" });
+      expect(calls(client)).toEqual([`GET ${base}/tree`]);
+    });
+
+    it("get_document file words reads the Library words route", async () => {
+      const { tools, client } = setup((path) =>
+        path.includes("/file-words") ? { text: "words" } : doc(),
+      );
+      await tools.get("get_document")?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        includeFileWords: true,
+      });
+      expect(calls(client)).toEqual([
+        `GET ${base}/d1`,
+        "GET /api/library/workspace/ws1/document/d1/file-words",
+      ]);
+      client.json.mockClear();
+      await tools
+        .get("get_document")
+        ?.handler({ workspaceId: "ws1", documentId: "d1" });
+      expect(calls(client)).toEqual([`GET ${base}/d1`]);
+    });
+
+    it("create_document posts a page with no kind or access, and refuses a folder with text", async () => {
+      const { tools, client } = setup();
+      const tool = tools.get("create_document");
+      await tool?.handler({
+        workspaceId: "ws1",
+        title: "Notes",
+        markdown: "# Hi",
+        private: true,
+      });
+      expect(calls(client)).toEqual(["POST /api/document"]);
+      const body = bodyOf(client, 0);
+      expect(body).toMatchObject({
+        workspaceId: "ws1",
+        title: "Notes",
+        content: "# Hi",
+        private: true,
+      });
+      expect(body).not.toHaveProperty("kind");
+      expect(body).not.toHaveProperty("generalAccess");
+      client.json.mockClear();
+      const folder = await tool?.handler({
+        workspaceId: "ws1",
+        title: "F",
+        isFolder: true,
+        markdown: "text",
+      });
+      const big = await tool?.handler({
+        workspaceId: "ws1",
+        title: "B",
+        markdown: "x".repeat(900_001),
+      });
+      expect(folder?.isError).toBe(true);
+      expect(big?.isError).toBe(true);
+      expect(client.json).not.toHaveBeenCalled();
+    });
+
+    it("update_document refuses a current document with no PATCH sent", async () => {
+      const { tools, client } = setup(() =>
+        doc({ status: "current", topicId: "tp" }),
+      );
+      const result = await tools.get("update_document")?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        baseHash: "h1",
+        markdown: "New",
+      });
+      expect(result?.isError).toBe(true);
+      expect(result?.content[0]?.text).toContain("file_document");
+      expect(calls(client)).toEqual([`GET ${base}/d1`]);
+    });
+
+    it("update_document refuses in_review and superseded documents", async () => {
+      for (const status of ["in_review", "superseded"]) {
+        const { tools, client } = setup(() => doc({ status }));
+        const result = await tools.get("update_document")?.handler({
+          workspaceId: "ws1",
+          documentId: "d1",
+          baseHash: "h1",
+          title: "T",
+        });
+        expect(result?.isError).toBe(true);
+        expect(calls(client)).toEqual([`GET ${base}/d1`]);
+      }
+    });
+
+    it("update_document needs baseHash for a text change and sends none for a title", async () => {
+      const { tools, client } = setup(() => doc());
+      const tool = tools.get("update_document");
+      const refused = await tool?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        markdown: "New",
+      });
+      expect(refused?.isError).toBe(true);
+      expect(client.json).not.toHaveBeenCalled();
+      await tool?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        title: "T2",
+      });
+      const patch = client.json.mock.calls.at(-1);
+      expect(patch?.[0]).toBe(`${base}/d1`);
+      expect(initOf(patch).method).toBe("PATCH");
+      expect(bodyOf(client, client.json.mock.calls.length - 1)).toEqual({
+        title: "T2",
+        refuseWhileCoediting: true,
+      });
+    });
+
+    it("update_document replaces with baseHash and refuseWhileCoediting", async () => {
+      const { tools, client } = setup(() => doc());
+      await tools.get("update_document")?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        baseHash: "h1",
+        markdown: "New",
+      });
+      expect(bodyOf(client, 1)).toEqual({
+        content: "New",
+        baseHash: "h1",
+        refuseWhileCoediting: true,
+      });
+    });
+
+    it("update_document append sends old plus new text with the hash, and refuses a stale hash", async () => {
+      const { tools, client } = setup(() => doc());
+      const tool = tools.get("update_document");
+      await tool?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        baseHash: "h1",
+        markdown: "More",
+        mode: "append",
+      });
+      expect(bodyOf(client, 1)).toMatchObject({
+        content: "Old text\n\nMore",
+        baseHash: "h1",
+      });
+      client.json.mockClear();
+      const stale = await tool?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        baseHash: "old",
+        markdown: "More",
+        mode: "append",
+      });
+      expect(stale?.isError).toBe(true);
+      expect(calls(client)).toEqual([`GET ${base}/d1`]);
+    });
+
+    it("update_document never offers kind or generalAccess", () => {
+      const { tools } = setup();
+      const schema = tools.get("update_document")?.config.inputSchema as {
+        shape?: Record<string, unknown>;
+      };
+      expect(Object.keys(schema.shape ?? {})).not.toContain("kind");
+      expect(Object.keys(schema.shape ?? {})).not.toContain("generalAccess");
+    });
+
+    it("move_document routes to location or parent and refuses in_review", async () => {
+      const { tools, client } = setup(() => doc());
+      const tool = tools.get("move_document");
+      await tool?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        scope: "private",
+      });
+      await tool?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        parentDocumentId: null,
+      });
+      expect(calls(client).filter((c) => c.startsWith("PUT"))).toEqual([
+        `PUT ${base}/d1/location`,
+        `PUT ${base}/d1/parent`,
+      ]);
+      const put = client.json.mock.calls.filter(
+        (c) => initOf(c).method === "PUT",
+      );
+      expect(JSON.parse(initOf(put[0]).body as string)).toEqual({
+        scope: "private",
+      });
+      expect(JSON.parse(initOf(put[1]).body as string)).toEqual({
+        parentDocumentId: null,
+      });
+      const filed = setup(() => doc({ status: "in_review", topicId: "tp" }));
+      const result = await filed.tools
+        .get("move_document")
+        ?.handler({ workspaceId: "ws1", documentId: "d1", scope: "team" });
+      expect(result?.isError).toBe(true);
+      expect(calls(filed.client)).toEqual([`GET ${base}/d1`]);
+      const both = await tool?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        scope: "team",
+        parentDocumentId: "p",
+      });
+      expect(both?.isError).toBe(true);
+    });
+
+    it("delete_document sends DELETE with children and never calls /permanent", async () => {
+      const { tools, client } = setup();
+      const tool = tools.get("delete_document");
+      expect(tool?.config.annotations?.destructiveHint).toBe(true);
+      await tool?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        children: "lift",
+      });
+      await tool?.handler({ workspaceId: "ws1", documentId: "d2" });
+      expect(calls(client)).toEqual([
+        `DELETE ${base}/d1?children=lift`,
+        `DELETE ${base}/d2`,
+      ]);
+      expect(calls(client).join(" ")).not.toContain("permanent");
+    });
+
+    it("restore_document restores from trash, or a version with baseHash", async () => {
+      const { tools, client } = setup();
+      const tool = tools.get("restore_document");
+      await tool?.handler({ workspaceId: "ws1", documentId: "d1" });
+      await tool?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        versionId: "v1",
+        baseHash: "h1",
+      });
+      expect(calls(client)).toEqual([
+        `POST ${base}/d1/restore`,
+        `POST ${base}/d1/versions/v1/restore`,
+      ]);
+      expect(bodyOf(client, 1)).toEqual({ baseHash: "h1" });
+      client.json.mockClear();
+      const result = await tool?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        versionId: "v1",
+      });
+      expect(result?.isError).toBe(true);
+      expect(client.json).not.toHaveBeenCalled();
+    });
+
+    it("list_document_versions and list_document_comments are reads", async () => {
+      const { tools, client } = setup();
+      for (const name of ["list_document_versions", "list_document_comments"]) {
+        expect(tools.get(name)?.config.annotations?.readOnlyHint).toBe(true);
+        await tools
+          .get(name)
+          ?.handler({ workspaceId: "ws1", documentId: "d1" });
+      }
+      expect(calls(client)).toEqual([
+        `GET ${base}/d1/versions`,
+        `GET ${base}/d1/comments`,
+      ]);
+    });
+
+    it("comment_on_document builds mention tags", async () => {
+      const { tools, client } = setup();
+      await tools.get("comment_on_document")?.handler({
+        workspaceId: "ws1",
+        documentId: "d1",
+        content: "Look",
+        mentionUserIds: ["u1", "u1", "u2"],
+        parentId: "c0",
+        quotedText: "Old",
+      });
+      expect(calls(client)).toEqual([`POST ${base}/d1/comments`]);
+      expect(bodyOf(client, 0)).toEqual({
+        content:
+          '<kaneo-mention id="u1" label=""></kaneo-mention> <kaneo-mention id="u2" label=""></kaneo-mention> Look',
+        parentId: "c0",
+        quotedText: "Old",
+      });
+    });
+
+    it("list_library_files sends source ticket or document, never chat, and returns the cursor header", async () => {
+      const { tools, client } = setup(() => [{ id: "f1" }], {
+        "X-Next-Cursor": "cur2",
+      });
+      const tool = tools.get("list_library_files");
+      const result = await tool?.handler({
+        workspaceId: "ws1",
+        source: "document",
+        q: "plan",
+        cursor: "cur1",
+      });
+      expect(client.jsonWithHeaders.mock.calls[0]?.[0]).toBe(
+        "/api/file-library/workspace/ws1/files?q=plan&source=document&cursor=cur1",
+      );
+      expect(JSON.parse(result?.content[0]?.text ?? "{}")).toEqual({
+        files: [{ id: "f1" }],
+        nextCursor: "cur2",
+      });
+      expect(() =>
+        tool?.config.inputSchema?.parse({ workspaceId: "ws1", source: "chat" }),
+      ).toThrow();
+      expect(() =>
+        tool?.config.inputSchema?.parse({ workspaceId: "ws1" }),
+      ).toThrow();
+    });
+
+    it("set_task_topic links with PUT and unlinks with DELETE", async () => {
+      const { tools, client } = setup();
+      const tool = tools.get("set_task_topic");
+      await tool?.handler({
+        workspaceId: "ws1",
+        topicId: "tp",
+        taskId: "t1",
+        linked: true,
+      });
+      await tool?.handler({
+        workspaceId: "ws1",
+        topicId: "tp",
+        taskId: "t1",
+        linked: false,
+      });
+      expect(calls(client)).toEqual([
+        "PUT /api/topic/workspace/ws1/tp/task/t1",
+        "DELETE /api/topic/workspace/ws1/tp/task/t1",
+      ]);
+    });
+
+    it("tells the assistant to edit only pages that are not on a topic", () => {
+      expect(SERVER_INSTRUCTIONS).toContain(
+        "Edit a document's text only when it is not on a topic; for a topic's document, save a revision with file_document.",
       );
     });
   });

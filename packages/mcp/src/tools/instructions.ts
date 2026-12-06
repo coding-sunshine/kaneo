@@ -7,4 +7,5 @@ export const SERVER_INSTRUCTIONS =
   "Save a text with file_document, then call settle_document only after the author has answered what the draft is. " +
   "Put a file from the conversation into a document with attach_document_file, only when the person asks for it. " +
   "Attach a file from the conversation to a task with attach_task_file only when the person asks. " +
-  "To mention someone, pass their ids from list_workspace_members as mentionUserIds; a plain @name notifies nobody.";
+  "To mention someone, pass their ids from list_workspace_members as mentionUserIds; a plain @name notifies nobody. " +
+  "Edit a document's text only when it is not on a topic; for a topic's document, save a revision with file_document.";

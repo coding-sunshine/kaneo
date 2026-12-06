@@ -67,6 +67,14 @@ describe("buildAgentTools", () => {
       "list_topics",
       "list_unreviewed",
       "get_document",
+      "list_archived_tasks",
+      "get_task_references",
+      "list_task_links",
+      "list_duplicate_suggestions",
+      "list_documents",
+      "list_document_versions",
+      "list_document_comments",
+      "list_library_files",
       "list_work_projects",
     ]);
   });

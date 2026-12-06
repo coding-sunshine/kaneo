@@ -87,12 +87,14 @@ const MAX_MARKDOWN_BYTES = 900_000;
 const MAX_FILE_BYTES = 700_000;
 const MAX_FILE_BASE64 = Math.ceil(MAX_FILE_BYTES / 3) * 4;
 
-function run(fn: () => Promise<unknown>): Promise<CallToolResult> {
-  return fn()
-    .then((data) => textResult(data))
-    .catch((e: unknown) =>
-      errorResult(e instanceof Error ? e.message : String(e)),
-    );
+async function run(
+  fn: () => Promise<unknown> | unknown,
+): Promise<CallToolResult> {
+  try {
+    return textResult(await fn());
+  } catch (e) {
+    return errorResult(e instanceof Error ? e.message : String(e));
+  }
 }
 
 export function registerTools(
@@ -1685,18 +1687,30 @@ export function registerTools(
         openWorldHint: false,
       },
       description:
-        "Read one document someone can open: its title, status, topic and text.",
+        "Read one document someone can open: its title, status, topic, text and contentHash. update_document needs that contentHash as baseHash. For a file in the Library, set includeFileWords to add the words kept from the file (at most 200,000 characters) as fileWords.",
       inputSchema: z.object({
         workspaceId: nonEmptyString.describe("Workspace ID"),
         documentId: nonEmptyString.describe("The document's id"),
+        includeFileWords: z
+          .boolean()
+          .optional()
+          .describe("Also return the words kept from the document's file"),
       }),
     },
-    async ({ workspaceId, documentId }) =>
-      run(() =>
-        client.json(
-          `/api/document/workspace/${encodeURIComponent(workspaceId)}/${encodeURIComponent(documentId)}`,
-        ),
-      ),
+    async ({ workspaceId, documentId, includeFileWords }) =>
+      run(async () => {
+        const ws = encodeURIComponent(workspaceId);
+        const id = encodeURIComponent(documentId);
+        const document = await client.json<Record<string, unknown>>(
+          `/api/document/workspace/${ws}/${id}`,
+        );
+        if (!includeFileWords) return document;
+        const fileWords = await client.json(
+          `/api/library/workspace/${ws}/document/${id}/file-words`,
+          { method: "GET" },
+        );
+        return { ...document, fileWords };
+      }),
   );
 
   registerTool(
@@ -1839,6 +1853,911 @@ export function registerTools(
             method: "POST",
             body: JSON.stringify({ choice, topicId, statements }),
           },
+        ),
+      ),
+  );
+
+  registerTool(
+    "update_task_planning",
+    {
+      title: "Update task planning",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "Set planning fields on a task: estimate (points on the team's scale, null clears), cycleId (null removes it from its cycle), workProjectId with optional milestoneId (null removes it from its project), snoozedUntil (ISO date-time, null clears the snooze). Only the fields you send are changed. Needs task update access.",
+      inputSchema: z.object({
+        taskId: nonEmptyString,
+        estimate: z.number().int().min(0).nullable().optional(),
+        cycleId: nullableOptionalNonEmptyString,
+        workProjectId: nullableOptionalNonEmptyString,
+        milestoneId: nullableOptionalNonEmptyString.describe(
+          "A milestone of workProjectId; send it only with workProjectId",
+        ),
+        snoozedUntil: nullableOptionalIsoDateTimeSchema,
+      }),
+    },
+    async (args) =>
+      run(async () => {
+        const {
+          taskId,
+          estimate,
+          cycleId,
+          workProjectId,
+          milestoneId,
+          snoozedUntil,
+        } = args;
+        if (milestoneId !== undefined && workProjectId === undefined) {
+          throw new Error(
+            "Send workProjectId with milestoneId. Nothing was changed.",
+          );
+        }
+        const steps: Array<[string, string, Record<string, unknown>]> = [];
+        if (estimate !== undefined)
+          steps.push(["estimate", "estimate", { estimate }]);
+        if (cycleId !== undefined) steps.push(["cycle", "cycle", { cycleId }]);
+        if (workProjectId !== undefined) {
+          steps.push([
+            "work-project",
+            "workProject",
+            { workProjectId, workProjectMilestoneId: milestoneId ?? null },
+          ]);
+        }
+        if (snoozedUntil !== undefined)
+          steps.push(["snooze", "snooze", { snoozedUntil }]);
+        if (steps.length === 0) {
+          throw new Error(
+            "Send at least one field to change. Nothing was changed.",
+          );
+        }
+        const result: Record<string, unknown> = {};
+        for (const [route, key, body] of steps) {
+          result[key] = await client.json(
+            `/api/task/${route}/${encodeURIComponent(taskId)}`,
+            { method: "PUT", body: JSON.stringify(body) },
+          );
+        }
+        return result;
+      }),
+  );
+
+  registerTool(
+    "watch_task",
+    {
+      title: "Watch task",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "Subscribe to a task's notifications (watching true) or stop (watching false).",
+      inputSchema: z.object({
+        taskId: nonEmptyString,
+        watching: z.boolean(),
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(
+          `/api/task/${encodeURIComponent(args.taskId)}/subscription`,
+          {
+            method: args.watching ? "POST" : "DELETE",
+          },
+        ),
+      ),
+  );
+
+  registerTool(
+    "list_archived_tasks",
+    {
+      title: "List archived tasks",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description: "List a project's archived tasks, up to 500.",
+      inputSchema: z.object({
+        projectId: nonEmptyString,
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(
+          `/api/task/archived/${encodeURIComponent(args.projectId)}`,
+          {
+            method: "GET",
+          },
+        ),
+      ),
+  );
+
+  registerTool(
+    "unarchive_task",
+    {
+      title: "Unarchive task",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description: "Bring an archived task back.",
+      inputSchema: z.object({
+        taskId: nonEmptyString,
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(`/api/task/unarchive/${encodeURIComponent(args.taskId)}`, {
+          method: "PUT",
+        }),
+      ),
+  );
+
+  registerTool(
+    "bulk_update_tasks",
+    {
+      title: "Update many tasks",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+      description:
+        "Apply one change to 1 to 100 tasks of one workspace: updateStatus (value is a status), updatePriority, updateAssignee (a user id, null unassigns), addLabel and removeLabel (a label id), updateDueDate (ISO date-time, null clears). Deleting is not offered. Check the tasks first: this changes all of them.",
+      inputSchema: z.object({
+        taskIds: z.array(nonEmptyString).min(1).max(100),
+        operation: z.enum([
+          "updateStatus",
+          "updatePriority",
+          "updateAssignee",
+          "addLabel",
+          "removeLabel",
+          "updateDueDate",
+        ]),
+        value: z.string().nullable().optional(),
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json("/api/task/bulk", {
+          method: "PATCH",
+          body: JSON.stringify({
+            taskIds: args.taskIds,
+            operation: args.operation,
+            value: args.value,
+          }),
+        }),
+      ),
+  );
+
+  registerTool(
+    "resolve_comment_thread",
+    {
+      title: "Resolve comment thread",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "Mark a comment thread resolved (resolved true) or open again (resolved false). Send the id of any comment in the thread.",
+      inputSchema: z.object({
+        commentId: nonEmptyString,
+        resolved: z.boolean(),
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(
+          `/api/activity/comment/${args.resolved ? "resolve" : "unresolve"}`,
+          {
+            method: "POST",
+            body: JSON.stringify({ activityId: args.commentId }),
+          },
+        ),
+      ),
+  );
+
+  registerTool(
+    "mark_notifications",
+    {
+      title: "Mark notifications",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "Mark your notifications read or unread. Send ids (from list_notifications), or all true with read true to mark every one read.",
+      inputSchema: z.object({
+        ids: z.array(nonEmptyString).min(1).max(100).optional(),
+        all: z.boolean().optional(),
+        read: z.boolean(),
+      }),
+    },
+    async (args) =>
+      run(async () => {
+        if (args.all ? args.ids !== undefined : args.ids === undefined) {
+          throw new Error(
+            "Send either ids or all true, not both and not neither. Nothing was changed.",
+          );
+        }
+        if (args.all) {
+          if (!args.read) {
+            throw new Error(
+              "all works only with read true. Send ids to mark some unread. Nothing was changed.",
+            );
+          }
+          return client.json("/api/notification/read-all", { method: "PATCH" });
+        }
+        const results: unknown[] = [];
+        for (const id of args.ids ?? []) {
+          results.push(
+            await client.json(
+              `/api/notification/${encodeURIComponent(id)}/${args.read ? "read" : "unread"}`,
+              { method: "PATCH" },
+            ),
+          );
+        }
+        return results;
+      }),
+  );
+
+  registerTool(
+    "get_task_references",
+    {
+      title: "Get task references",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "List where a task is mentioned: the documents and tasks that link to it.",
+      inputSchema: z.object({
+        taskId: nonEmptyString,
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(`/api/reference/task/${encodeURIComponent(args.taskId)}`, {
+          method: "GET",
+        }),
+      ),
+  );
+
+  registerTool(
+    "list_task_links",
+    {
+      title: "List task links",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "List the external links on a task, such as pull requests and URLs.",
+      inputSchema: z.object({
+        taskId: nonEmptyString,
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(
+          `/api/external-link/task/${encodeURIComponent(args.taskId)}`,
+          {
+            method: "GET",
+          },
+        ),
+      ),
+  );
+
+  registerTool(
+    "set_task_link",
+    {
+      title: "Add or remove task link",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+      description:
+        "Add an http or https link to a task (send url, and title if you like), or remove one (send remove with a link id from list_task_links). Send one of url and remove.",
+      inputSchema: z.object({
+        taskId: nonEmptyString,
+        url: z.string().url().optional(),
+        title: z.string().max(200).optional(),
+        remove: optionalNonEmptyString.describe("The id of the link to remove"),
+      }),
+    },
+    async (args) =>
+      run(() => {
+        if ((args.url === undefined) === (args.remove === undefined)) {
+          throw new Error(
+            "Send exactly one of url and remove. Nothing was changed.",
+          );
+        }
+        const task = encodeURIComponent(args.taskId);
+        if (args.remove !== undefined) {
+          return client.json(
+            `/api/external-link/task/${task}/${encodeURIComponent(args.remove)}`,
+            { method: "DELETE" },
+          );
+        }
+        return client.json(`/api/external-link/task/${task}`, {
+          method: "POST",
+          body: JSON.stringify({ url: args.url, title: args.title }),
+        });
+      }),
+  );
+
+  registerTool(
+    "design_review",
+    {
+      title: "Design review",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+      description:
+        "Ask a workspace member to review a task's design (action request, with reviewerId from list_workspace_members), or approve it as the reviewer (action approve).",
+      inputSchema: z.object({
+        taskId: nonEmptyString,
+        action: z.enum(["request", "approve"]),
+        reviewerId: optionalNonEmptyString.describe("Needed for request"),
+      }),
+    },
+    async (args) =>
+      run(() => {
+        const task = encodeURIComponent(args.taskId);
+        if (args.action === "approve") {
+          return client.json(`/api/design-review/task/${task}/approve`, {
+            method: "POST",
+          });
+        }
+        if (!args.reviewerId) {
+          throw new Error(
+            "Send reviewerId to request a review. Nothing was sent.",
+          );
+        }
+        return client.json(`/api/design-review/task/${task}`, {
+          method: "POST",
+          body: JSON.stringify({ reviewerId: args.reviewerId }),
+        });
+      }),
+  );
+
+  registerTool(
+    "list_duplicate_suggestions",
+    {
+      title: "List duplicate suggestions",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description: "List the tasks the system suggests may duplicate this one.",
+      inputSchema: z.object({
+        taskId: nonEmptyString,
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(
+          `/api/duplicate-suggestion/task/${encodeURIComponent(args.taskId)}`,
+          {
+            method: "GET",
+          },
+        ),
+      ),
+  );
+
+  const docPath = (workspaceId: string, documentId: string) =>
+    `/api/document/workspace/${encodeURIComponent(workspaceId)}/${encodeURIComponent(documentId)}`;
+  const jsonBytes = (text: string) =>
+    new TextEncoder().encode(JSON.stringify(text)).length;
+  const checkTextSize = (text: string) => {
+    const bytes = jsonBytes(text);
+    if (bytes > MAX_MARKDOWN_BYTES) {
+      throw new Error(
+        `The text is ${bytes.toLocaleString("en-US")} bytes as JSON. One call can send at most ${MAX_MARKDOWN_BYTES.toLocaleString("en-US")}. Nothing was changed.`,
+      );
+    }
+  };
+  type DocumentHead = {
+    status: string;
+    isFolder: boolean;
+    content: string;
+    contentHash: string;
+  };
+
+  registerTool(
+    "list_documents",
+    {
+      title: "List documents",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "List documents the person can open, or with view tree the whole page tree. filter: recent, mine, shared, unfiled, inbox, new, trash. parentDocumentId lists what sits in a Library folder or page (root is the top); only that filter returns folders. Returns items, total and truncated; limit defaults to 100.",
+      inputSchema: z.object({
+        workspaceId: nonEmptyString.describe("Workspace ID"),
+        filter: z
+          .enum([
+            "recent",
+            "mine",
+            "shared",
+            "unfiled",
+            "inbox",
+            "new",
+            "trash",
+          ])
+          .optional(),
+        projectId: optionalNonEmptyString,
+        workProjectId: optionalNonEmptyString,
+        taskId: optionalNonEmptyString,
+        topicId: optionalNonEmptyString,
+        parentDocumentId: optionalNonEmptyString.describe(
+          "A folder or page id, or root for the top",
+        ),
+        view: z.enum(["list", "tree"]).optional(),
+        limit: z.number().int().min(1).max(200).optional(),
+      }),
+    },
+    async (args) =>
+      run(async () => {
+        const ws = encodeURIComponent(args.workspaceId);
+        const path =
+          args.view === "tree"
+            ? `/api/document/workspace/${ws}/tree`
+            : `/api/document/workspace/${ws}`;
+        const query = new URLSearchParams();
+        if (args.view !== "tree") {
+          for (const key of [
+            "filter",
+            "projectId",
+            "workProjectId",
+            "taskId",
+            "topicId",
+            "parentDocumentId",
+          ] as const) {
+            const value = args[key];
+            if (value) query.set(key, value);
+          }
+        }
+        const qs = query.toString();
+        const data = await client.json<unknown>(qs ? `${path}?${qs}` : path, {
+          method: "GET",
+        });
+        if (!Array.isArray(data)) return data;
+        const limit = args.limit ?? 100;
+        return {
+          items: data.slice(0, limit),
+          total: data.length,
+          truncated: data.length > limit,
+        };
+      }),
+  );
+
+  registerTool(
+    "create_document",
+    {
+      title: "Create document",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+      description:
+        "Create a page or a Library folder (isFolder true; a folder holds no text). With no place given the page is private to the person; give projectId, workProjectId or taskId to put it in a shared place, or parentDocumentId to put it under a page. Send the text as Markdown. It is never filed on a topic: to file a text for a decision use file_document. The Markdown can be at most 900,000 bytes as JSON.",
+      inputSchema: z.object({
+        workspaceId: nonEmptyString.describe("Workspace ID"),
+        title: nonEmptyString.max(500),
+        markdown: z.string().optional().describe("The text, as Markdown"),
+        isFolder: z.boolean().optional(),
+        private: z.boolean().optional(),
+        projectId: optionalNonEmptyString,
+        workProjectId: optionalNonEmptyString,
+        taskId: optionalNonEmptyString,
+        parentDocumentId: optionalNonEmptyString,
+        icon: z.string().max(100).optional(),
+      }),
+    },
+    async (args) =>
+      run(async () => {
+        if (args.isFolder && args.markdown) {
+          throw new Error(
+            "A folder holds no text: leave markdown out. Nothing was created.",
+          );
+        }
+        if (args.markdown) checkTextSize(args.markdown);
+        const { markdown, ...rest } = args;
+        return client.json("/api/document", {
+          method: "POST",
+          body: JSON.stringify({ ...rest, content: markdown }),
+        });
+      }),
+  );
+
+  registerTool(
+    "update_document",
+    {
+      title: "Update document",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "Change a page's title, icon or text. To change the text, first call get_document and send its contentHash as baseHash: the save is refused if the text changed since. mode replace (default) overwrites the text with markdown; append adds markdown after the text you read. The old text stays in the history. Refused when the document is filed on a topic (in_review or current) or superseded: save a revision with file_document instead. If someone is editing the page right now the save is refused: post a comment with comment_on_document instead.",
+      inputSchema: z.object({
+        workspaceId: nonEmptyString.describe("Workspace ID"),
+        documentId: nonEmptyString.describe("The document's id"),
+        baseHash: z
+          .string()
+          .max(128)
+          .optional()
+          .describe("The contentHash from get_document. Needed with markdown."),
+        title: nonEmptyString.max(500).optional(),
+        markdown: z.string().optional(),
+        mode: z.enum(["replace", "append"]).optional(),
+        icon: z.string().max(100).optional(),
+      }),
+    },
+    async (args) =>
+      run(async () => {
+        if (
+          args.markdown === undefined &&
+          args.title === undefined &&
+          args.icon === undefined
+        ) {
+          throw new Error("Send title, markdown or icon. Nothing was changed.");
+        }
+        if (args.markdown !== undefined && !args.baseHash) {
+          throw new Error(
+            "Send baseHash, the contentHash from get_document, to change the text. Nothing was changed.",
+          );
+        }
+        if (args.markdown !== undefined) checkTextSize(args.markdown);
+        const path = docPath(args.workspaceId, args.documentId);
+        const head = await client.json<DocumentHead>(path, { method: "GET" });
+        if (head.status !== "draft") {
+          throw new Error(
+            head.status === "superseded"
+              ? "This document is superseded and cannot be edited. Nothing was changed."
+              : "This document is on a topic. Do not edit it: save a revision with file_document. Nothing was changed.",
+          );
+        }
+        if (head.isFolder && args.markdown !== undefined) {
+          throw new Error("A folder holds no text. Nothing was changed.");
+        }
+        let content = args.markdown;
+        if (content !== undefined && args.mode === "append") {
+          if (args.baseHash !== head.contentHash) {
+            throw new Error(
+              "The text changed since you read it. Call get_document again. Nothing was changed.",
+            );
+          }
+          content = head.content ? `${head.content}\n\n${content}` : content;
+          checkTextSize(content);
+        }
+        return client.json(path, {
+          method: "PATCH",
+          body: JSON.stringify({
+            title: args.title,
+            icon: args.icon,
+            content,
+            baseHash: content === undefined ? undefined : args.baseHash,
+            refuseWhileCoediting: true,
+          }),
+        });
+      }),
+  );
+
+  registerTool(
+    "move_document",
+    {
+      title: "Move document",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "Move a page or folder: send scope (private, workspace, team, project or issue, with projectId, workProjectId or taskId as the place needs) to change who can open it (a move to private drops everyone it was shared with), or parentDocumentId (null for the top) to put it under another page. Send one of them. Refused for a document filed on a topic as a proposal.",
+      inputSchema: z.object({
+        workspaceId: nonEmptyString.describe("Workspace ID"),
+        documentId: nonEmptyString.describe("The document's id"),
+        scope: z
+          .enum(["private", "workspace", "team", "project", "issue"])
+          .optional(),
+        projectId: optionalNonEmptyString,
+        workProjectId: optionalNonEmptyString,
+        taskId: optionalNonEmptyString,
+        parentDocumentId: nullableOptionalNonEmptyString,
+      }),
+    },
+    async (args) =>
+      run(async () => {
+        const byPlace = args.scope !== undefined;
+        const byParent = args.parentDocumentId !== undefined;
+        if (byPlace === byParent) {
+          throw new Error(
+            "Send either scope or parentDocumentId. Nothing was moved.",
+          );
+        }
+        const path = docPath(args.workspaceId, args.documentId);
+        const head = await client.json<DocumentHead>(path, { method: "GET" });
+        if (head.status === "in_review") {
+          throw new Error(
+            "This document waits for a decision on a topic: a move would unfile it. Nothing was moved.",
+          );
+        }
+        if (byParent) {
+          return client.json(`${path}/parent`, {
+            method: "PUT",
+            body: JSON.stringify({ parentDocumentId: args.parentDocumentId }),
+          });
+        }
+        return client.json(`${path}/location`, {
+          method: "PUT",
+          body: JSON.stringify({
+            scope: args.scope,
+            projectId: args.projectId,
+            workProjectId: args.workProjectId,
+            taskId: args.taskId,
+          }),
+        });
+      }),
+  );
+
+  registerTool(
+    "delete_document",
+    {
+      title: "Delete document",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "Move a page or folder to the trash. restore_document brings it back. For a page with pages under it, send children: lift (move them up) or delete (trash them too). Nothing is deleted for good.",
+      inputSchema: z.object({
+        workspaceId: nonEmptyString.describe("Workspace ID"),
+        documentId: nonEmptyString.describe("The document's id"),
+        children: z.enum(["lift", "delete"]).optional(),
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(
+          `${docPath(args.workspaceId, args.documentId)}${args.children ? `?children=${args.children}` : ""}`,
+          { method: "DELETE" },
+        ),
+      ),
+  );
+
+  registerTool(
+    "restore_document",
+    {
+      title: "Restore document",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+      description:
+        "Bring a document back from the trash, or with versionId put an older text back (see list_document_versions). A version restore needs baseHash, the contentHash from get_document, and is refused if the text changed since. The current text stays in the history.",
+      inputSchema: z.object({
+        workspaceId: nonEmptyString.describe("Workspace ID"),
+        documentId: nonEmptyString.describe("The document's id"),
+        versionId: optionalNonEmptyString,
+        baseHash: z.string().max(128).optional(),
+      }),
+    },
+    async (args) =>
+      run(() => {
+        const path = docPath(args.workspaceId, args.documentId);
+        if (args.versionId === undefined) {
+          return client.json(`${path}/restore`, { method: "POST" });
+        }
+        if (!args.baseHash) {
+          throw new Error(
+            "Send baseHash, the contentHash from get_document, with versionId. Nothing was restored.",
+          );
+        }
+        return client.json(
+          `${path}/versions/${encodeURIComponent(args.versionId)}/restore`,
+          { method: "POST", body: JSON.stringify({ baseHash: args.baseHash }) },
+        );
+      }),
+  );
+
+  registerTool(
+    "list_document_versions",
+    {
+      title: "List document versions",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description: "List a document's saved versions, newest first.",
+      inputSchema: z.object({
+        workspaceId: nonEmptyString.describe("Workspace ID"),
+        documentId: nonEmptyString.describe("The document's id"),
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(`${docPath(args.workspaceId, args.documentId)}/versions`, {
+          method: "GET",
+        }),
+      ),
+  );
+
+  registerTool(
+    "list_document_comments",
+    {
+      title: "List document comments",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description: "List the comments on a document.",
+      inputSchema: z.object({
+        workspaceId: nonEmptyString.describe("Workspace ID"),
+        documentId: nonEmptyString.describe("The document's id"),
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(`${docPath(args.workspaceId, args.documentId)}/comments`, {
+          method: "GET",
+        }),
+      ),
+  );
+
+  registerTool(
+    "comment_on_document",
+    {
+      title: "Comment on document",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+      description:
+        "Comment on a document, or reply to a comment with parentId (a reply to a reply is refused). Quote the passage with quotedText. To notify people pass their ids from list_workspace_members as mentionUserIds: a plain @name notifies nobody.",
+      inputSchema: z.object({
+        workspaceId: nonEmptyString.describe("Workspace ID"),
+        documentId: nonEmptyString.describe("The document's id"),
+        content: nonEmptyString.max(100_000),
+        parentId: optionalNonEmptyString,
+        quotedText: z.string().max(5000).optional(),
+        mentionUserIds: z
+          .array(nonEmptyString.regex(/^[\w-]+$/))
+          .max(20)
+          .optional()
+          .describe("User ids to notify, from list_workspace_members"),
+      }),
+    },
+    async (args) =>
+      run(() => {
+        const tags = mentionTags(args.mentionUserIds);
+        const content = tags ? `${tags} ${args.content}` : args.content;
+        if (content.length > 100_000) {
+          throw new Error(
+            "The comment is over 100,000 characters. Nothing was posted.",
+          );
+        }
+        return client.json(
+          `${docPath(args.workspaceId, args.documentId)}/comments`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              content,
+              parentId: args.parentId,
+              quotedText: args.quotedText,
+            }),
+          },
+        );
+      }),
+  );
+
+  registerTool(
+    "list_library_files",
+    {
+      title: "List library files",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "List the files in the workspace Library: files attached to tasks (source ticket) or to documents (source document). Chat files are not listed. q matches the file name or the words kept from the file. The result holds files and nextCursor; send nextCursor as cursor to get the next page. images true adds pictures pasted into task text.",
+      inputSchema: z.object({
+        workspaceId: nonEmptyString.describe("Workspace ID"),
+        source: z.enum(["ticket", "document"]),
+        q: z.string().trim().max(200).optional(),
+        images: z.boolean().optional(),
+        cursor: z.string().max(200).optional(),
+      }),
+    },
+    async (args) =>
+      run(async () => {
+        if (!client.jsonWithHeaders) {
+          throw new Error(
+            "This client cannot read response headers, so it cannot page the Library.",
+          );
+        }
+        const query = new URLSearchParams();
+        if (args.q) query.set("q", args.q);
+        query.set("source", args.source);
+        if (args.images !== undefined) query.set("images", String(args.images));
+        if (args.cursor) query.set("cursor", args.cursor);
+        const { data, headers } = await client.jsonWithHeaders(
+          `/api/file-library/workspace/${encodeURIComponent(args.workspaceId)}/files?${query.toString()}`,
+          { method: "GET" },
+        );
+        return { files: data, nextCursor: headers.get("x-next-cursor") };
+      }),
+  );
+
+  registerTool(
+    "set_task_topic",
+    {
+      title: "Link task to topic",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      description:
+        "Link a task to a topic (linked true) or unlink it (linked false). Nobody is notified.",
+      inputSchema: z.object({
+        workspaceId: nonEmptyString.describe("Workspace ID"),
+        topicId: nonEmptyString,
+        taskId: nonEmptyString,
+        linked: z.boolean(),
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(
+          `/api/topic/workspace/${encodeURIComponent(args.workspaceId)}/${encodeURIComponent(args.topicId)}/task/${encodeURIComponent(args.taskId)}`,
+          { method: args.linked ? "PUT" : "DELETE" },
         ),
       ),
   );
