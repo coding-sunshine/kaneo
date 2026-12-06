@@ -25,6 +25,40 @@ import {
 } from "../thread-subscribers";
 import { upsertThreadSubscription } from "./set-thread-subscription";
 
+async function fillMentionLabels(content: string) {
+  const mentionedIds = parseMentionIds(content);
+  if (!mentionedIds.length) return content;
+
+  const users = await db
+    .select({ id: userTable.id, name: userTable.name })
+    .from(userTable)
+    .where(inArray(userTable.id, mentionedIds));
+  const names = new Map(users.map((user) => [user.id, user.name]));
+  const escapeAttribute = (value: string) =>
+    value.replace(/[&"<>]/g, (character) => {
+      switch (character) {
+        case "&":
+          return "&amp;";
+        case '"':
+          return "&quot;";
+        case "<":
+          return "&lt;";
+        default:
+          return "&gt;";
+      }
+    });
+
+  return content.replace(
+    /<kaneo-mention\b([^>]*)>/gi,
+    (tag, attributes: string) => {
+      const id = attributes.match(/\bid="([^"]+)"/i)?.[1];
+      const name = id ? names.get(id) : undefined;
+      if (name === undefined || !/\blabel=""/i.test(attributes)) return tag;
+      return tag.replace(/\blabel=""/i, `label="${escapeAttribute(name)}"`);
+    },
+  );
+}
+
 /** Everyone following the thread: defaults plus each user's override. */
 async function threadSubscribers(rootId: string, assigneeId: string | null) {
   const [comments, overrides] = await Promise.all([
@@ -88,6 +122,7 @@ async function createComment(
   parentId?: string,
 ) {
   const parent = parentId ? await threadRoot(taskId, parentId) : null;
+  const labeledContent = await fillMentionLabels(content);
 
   const [activity] = await db
     .insert(activityTable)
@@ -95,7 +130,7 @@ async function createComment(
       taskId,
       type: "comment",
       userId,
-      content,
+      content: labeledContent,
       parentId: parent?.id ?? null,
       ...(external
         ? {
@@ -113,8 +148,9 @@ async function createComment(
   }
 
   if (!external) await subscribeUsers(db, taskId, [userId]);
-  if (mentionsDocument(content)) await syncTaskCommentLinks(db, taskId, userId);
-  if (mayReference(content)) await syncTaskCommentReferences(db, taskId);
+  if (mentionsDocument(labeledContent))
+    await syncTaskCommentLinks(db, taskId, userId);
+  if (mayReference(labeledContent)) await syncTaskCommentReferences(db, taskId);
 
   const [user] = await db
     .select({ name: userTable.name })
@@ -135,13 +171,15 @@ async function createComment(
   if (task) {
     await publishEvent("comment.created", {
       ...activity,
-      comment: `**${user?.name}** commented:\n> ${content}`,
+      comment: `**${user?.name}** commented:\n> ${labeledContent}`,
       projectId: task.projectId,
     });
   }
 
   // Notify any workspace members @mentioned in the comment (not the author).
-  const mentioned = parseMentionIds(content).filter((id) => id !== userId);
+  const mentioned = parseMentionIds(labeledContent).filter(
+    (id) => id !== userId,
+  );
   // Ignore ids with no user (stale or forged markup); both notifications and
   // thread subscriptions reference the user table.
   const mentionedIds = mentioned.length
@@ -189,7 +227,7 @@ async function createComment(
       eventData: {
         taskTitle: task?.title ?? null,
         commenterName: user?.name ?? null,
-        commentPreview: commentPreview(content),
+        commentPreview: commentPreview(labeledContent),
         projectId: task?.projectId ?? null,
         workspaceId: task?.workspaceId ?? null,
       },

@@ -1,8 +1,14 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { activityTable, taskTable } from "../../database/schema";
+import {
+  activityTable,
+  projectTable,
+  taskTable,
+  userTable,
+} from "../../database/schema";
 import { publishEvent } from "../../events";
+import createNotification from "../../notification/controllers/create-notification";
 import { deleteOrphanedAssets } from "../../storage/cleanup-assets";
 import { mentionsDocument } from "../../task-document/find-links";
 import {
@@ -10,6 +16,7 @@ import {
   syncTaskCommentReferences,
 } from "../../reference/sync-references";
 import { syncTaskCommentLinks } from "../../task-document/sync-links";
+import { parseMentionIds } from "../../utils/parse-mentions";
 
 async function updateComment(userId: string, id: string, content: string) {
   const [existing] = await db
@@ -58,8 +65,13 @@ async function updateComment(userId: string, id: string, content: string) {
     await syncTaskCommentReferences(db, updated.taskId);
 
   const [task] = await db
-    .select({ projectId: taskTable.projectId })
+    .select({
+      projectId: taskTable.projectId,
+      title: taskTable.title,
+      workspaceId: projectTable.workspaceId,
+    })
     .from(taskTable)
+    .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
     .where(eq(taskTable.id, updated.taskId))
     .limit(1);
 
@@ -69,6 +81,39 @@ async function updateComment(userId: string, id: string, content: string) {
       projectId: task.projectId,
       userId,
     });
+  }
+
+  const previousMentions = new Set(parseMentionIds(existing.content));
+  const addedMentions = parseMentionIds(content).filter(
+    (mentionedId) =>
+      mentionedId !== userId && !previousMentions.has(mentionedId),
+  );
+  if (task && addedMentions.length) {
+    const recipients = await db
+      .select({ id: userTable.id })
+      .from(userTable)
+      .where(inArray(userTable.id, addedMentions));
+    const recipientIds = new Set(recipients.map((recipient) => recipient.id));
+    const [user] = await db
+      .select({ name: userTable.name })
+      .from(userTable)
+      .where(eq(userTable.id, userId))
+      .limit(1);
+    for (const mentionedId of addedMentions) {
+      if (!recipientIds.has(mentionedId)) continue;
+      await createNotification({
+        userId: mentionedId,
+        type: "task_mention",
+        eventData: {
+          taskTitle: task.title,
+          mentionerName: user?.name ?? null,
+          projectId: task.projectId,
+          workspaceId: task.workspaceId,
+        },
+        resourceId: updated.taskId,
+        resourceType: "task",
+      });
+    }
   }
 
   deleteOrphanedAssets(existing.content, content, {
