@@ -47,7 +47,11 @@ const FIELDS: Record<string, Record<string, string>> = {
     userId: "userId",
     topicId: "topic",
   },
-  create_task_comment: { content: "comment" },
+  create_task_comment: {
+    content: "comment",
+    parentId: "reply to",
+    mentionUserIds: "notify",
+  },
   create_project_update: {
     workProjectId: "project",
     health: "health",
