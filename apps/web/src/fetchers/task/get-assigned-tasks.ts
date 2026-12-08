@@ -20,9 +20,15 @@ async function getAssignedTasks(
   workspaceId: string,
   countOnly = false,
   tab: MyTasksTab = "assigned",
+  projectId?: string,
 ) {
   const response = await client.task.assigned.$get({
-    query: { workspaceId, countOnly: countOnly ? "true" : "false", tab },
+    query: {
+      workspaceId,
+      countOnly: countOnly ? "true" : "false",
+      tab,
+      ...(projectId ? { projectId } : {}),
+    },
   });
 
   if (!response.ok) {

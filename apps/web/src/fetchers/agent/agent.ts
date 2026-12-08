@@ -37,7 +37,7 @@ export type AgentStreamEvent =
 /** Sends a message and reads the server-sent events as they arrive. */
 export async function streamMessage(
   workspaceId: string,
-  input: { chatId?: string; message: string },
+  input: { chatId?: string; message: string; projectId?: string },
   onEvent: (event: AgentStreamEvent) => void,
 ) {
   const response = await client.agent.workspace[

@@ -3699,7 +3699,24 @@
 			"resourcesEmpty": "Add documents and links. Organize by creating sections.",
 			"descriptionPlaceholder": "Add a description...",
 			"tabOverview": "Overview",
-			"pageTitle": "Home"
+			"pageTitle": "Home",
+			"attention": {
+				"title": "Needs your attention",
+				"assigned": "Assigned to you",
+				"review": "Waiting on your review",
+				"showAll_one": "Show all {{count}}",
+				"showAll_other": "Show all {{count}}",
+				"showFewer": "Show fewer",
+				"empty": "Nothing needs your attention in this team.",
+				"error": "Could not load your issues."
+			},
+			"ask": {
+				"title": "Ask",
+				"placeholder": "Ask about this team's issues…",
+				"starterAttention": "Which tickets need my attention?",
+				"starterRecent": "What was assigned to me in the last few days?",
+				"openInAgent": "Open in Agent"
+			}
 		},
 		"views": {
 			"title": "Views",

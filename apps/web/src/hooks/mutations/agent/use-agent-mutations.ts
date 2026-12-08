@@ -16,7 +16,11 @@ export function useSendMessage(workspaceId: string) {
   const queryClient = useQueryClient();
   const [live, setLive] = useState<Live>(idle);
   const mutation = useMutation({
-    mutationFn: async (input: { chatId?: string; message: string }) => {
+    mutationFn: async (input: {
+      chatId?: string;
+      message: string;
+      projectId?: string;
+    }) => {
       let chatId = input.chatId;
       let failure: string | null = null;
       setLive(idle);

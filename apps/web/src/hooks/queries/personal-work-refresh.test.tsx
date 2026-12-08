@@ -87,8 +87,18 @@ describe("personal work refresh", () => {
       ]);
       expect(result.current.count).toEqual({ tasks: [], total: 101 });
     });
-    expect(mocks.assigned).toHaveBeenCalledWith("workspace", false, "assigned");
-    expect(mocks.assigned).toHaveBeenCalledWith("workspace", true, "assigned");
+    expect(mocks.assigned).toHaveBeenCalledWith(
+      "workspace",
+      false,
+      "assigned",
+      undefined,
+    );
+    expect(mocks.assigned).toHaveBeenCalledWith(
+      "workspace",
+      true,
+      "assigned",
+      undefined,
+    );
     client.clear();
   });
 
