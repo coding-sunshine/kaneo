@@ -15148,6 +15148,84 @@
 						},
 						"pageTitle": {
 							"type": "string"
+						},
+						"attention": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"assigned": {
+									"type": "string"
+								},
+								"review": {
+									"type": "string"
+								},
+								"showAll_one": {
+									"type": "string"
+								},
+								"showAll_zero": {
+									"type": "string"
+								},
+								"showAll_two": {
+									"type": "string"
+								},
+								"showAll_few": {
+									"type": "string"
+								},
+								"showAll_many": {
+									"type": "string"
+								},
+								"showAll_other": {
+									"type": "string"
+								},
+								"showFewer": {
+									"type": "string"
+								},
+								"empty": {
+									"type": "string"
+								},
+								"error": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"assigned",
+								"review",
+								"showFewer",
+								"empty",
+								"error"
+							]
+						},
+						"ask": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"placeholder": {
+									"type": "string"
+								},
+								"starterAttention": {
+									"type": "string"
+								},
+								"starterRecent": {
+									"type": "string"
+								},
+								"openInAgent": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"placeholder",
+								"starterAttention",
+								"starterRecent",
+								"openInAgent"
+							]
 						}
 					},
 					"required": [
@@ -15157,7 +15235,9 @@
 						"resourcesEmpty",
 						"descriptionPlaceholder",
 						"tabOverview",
-						"pageTitle"
+						"pageTitle",
+						"attention",
+						"ask"
 					]
 				},
 				"views": {

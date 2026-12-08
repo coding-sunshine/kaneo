@@ -4792,7 +4792,23 @@
 			"pageTitle": "Home",
 			"resources": "Team resources",
 			"resourcesEmpty": "Add documents and links. Organize by creating sections.",
-			"tabOverview": "Overview"
+			"tabOverview": "Overview",
+			"ask": {
+				"openInAgent": "Open in Agent",
+				"placeholder": "Ask about this team's issues…",
+				"starterAttention": "Which tickets need my attention?",
+				"starterRecent": "What was assigned to me in the last few days?",
+				"title": "Ask"
+			},
+			"attention": {
+				"assigned": "Assigned to you",
+				"empty": "Nothing needs your attention in this team.",
+				"error": "Could not load your issues.",
+				"review": "Waiting on your review",
+				"title": "Needs your attention",
+				"showAll_other": "Show all {{count}}",
+				"showFewer": "Show fewer"
+			}
 		},
 		"views": {
 			"copyUrl": "Copy URL",

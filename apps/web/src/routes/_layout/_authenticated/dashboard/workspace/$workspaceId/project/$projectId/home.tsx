@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Layers, Layers2, Box } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { HomeAsk } from "@/components/project/home/home-ask";
+import { NeedsAttention } from "@/components/project/home/needs-attention";
 import ProjectLayout from "@/components/common/project-layout";
 import { TeamResources } from "@/components/documents/team-resources";
 import PageTitle from "@/components/page-title";
@@ -75,6 +77,10 @@ function RouteComponent() {
             </span>
             <h1 className="text-2xl font-semibold">{project?.name}</h1>
           </div>
+
+          <NeedsAttention workspaceId={workspaceId} projectId={projectId} />
+
+          <HomeAsk workspaceId={workspaceId} projectId={projectId} />
 
           <section className="flex flex-col gap-2">
             <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

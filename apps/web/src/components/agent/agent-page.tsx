@@ -4,10 +4,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentComposer } from "@/components/agent/agent-composer";
 import { AgentTranscript } from "@/components/agent/agent-transcript";
+import { useAgentConversation } from "@/components/agent/use-agent-conversation";
 import { Spinner } from "@/components/ui/spinner";
-import { useSendMessage } from "@/hooks/mutations/agent/use-agent-mutations";
-import { useAgentChat } from "@/hooks/queries/agent/use-agent";
-import { toast } from "@/lib/toast";
 
 const EXAMPLES = [
   { key: "project", icon: Box },
@@ -21,30 +19,18 @@ type AgentPageProps = { workspaceId: string; chatId?: string };
 export function AgentPage({ workspaceId, chatId }: AgentPageProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { data: chat } = useAgentChat(workspaceId, chatId);
-  const send = useSendMessage(workspaceId);
-  const [pendingText, setPendingText] = useState<string | null>(null);
   const [showExamples, setShowExamples] = useState(true);
-
-  const submit = (message: string) => {
-    setPendingText(message);
-    send.mutate(
-      { chatId, message },
-      {
-        onSuccess: (reply) =>
-          reply.chatId &&
-          navigate({
-            to: "/dashboard/workspace/$workspaceId/agent",
-            params: { workspaceId },
-            search: { chat: reply.chatId },
-          }),
-        onError: (error) => toast.error(error.message),
-        onSettled: () => setPendingText(null),
-      },
-    );
-  };
-
-  const messages = chat?.messages ?? [];
+  const { messages, proposals, isPending, pendingText, submit } =
+    useAgentConversation({
+      workspaceId,
+      chatId,
+      onReply: (reply) =>
+        navigate({
+          to: "/dashboard/workspace/$workspaceId/agent",
+          params: { workspaceId },
+          search: { chat: reply },
+        }),
+    });
   const isNew = !chatId && pendingText === null;
 
   return (
@@ -54,7 +40,7 @@ export function AgentPage({ workspaceId, chatId }: AgentPageProps) {
           <div className="mx-auto flex h-full max-w-[712px] flex-col justify-end gap-3 px-4 pb-[18vh]">
             <AgentComposer
               placeholder={t("navigation:agent.placeholder")}
-              pending={send.isPending}
+              pending={isPending}
               onSubmit={submit}
             />
             {showExamples ? (
@@ -97,19 +83,10 @@ export function AgentPage({ workspaceId, chatId }: AgentPageProps) {
             <AgentTranscript
               workspaceId={workspaceId}
               chatId={chatId}
-              proposals={chat?.proposals}
-              messages={[
-                ...messages,
-                ...(pendingText
-                  ? [{ role: "user" as const, content: pendingText }]
-                  : []),
-                ...send.live.messages,
-                ...(send.live.text
-                  ? [{ role: "assistant" as const, content: send.live.text }]
-                  : []),
-              ]}
+              proposals={proposals}
+              messages={messages}
             />
-            {send.isPending ? (
+            {isPending ? (
               <p className="mt-3 flex items-center gap-2 text-muted-foreground text-xs">
                 <Spinner className="size-3" />
                 {t("navigation:agent.thinking")}
@@ -122,7 +99,7 @@ export function AgentPage({ workspaceId, chatId }: AgentPageProps) {
         <div className="mx-auto w-full max-w-[712px] px-4 pb-6">
           <AgentComposer
             placeholder={t("navigation:agent.followUp")}
-            pending={send.isPending}
+            pending={isPending}
             onSubmit={submit}
           />
         </div>

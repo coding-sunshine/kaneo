@@ -7,10 +7,16 @@ function useGetAssignedTasks(
   workspaceId: string | undefined,
   countOnly = false,
   tab: MyTasksTab = "assigned",
+  projectId?: string,
 ) {
   return useQuery({
-    queryKey: ["assigned-tasks", workspaceId, { countOnly, tab }],
-    queryFn: () => getAssignedTasks(workspaceId ?? "", countOnly, tab),
+    queryKey: [
+      "assigned-tasks",
+      workspaceId,
+      projectId ? { countOnly, tab, projectId } : { countOnly, tab },
+    ],
+    queryFn: () =>
+      getAssignedTasks(workspaceId ?? "", countOnly, tab, projectId),
     enabled: Boolean(workspaceId),
     // The app default skips refetching on mount; these lists go stale while
     // the user works elsewhere.
