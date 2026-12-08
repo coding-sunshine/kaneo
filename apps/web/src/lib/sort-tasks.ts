@@ -72,6 +72,9 @@ export function sortTasks(tasks: Task[], config: SortConfig): Task[] {
       }
     }
 
+    // Ties would otherwise keep the manual board order, which reads as random
+    // in a sorted list. The number never changes, so rows do not jump.
+    if (comparison === 0) return (b.number ?? 0) - (a.number ?? 0);
     return config.direction === "asc" ? comparison : -comparison;
   });
 
