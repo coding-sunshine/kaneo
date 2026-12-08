@@ -53,6 +53,7 @@ async function getAssignedTasks(
   userId: string,
   countOnly = false,
   tab: MyTasksTab = "assigned",
+  projectId?: string,
 ) {
   const isActivity = tab === "activity";
   const now = new Date();
@@ -72,6 +73,7 @@ async function getAssignedTasks(
   const openAndMine = and(
     eq(projectTable.workspaceId, workspaceId),
     isNull(projectTable.archivedAt),
+    projectId ? eq(taskTable.projectId, projectId) : undefined,
     relation,
     ne(taskTable.status, "archived"),
     isNull(taskTable.archivedAt),
@@ -144,6 +146,10 @@ async function getAssignedTasks(
               string | null
             >`(select ${activityTable.type} from ${activityTable} where ${activityTable.taskId} = ${taskTable.id} and ${activityTable.userId} = ${userId} order by ${activityTable.createdAt} desc limit 1)`
           : sql<string | null>`null`,
+        lastAssignedAt:
+          sql<Date>`coalesce((select max(${activityTable.createdAt}) from ${activityTable} where ${activityTable.taskId} = ${taskTable.id} and ${activityTable.type} = 'assignee_changed'), ${taskTable.createdAt})`.as(
+            "last_assigned_at",
+          ),
         reviewRequestedAt: isReview
           ? pendingReviewAt.as("review_requested_at")
           : sql<Date | null>`null`.as("review_requested_at"),
@@ -245,8 +251,11 @@ async function getAssignedTasks(
   return {
     tasks: tasks.map((task) => {
       const reviewRequestedAt = utcDate(task.reviewRequestedAt);
+      const { lastAssignedAt, ...rest } = task;
       return {
-        ...task,
+        ...rest,
+        // coalesce guarantees a value, so the null branch of utcDate is unreachable.
+        assignedAt: utcDate(lastAssignedAt) as Date,
         lastActivityAt: utcDate(task.lastActivityAt),
         reviewRequestedAt,
         reviewSlaDueAt: reviewRequestedAt

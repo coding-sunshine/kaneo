@@ -381,6 +381,10 @@ export const assignedTasksSchema = z
           inCycle: z.boolean().openapi({
             description: "Whether the task is in its team's running cycle.",
           }),
+          assignedAt: responseTimestamp.openapi({
+            description:
+              "When the task was last assigned: its newest assignee change, or its creation when it was created already assigned.",
+          }),
           lastActivityAt: nullableResponseTimestamp.openapi({
             description:
               "The caller's latest activity on the task. Set on the activity tab only.",

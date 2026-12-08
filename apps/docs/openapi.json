@@ -1438,6 +1438,11 @@
             "type": "boolean",
             "description": "Whether the task is in its team's running cycle."
           },
+          "assignedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the task was last assigned: its newest assignee change, or its creation when it was created already assigned."
+          },
           "lastActivityAt": {
             "type": [
               "string",
@@ -1549,6 +1554,7 @@
           "dueDate",
           "position",
           "inCycle",
+          "assignedAt",
           "lastActivityAt",
           "lastActivityType",
           "reviewRequestedAt",
@@ -21564,7 +21570,7 @@
           "Tasks"
         ],
         "summary": "List my tasks",
-        "description": "Get the open tasks of the caller (assigned to them by default; set tab=created or tab=subscribed for tasks they created or follow) across a workspace's active projects. Completed and archived tasks are excluded. Ordered by due date (undated last), then priority. At most 100 tasks are returned; total counts all of them. Set countOnly=true to return just that total without loading task rows or labels.",
+        "description": "Get the open tasks of the caller (assigned to them by default; set tab=created or tab=subscribed for tasks they created or follow) across a workspace's active projects. Completed and archived tasks are excluded. Ordered by due date (undated last), then priority. At most 100 tasks are returned; total counts all of them. Set countOnly=true to return just that total without loading task rows or labels. Set projectId to limit the list and the total to one team; a team the caller cannot open gives an empty list. Each task carries assignedAt, when it was last assigned.",
         "parameters": [
           {
             "schema": {
@@ -21604,6 +21610,17 @@
             "required": false,
             "description": "Return only the total, with an empty tasks array, without loading task rows or labels.",
             "name": "countOnly",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Only tasks of this team (project). A team the caller cannot open, or one in another workspace, gives an empty list with total 0."
+            },
+            "required": false,
+            "description": "Only tasks of this team (project). A team the caller cannot open, or one in another workspace, gives an empty list with total 0.",
+            "name": "projectId",
             "in": "query"
           }
         ],
@@ -38533,6 +38550,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 10000
+                  },
+                  "projectId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                    "description": "The team (project) page the person is asking from"
                   }
                 },
                 "required": [
@@ -38632,6 +38654,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 10000
+                  },
+                  "projectId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                    "description": "The team (project) page the person is asking from"
                   }
                 },
                 "required": [

@@ -25,6 +25,7 @@ function task(id: string, dueDate: Date | null): AssignedTask {
     projectSlug: "WEB",
     projectIcon: null,
     labels: [],
+    assignedAt: "2026-01-01T00:00:00.000Z",
     lastActivityAt: null,
     lastActivityType: null,
     reviewRequestedAt: null,

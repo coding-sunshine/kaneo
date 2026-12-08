@@ -151,7 +151,7 @@ const listAssignedTasksRoute = createRoute({
   tags: ["Tasks"],
   summary: "List my tasks",
   description:
-    "Get the open tasks of the caller (assigned to them by default; set tab=created or tab=subscribed for tasks they created or follow) across a workspace's active projects. Completed and archived tasks are excluded. Ordered by due date (undated last), then priority. At most 100 tasks are returned; total counts all of them. Set countOnly=true to return just that total without loading task rows or labels.",
+    "Get the open tasks of the caller (assigned to them by default; set tab=created or tab=subscribed for tasks they created or follow) across a workspace's active projects. Completed and archived tasks are excluded. Ordered by due date (undated last), then priority. At most 100 tasks are returned; total counts all of them. Set countOnly=true to return just that total without loading task rows or labels. Set projectId to limit the list and the total to one team; a team the caller cannot open gives an empty list. Each task carries assignedAt, when it was last assigned.",
   middleware: [
     workspaceAccess.fromQuery(),
     requireWorkspacePermission({ project: ["read"], task: ["read"] }),
@@ -1199,13 +1199,14 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   // Registered ahead of the `/{id}` routes, which would otherwise claim it.
   .openapi(listAssignedTasksRoute, async (c) => {
-    const { workspaceId, countOnly, tab } = c.req.valid("query");
+    const { workspaceId, countOnly, tab, projectId } = c.req.valid("query");
     return c.json(
       await getAssignedTasks(
         workspaceId,
         c.get("userId"),
         countOnly === "true",
         tab,
+        projectId,
       ),
       200,
     );

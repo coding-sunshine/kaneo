@@ -37,6 +37,7 @@ const task = {
   blockedBy: [],
   hasHiddenBlocker: false,
   links: [],
+  assignedAt: "2026-01-01T00:00:00.000Z",
   lastActivityAt: null,
   lastActivityType: null,
   reviewRequestedAt: hoursAgo(50),

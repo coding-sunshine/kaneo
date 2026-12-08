@@ -13,6 +13,13 @@ export const sendMessageBody = z.object({
     description: "Existing chat to continue. Omit to start a new chat.",
   }),
   message: z.string().trim().min(1).max(10_000),
+  projectId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,64}$/)
+    .optional()
+    .openapi({
+      description: "The team (project) page the person is asking from",
+    }),
 });
 
 export const chatMessageSchema = z

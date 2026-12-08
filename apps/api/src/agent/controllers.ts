@@ -83,7 +83,7 @@ export async function sendMessage(
   userId: string,
   workspaceId: string,
   requestHeaders: Headers,
-  body: { chatId?: string; message: string },
+  body: { chatId?: string; message: string; projectId?: string },
   onEvent?: (
     event: AgentEvent | { type: "chat"; chatId: string; title: string },
   ) => void,
@@ -121,6 +121,7 @@ export async function sendMessage(
       {
         meter: { userId, purpose: "assistant" },
         cite: true,
+        focusProjectId: body.projectId,
         writes: CHAT_OFFERED_WRITES,
         propose: proposer({
           userId,

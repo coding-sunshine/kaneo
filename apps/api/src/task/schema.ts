@@ -48,6 +48,10 @@ export const assignedTasksQuery = z.object({
     description:
       "Return only the total, with an empty tasks array, without loading task rows or labels.",
   }),
+  projectId: z.string().min(1).optional().openapi({
+    description:
+      "Only tasks of this team (project). A team the caller cannot open, or one in another workspace, gives an empty list with total 0.",
+  }),
 });
 
 export const triageCountsQuery = z.object({

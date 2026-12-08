@@ -1530,16 +1530,21 @@ export function registerTools(
         openWorldHint: false,
       },
       description:
-        "Call this first when the person asks what is on their plate, what to work on today or how to plan their day. It returns their open work in one workspace, across every project they can open. assigned holds the tasks assigned to them, ordered by due date (undated last) and then priority, with status, priority, dueDate, inCycle (in the running cycle), labels, links (its pull requests and branches, as addresses to open in the repository) and blockedBy (the keys of the open tasks that block it). hasHiddenBlocker true means a task the person cannot open also blocks it: say it is blocked, not by what. toReview holds the tasks that wait for their design review, oldest request first, with reviewSlaDueAt. Each list holds at most 100 tasks; total counts all of them. Plan from this: overdue and due today first, then the running cycle by priority, and say which tasks are blocked and by what. Use get_task for a task's description and list_task_comments for its discussion.",
+        'Call this first when the person asks what is on their plate, what to work on today or how to plan their day. It returns their open work in one workspace, across every project they can open. assigned holds the tasks assigned to them, ordered by due date (undated last) and then priority, with status, priority, dueDate, inCycle (in the running cycle), assignedAt (when it was last assigned, so "assigned to me in the last few days" can be answered), labels, links (its pull requests and branches, as addresses to open in the repository) and blockedBy (the keys of the open tasks that block it). hasHiddenBlocker true means a task the person cannot open also blocks it: say it is blocked, not by what. toReview holds the tasks that wait for their design review, oldest request first, with reviewSlaDueAt. Each list holds at most 100 tasks; total counts all of them. Plan from this: overdue and due today first, then the running cycle by priority, and say which tasks are blocked and by what. Use get_task for a task\'s description and list_task_comments for its discussion.',
       inputSchema: z.object({
         workspaceId: nonEmptyString.describe("Workspace ID"),
+        projectId: nonEmptyString
+          .optional()
+          .describe(
+            "Only this team (project). Omit for every team the person can open.",
+          ),
       }),
     },
-    async ({ workspaceId }) =>
+    async ({ workspaceId, projectId }) =>
       run(async () => {
         const read = (tab: "assigned" | "review") =>
           client.json(
-            `/api/task/assigned?${new URLSearchParams({ workspaceId, tab }).toString()}`,
+            `/api/task/assigned?${new URLSearchParams({ workspaceId, tab, ...(projectId ? { projectId } : {}) }).toString()}`,
             { method: "GET" },
           );
         const [assigned, toReview] = await Promise.all([
