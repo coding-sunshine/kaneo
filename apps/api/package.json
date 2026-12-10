@@ -11,8 +11,8 @@
     }
   },
   "scripts": {
-    "dev": "node init && tsx watch src/index.ts",
-    "build": "node init && vp run compile",
+    "dev": "tsx watch src/index.ts",
+    "build": "vp run compile",
     "lint": "vp check .",
     "typecheck": "vp run check:types",
     "test": "vp run test:run && node --import tsx scripts/mcp-tool-input-bounds.test.ts",
