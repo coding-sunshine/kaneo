@@ -141,6 +141,11 @@ export default defineConfig({
     sourcemap: uploadSourceMaps ? "hidden" : false,
     rollupOptions: {
       output: {
+        // The groups below leave chunks that import each other, and a chunk
+        // reading another's export at its top level ran first and crashed every
+        // page ("reading 'extend'"). This runs module bodies in source order
+        // whatever the chunk layout. pnpm web:build:check catches a regression.
+        strictExecutionOrder: true,
         // Route-level lazy loading stays; this only merges the hundreds of
         // tiny shared chunks a cold load would otherwise fetch one by one.
         codeSplitting: {

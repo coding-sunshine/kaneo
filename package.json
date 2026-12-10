@@ -7,6 +7,7 @@
     "dev": "vp run build:dependencies && vp run --filter \"@kaneo/*\" --filter \"!@kaneo/cli\" --parallel dev",
     "i18n:check": "node ./scripts/i18n/check.mjs",
     "i18n:check:fix": "node ./scripts/i18n/check.mjs --fix",
+    "web:build:check": "node ./scripts/web-build/check.mjs",
     "openapi:check": "node ./scripts/openapi/check.mjs",
     "openapi:check:fix": "node ./scripts/openapi/check.mjs --fix",
     "i18n:report": "node ./scripts/i18n/report.mjs",
