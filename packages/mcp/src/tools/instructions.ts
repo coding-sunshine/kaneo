@@ -8,4 +8,6 @@ export const SERVER_INSTRUCTIONS =
   "Put a file from the conversation into a document with attach_document_file, only when the person asks for it. " +
   "Attach a file from the conversation to a task with attach_task_file only when the person asks. " +
   "To mention someone, pass their ids from list_workspace_members as mentionUserIds; a plain @name notifies nobody. " +
-  "Edit a document's text only when it is not on a topic; for a topic's document, save a revision with file_document.";
+  "Edit a document's text only when it is not on a topic; for a topic's document, save a revision with file_document. " +
+  "For anything not on the person's plate, call search, then fetch with a result's id to read it whole; send a plain sentence as the query. " +
+  "For a file from the conversation, pass it in the file param of attach_task_file or attach_document_file; send base64 only when you have no file param.";

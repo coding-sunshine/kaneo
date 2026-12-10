@@ -22,6 +22,8 @@ export function createMcpServer(): McpServer {
     { name: "kaneo-mcp", version: packageVersion },
     { instructions: SERVER_INSTRUCTIONS },
   );
-  registerTools(server, { client });
+  // Our deploy serves the web app and the API from one origin.
+  const webBaseUrl = normalizeBaseUrl(process.env.KANEO_CLIENT_URL || baseUrl);
+  registerTools(server, { client, webBaseUrl });
   return server;
 }

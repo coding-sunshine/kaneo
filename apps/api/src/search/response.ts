@@ -65,6 +65,18 @@ export const searchResultSchema = z
     isDirect: z.boolean().optional().openapi({
       description: "True when a message is in a direct message.",
     }),
+    matchedIn: z.enum(["text", "file", "meaning"]).optional().openapi({
+      description:
+        "On a task: `file` when it matched only through the words of a file attached to it, `text` when its title or description matched. On a task or document, `meaning` when only search by meaning found it (workspace setting on, query of 3 or more words).",
+    }),
+    snippet: z.string().optional().openapi({
+      description:
+        "Short plain text, at most about 200 characters, around the match. Left out when the result has no body text.",
+    }),
+    url: z.string().optional().openapi({
+      description:
+        "Absolute link to the result in the web app, built from the instance's client URL. Left out for people.",
+    }),
   })
   .openapi("SearchResult");
 

@@ -718,21 +718,24 @@ const chatFileRoute = createRoute({
   tags,
   summary: "Add a file from an assistant chat",
   description:
-    "Store a file an assistant sends from a chat as one of the document's files, and link it at the end of the text. The bytes come in the request as base64, at most 700,000 bytes. The same people may do it as may edit the text, and the stored type comes from the file name's extension, as for an upload. Answers 503 while file storage is not configured on this instance.",
+    "Store a file an assistant sends from a chat as one of the document's files, and link it at the end of the text. The bytes come in the request as base64, at most 700,000 bytes, or as an https downloadUrl the server fetches, at most 25,000,000 bytes. Send exactly one. The same people may do it as may edit the text, and the stored type comes from the file name's extension, as for an upload. Answers 503 while file storage is not configured on this instance.",
   middleware: [...write] as const,
   request: { params: documentParam, body: body(chatFileBody) },
   responses: {
     200: jsonResponse("The stored file", documentFileSchema),
     400: errorResponse(
-      "The bytes are not base64, or the file is empty or too large",
+      "The bytes are not base64, both or neither of contentBase64 and downloadUrl were sent, the download URL is not allowed, or the file is empty or too large",
     ),
     403: noAccess,
     404: notFound,
     409: superseded,
+    413: errorResponse("The downloaded file is too large"),
     415: fileRefused,
+    502: errorResponse("The file could not be downloaded"),
     503: errorResponse(
       "File uploads are not configured on this instance, or the file could not be stored",
     ),
+    504: errorResponse("The download took too long"),
   },
 });
 

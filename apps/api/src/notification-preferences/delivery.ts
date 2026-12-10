@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { sendNotificationEmail } from "@kaneo/email";
 import { and, eq } from "drizzle-orm";
 import db from "../database";
+import { getClientUrl } from "../utils/client-url";
 import {
   notificationTable,
   projectTable,
@@ -36,10 +37,6 @@ type DeliveryContent = {
   title: string;
   body: string;
 };
-
-function getClientUrl() {
-  return process.env.KANEO_CLIENT_URL || "http://localhost:5173";
-}
 
 function buildTaskUrl(workspaceId: string, projectId: string, taskId: string) {
   return `${getClientUrl()}/dashboard/workspace/${workspaceId}/project/${projectId}/task/${taskId}`;

@@ -33,4 +33,10 @@ export type SearchResult = {
   archivedAt?: Date | null;
   channelId?: string;
   isDirect?: boolean;
+  /** `file`: matched only through the words of an attachment; `meaning`: found by search by meaning only. */
+  matchedIn?: "text" | "file" | "meaning";
+  /** Short plain text around the match. */
+  snippet?: string;
+  /** Absolute link to the result in the web app. */
+  url?: string;
 };

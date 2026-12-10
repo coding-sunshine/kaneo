@@ -6,11 +6,10 @@ import { documentFileLine } from "../../document/controllers/file-line";
 import { documentFileContentType } from "../../document/file-types";
 import { MAX_CHAT_FILE_BYTES } from "../../document/schema";
 import { publishEvent } from "../../events";
-import { destinationFetch } from "../../import/destination-fetch";
-import { createGuardedFetch } from "../../import/guarded-fetch";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
 import {
   assertStorageConfigured,
+  getFileExtension,
   isImageContentType,
   putTaskFile,
   taskFileObjectKey,
@@ -20,11 +19,11 @@ import {
   Base64FileError,
   decodeBase64File,
 } from "../../utils/decode-base64-file";
+import { downloadAssistantFile } from "../download-assistant-file";
 
-// An assistant sends bytes in the call (base64, up to the chat file cap) or
-// names an https URL the API downloads: 25 MB inside a minute.
-const MAX_DOWNLOAD_BYTES = 25_000_000;
-const DOWNLOAD_TIMEOUT_MS = 60_000;
+// Keep in step with the allowlist in document/file-types.ts.
+const ACCEPTED_EXTENSIONS =
+  "pdf, doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, txt, md, csv, png, jpg, jpeg, gif, webp, avif, heic, heif";
 const notConfigured = "File uploads are not configured on this instance.";
 
 export type AssistantFileBody = {
@@ -53,97 +52,6 @@ function decode(contentBase64: string) {
       });
     }
     throw error;
-  }
-}
-
-class PlainHttpError extends Error {}
-
-// The guarded fetch follows redirects itself and allows plain http, so every
-// hop is checked here, just before it is sent.
-const httpsOnlyFetch: typeof destinationFetch = (input, init) => {
-  if (new URL(String(input)).protocol !== "https:") {
-    throw new PlainHttpError("The download left https.");
-  }
-  return destinationFetch(input, init);
-};
-
-async function download(downloadUrl: string) {
-  let parsed: URL;
-  try {
-    parsed = new URL(downloadUrl);
-  } catch {
-    throw new HTTPException(400, { message: "Enter a valid download URL." });
-  }
-  // The guarded fetch still allows plain http; an assistant's file may only
-  // come over https.
-  if (parsed.protocol !== "https:") {
-    throw new HTTPException(400, {
-      message: "The download URL must use https.",
-    });
-  }
-
-  const controller = new AbortController();
-  const guard = createGuardedFetch("File download", {
-    cancelSignal: controller.signal,
-    baseFetch: httpsOnlyFetch,
-  });
-  const timer = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
-  try {
-    const response = await guard.fetch(parsed.href, {
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      void response.body?.cancel().catch(() => {});
-      throw new HTTPException(502, {
-        message: `The download answered with status ${response.status}.`,
-      });
-    }
-    const declared = Number(response.headers.get("content-length"));
-    if (declared > MAX_DOWNLOAD_BYTES) {
-      void response.body?.cancel().catch(() => {});
-      throw new HTTPException(413, {
-        message: `A downloaded file can be at most ${MAX_DOWNLOAD_BYTES.toLocaleString("en-US")} bytes.`,
-      });
-    }
-    const reader = response.body?.getReader();
-    if (!reader) {
-      throw new HTTPException(502, { message: "The download had no body." });
-    }
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_DOWNLOAD_BYTES) {
-        void reader.cancel().catch(() => {});
-        throw new HTTPException(413, {
-          message: `A downloaded file can be at most ${MAX_DOWNLOAD_BYTES.toLocaleString("en-US")} bytes.`,
-        });
-      }
-      chunks.push(Buffer.from(value));
-    }
-    return Buffer.concat(chunks);
-  } catch (error) {
-    if (error instanceof HTTPException) throw error;
-    if (error instanceof PlainHttpError) {
-      throw new HTTPException(400, {
-        message: "The download URL must use https, also after a redirect.",
-      });
-    }
-    if (guard.failure()?.kind === "destination") {
-      throw new HTTPException(400, {
-        message: "That download URL is not allowed.",
-      });
-    }
-    if (controller.signal.aborted) {
-      throw new HTTPException(504, { message: "The download took too long." });
-    }
-    throw new HTTPException(502, {
-      message: "The file could not be downloaded.",
-    });
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -197,8 +105,11 @@ export async function attachAssistantFile({
 
   const contentType = documentFileContentType(body.filename);
   if (!contentType) {
+    console.warn(
+      `[attach-assistant-file] refused: no accepted extension on the file name (extension "${getFileExtension(body.filename)}")`,
+    );
     throw new HTTPException(415, {
-      message: "This kind of file cannot be attached to a task.",
+      message: `This kind of file cannot be attached to a task. Accepted extensions: ${ACCEPTED_EXTENSIONS}. Send a file name that ends in one of them.`,
     });
   }
 
@@ -226,7 +137,7 @@ export async function attachAssistantFile({
   if (body.contentBase64 !== undefined) {
     bytes = decode(body.contentBase64);
   } else if (body.downloadUrl !== undefined) {
-    bytes = await download(body.downloadUrl);
+    bytes = await downloadAssistantFile(body.downloadUrl);
   } else {
     throw new HTTPException(400, {
       message: "Send exactly one of contentBase64 and downloadUrl.",

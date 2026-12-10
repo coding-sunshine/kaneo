@@ -1,11 +1,8 @@
 import type { Context } from "hono";
 import { ApiError } from "../../errors/api-error";
 import { publishEvent } from "../../events";
-import {
-  getCalendarCallbackUrl,
-  getCalendarOAuthClient,
-  getClientUrl,
-} from "../config";
+import { getCalendarCallbackUrl, getCalendarOAuthClient } from "../config";
+import { getClientUrl } from "../../utils/client-url";
 import { saveConnection } from "../connection";
 import { calendarOAuthState } from "../oauth-state";
 import { calendarProviders } from "../providers";

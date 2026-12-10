@@ -4,6 +4,7 @@ import {
   type ToolRegistrar,
 } from "@kaneo/mcp/tools";
 import { z } from "zod";
+import { getClientUrl } from "../utils/client-url";
 import { cutCurrent } from "./cut-current";
 import {
   applyChangeTask,
@@ -208,7 +209,7 @@ export function buildAgentTools(
       schemas.set(name, inputSchema);
     },
   };
-  registerTools(collector, { client });
+  registerTools(collector, { client, webBaseUrl: getClientUrl() });
   // Tools of the agent's own, beside the MCP ones.
   const local = <S extends z.ZodObject>(
     name: string,

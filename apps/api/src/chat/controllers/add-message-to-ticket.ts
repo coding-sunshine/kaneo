@@ -5,8 +5,8 @@ import createComment from "../../activity/controllers/create-comment";
 import db from "../../database";
 import { projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { getClientUrl } from "../../github-reviews/config";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
+import { getClientUrl } from "../../utils/client-url";
 import { loadMessage } from "./load-message";
 import { messageTicketComment } from "./message-ticket-comment";
 

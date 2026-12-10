@@ -255,7 +255,7 @@ describe("API integration: unified search", () => {
       (await ctx.as(ctx.a)(`${messages}/${deleted}`, json("DELETE"))).status,
     ).toBe(200);
 
-    expect(await ctx.search(ctx.b, "zebra-launch", "messages")).toEqual([]);
+    expect(await ctx.search(ctx.b, "zebra", "messages")).toEqual([]);
     const found = await ctx.search(ctx.b, "walrus-launch", "messages");
     expect(found.map((r) => [r.id, r.content])).toEqual([
       [edited, "walrus-launch final"],

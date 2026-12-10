@@ -1,3 +1,4 @@
+import { getClientUrl } from "../utils/client-url";
 import { registerTools, type ToolRegistrar } from "@kaneo/mcp/tools";
 import type {
   CallToolResult,
@@ -14,6 +15,7 @@ type ShapeToolServer = {
       title?: string;
       description: string;
       inputSchema: z.ZodRawShape;
+      outputSchema?: z.ZodRawShape;
       annotations?: ToolAnnotations;
       _meta?: Record<string, unknown>;
     },
@@ -29,6 +31,9 @@ export function toMcpToolRegistrar(server: ShapeToolServer): McpToolRegistrar {
         {
           description: config.description,
           inputSchema: config.inputSchema.shape,
+          ...(config.outputSchema !== undefined && {
+            outputSchema: config.outputSchema.shape,
+          }),
           ...(config.title !== undefined && { title: config.title }),
           ...(config.annotations !== undefined && {
             annotations: config.annotations,
@@ -110,5 +115,8 @@ export function registerMcpTools(
   baseUrl: string,
   token: string,
 ): void {
-  registerTools(server, { client: new ApiClient(baseUrl, token) });
+  registerTools(server, {
+    client: new ApiClient(baseUrl, token),
+    webBaseUrl: getClientUrl(),
+  });
 }

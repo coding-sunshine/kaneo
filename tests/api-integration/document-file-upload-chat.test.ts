@@ -158,6 +158,22 @@ describe("API integration: a file from an assistant chat goes into a document", 
         400,
       ],
       ["the web as the sender", { sourceClient: "web" }, 400],
+      [
+        "both bytes and a download URL",
+        { downloadUrl: "https://93.184.216.34/plan.pdf" },
+        400,
+      ],
+      ["neither bytes nor a download URL", { contentBase64: undefined }, 400],
+      [
+        "a download URL on plain http",
+        { contentBase64: undefined, downloadUrl: "http://93.184.216.34/a.pdf" },
+        400,
+      ],
+      [
+        "a download URL to a private address",
+        { contentBase64: undefined, downloadUrl: "https://127.0.0.1/a.pdf" },
+        400,
+      ],
     ])("%s", async (_name, over, status) => {
       const response = await attach(
         world.as(world.owner),

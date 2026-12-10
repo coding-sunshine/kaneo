@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { ApiError } from "../../errors/api-error";
-import { getCallbackUrl, getClientUrl, getReviewsOAuthConfig } from "../config";
+import { getClientUrl } from "../../utils/client-url";
+import { getCallbackUrl, getReviewsOAuthConfig } from "../config";
 import { saveConnection } from "../connection";
 import {
   exchangeCode,

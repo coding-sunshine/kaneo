@@ -9,11 +9,8 @@ import {
   workspaceUserTable,
 } from "../database/schema";
 import { projectAccessCondition } from "../project-access/project-access-condition";
-import {
-  getCalendarOAuthClient,
-  getClientUrl,
-  isAnyCalendarConfigured,
-} from "./config";
+import { getClientUrl } from "../utils/client-url";
+import { getCalendarOAuthClient, isAnyCalendarConfigured } from "./config";
 import {
   type CalendarConnectionRow,
   listConnections,

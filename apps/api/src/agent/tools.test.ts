@@ -54,6 +54,7 @@ describe("buildAgentTools", () => {
       "get_task_relations",
       "list_workspace_members",
       "search",
+      "fetch",
       "list_project_columns",
       "list_project_custom_fields",
       "get_task_custom_field_values",

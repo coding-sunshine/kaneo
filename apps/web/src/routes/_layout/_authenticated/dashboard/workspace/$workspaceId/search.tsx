@@ -31,6 +31,7 @@ function SearchComponent() {
     workspaceId,
     type: "all",
     limit: 50,
+    meaning: true,
   });
 
   const handleInputChange = useCallback((value: string) => {

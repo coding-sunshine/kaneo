@@ -659,9 +659,14 @@ export const chatFileBody = z.object({
   contentBase64: z
     .string()
     .max(Math.ceil(MAX_CHAT_FILE_BYTES / 3) * 4)
+    .optional()
     .openapi({
-      description: `The file's bytes, base64 encoded. At most ${MAX_CHAT_FILE_BYTES.toLocaleString("en-US")} bytes before encoding.`,
+      description: `The file's bytes, base64 encoded. At most ${MAX_CHAT_FILE_BYTES.toLocaleString("en-US")} bytes before encoding. Send exactly one of contentBase64 and downloadUrl.`,
     }),
+  downloadUrl: z.string().url().max(4096).optional().openapi({
+    description:
+      "An https URL the server downloads the file from, up to 25,000,000 bytes. Send exactly one of contentBase64 and downloadUrl.",
+  }),
   sourceClient: z
     .enum(DOCUMENT_SOURCE_CLIENTS)
     .exclude(["web"])

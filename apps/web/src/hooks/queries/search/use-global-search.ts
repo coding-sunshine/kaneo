@@ -16,6 +16,8 @@ type SearchParams = {
   workspaceId: string | undefined;
   projectId?: string;
   limit?: number;
+  /** Also add results close in meaning; only the search page asks. */
+  meaning?: boolean;
 };
 
 function useGlobalSearch({ workspaceId, ...params }: SearchParams) {

@@ -836,7 +836,7 @@ describe("registerTools", () => {
     const { server, tools } = createServerMock();
     const client = { json: vi.fn().mockResolvedValue([]) };
     registerTools(server as never, { client: client as never });
-    await tools.get("search")?.handler({ q: "plan" });
+    await tools.get("search")?.handler({ q: "plan", workspaceId: "ws1" });
     const [, init] = client.json.mock.calls[0] as [string, RequestInit];
     expect(new Headers(init.headers).get("x-kaneo-ai-reader")).toBe("1");
   });
@@ -882,6 +882,7 @@ describe("registerTools", () => {
       "/api/document/workspace/ws%201/doc%2F1/files",
       {
         method: "POST",
+        timeoutMs: 75_000,
         body: JSON.stringify({
           filename: "Plan.pdf",
           contentBase64: "JVBERg==",
@@ -1057,6 +1058,42 @@ describe("registerTools", () => {
           file: { download_url: "https://x/a" },
         }),
       ).toThrow();
+    });
+
+    it("attach_document_file takes a file param and sends downloadUrl", async () => {
+      const { tools, client } = setup();
+      const tool = tools.get("attach_document_file");
+      expect(tool?.config._meta).toEqual({ "openai/fileParams": ["file"] });
+      const result = await tool?.handler({
+        workspaceId: "ws1",
+        documentId: "d/1",
+        file,
+        sourceClient: "chatgpt",
+      });
+      expect(result?.isError).toBe(false);
+      expect(client.json).toHaveBeenCalledWith(
+        "/api/document/workspace/ws1/d%2F1/files",
+        {
+          method: "POST",
+          timeoutMs: 75_000,
+          body: JSON.stringify({
+            filename: "Plan.pdf",
+            downloadUrl: "https://files.example/a",
+            sourceClient: "chatgpt",
+          }),
+        },
+      );
+      const base = { workspaceId: "ws1", documentId: "d1" };
+      const none = await tool?.handler(base);
+      const both = await tool?.handler({
+        ...base,
+        file,
+        filename: "a.pdf",
+        contentBase64: "JVBERg==",
+      });
+      expect(none?.isError).toBe(true);
+      expect(both?.isError).toBe(true);
+      expect(client.json).toHaveBeenCalledTimes(1);
     });
 
     it("create_task_comment builds mention tags and posts parentId", async () => {
@@ -1882,6 +1919,14 @@ describe("registerTools", () => {
         "PUT /api/topic/workspace/ws1/tp/task/t1",
         "DELETE /api/topic/workspace/ws1/tp/task/t1",
       ]);
+    });
+
+    it("tells the assistant to search, then fetch", () => {
+      expect(SERVER_INSTRUCTIONS).toContain("call search, then fetch");
+      expect(SERVER_INSTRUCTIONS).toContain("file param");
+      expect(SERVER_INSTRUCTIONS.indexOf("get_my_day")).toBeLessThan(
+        SERVER_INSTRUCTIONS.indexOf("search"),
+      );
     });
 
     it("tells the assistant to edit only pages that are not on a topic", () => {

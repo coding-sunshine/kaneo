@@ -68,12 +68,15 @@ describe("MCP tool catalog", () => {
   });
 
   it("passes only the search filters that were supplied", async () => {
-    await call("search", { q: "login bug" });
-    expect(lastRequest().url).toBe("http://api.test/api/search?q=login+bug");
+    await call("search", { q: "login bug", workspaceId: "ws1" });
+    expect(lastRequest().url).toBe(
+      "http://api.test/api/search?q=login+bug&workspaceId=ws1&meaning=1",
+    );
 
     await call("search", {
       q: "login bug",
       type: "tasks",
+      workspaceId: "ws1",
       projectId: "p1",
       limit: 5,
     });
@@ -81,8 +84,10 @@ describe("MCP tool catalog", () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       q: "login bug",
       type: "tasks",
+      workspaceId: "ws1",
       projectId: "p1",
       limit: "5",
+      meaning: "1",
     });
   });
 

@@ -1,5 +1,6 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { pickFileName } from "./file-name.js";
 import type { ToolClient } from "./register.js";
 
 // The hosted endpoint refuses a request over 1 MiB; the API holds the same
@@ -33,11 +34,6 @@ type Source = {
   contentBase64?: string;
 };
 
-function nameFromUrl(url: string) {
-  const last = new URL(url).pathname.split("/").filter(Boolean).pop();
-  return last ? decodeURIComponent(last) : undefined;
-}
-
 /** Checks what the person sent and returns the body fields for the API. */
 function fileFields({ file, filename, contentBase64 }: Source) {
   if ((file === undefined) === (contentBase64 === undefined)) {
@@ -56,8 +52,13 @@ function fileFields({ file, filename, contentBase64 }: Source) {
     }
     return { filename, contentBase64 };
   }
-  const name =
-    file?.file_name ?? filename ?? nameFromUrl(file?.download_url ?? "");
+  const name = pickFileName({
+    fileName: file?.file_name,
+    filename,
+    downloadUrl: file?.download_url,
+    fileId: file?.file_id,
+    mimeType: file?.mime_type,
+  });
   if (!name) {
     throw new Error("The file has no name: send filename. Nothing was stored.");
   }

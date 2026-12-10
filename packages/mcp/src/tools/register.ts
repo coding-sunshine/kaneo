@@ -6,8 +6,10 @@ import { z } from "zod";
 import { encodeCustomFieldValue } from "../kaneo/custom-field-value.js";
 import { buildFullTaskUpdateBody } from "../kaneo/task-helpers.js";
 import { errorResult, textResult } from "../utils/mcp-result.js";
+import { pickFileName } from "./file-name.js";
 import { getCurrentUser } from "./get-current-user.js";
 import { readOn } from "./read-on.js";
+import { registerSearchFetch } from "./search-fetch.js";
 import {
   attachmentBytesResult,
   attachTaskFile,
@@ -49,6 +51,7 @@ export type ToolRegistrar = {
       title?: string;
       description: string;
       inputSchema: z.ZodObject;
+      outputSchema?: z.ZodObject;
       annotations?: ToolAnnotations;
       _meta?: Record<string, unknown>;
     },
@@ -99,7 +102,7 @@ async function run(
 
 export function registerTools(
   server: ToolRegistrar,
-  ctx: { client: ToolClient },
+  ctx: { client: ToolClient; webBaseUrl?: string },
 ): void {
   const { client } = ctx;
   const registerTool = <S extends z.ZodObject>(
@@ -1120,58 +1123,7 @@ export function registerTools(
       ),
   );
 
-  registerTool(
-    "search",
-    {
-      title: "Search",
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false,
-      },
-      description:
-        "Search across tasks, projects, workspaces, comments, activities, documents, chat messages the caller can read (direct messages only if the caller included them in Settings; channels marked no AI never), and workspace members.",
-      inputSchema: z.object({
-        q: nonEmptyString.describe("Search query"),
-        type: z
-          .enum([
-            "all",
-            "tasks",
-            "projects",
-            "workspaces",
-            "comments",
-            "activities",
-            "documents",
-            "messages",
-            "people",
-          ])
-          .optional()
-          .describe("Restrict results to one kind. Defaults to all."),
-        workspaceId: optionalNonEmptyString.describe("Limit to one workspace"),
-        projectId: optionalNonEmptyString.describe("Limit to one project"),
-        limit: z
-          .number()
-          .int()
-          .min(1)
-          .max(50)
-          .optional()
-          .describe("Maximum results, 1 to 50. Defaults to 20."),
-      }),
-    },
-    async (args) => {
-      const qs = new URLSearchParams({ q: args.q });
-      if (args.type) qs.set("type", args.type);
-      if (args.workspaceId) qs.set("workspaceId", args.workspaceId);
-      if (args.projectId) qs.set("projectId", args.projectId);
-      if (args.limit !== undefined) qs.set("limit", String(args.limit));
-      return run(() =>
-        client.json(`/api/search?${qs.toString()}`, {
-          headers: { [AI_READER_HEADER]: "1" },
-        }),
-      );
-    },
-  );
+  registerSearchFetch(server, ctx);
 
   registerTool(
     "list_project_columns",
@@ -1774,39 +1726,75 @@ export function registerTools(
         idempotentHint: false,
         openWorldHint: false,
       },
+      _meta: FILE_PARAMS_META,
       description:
-        "Put a file from this conversation into a document, when the person asks for it. Anyone who can edit the document's text can add a file. The file is stored with the document and linked at the end of its text; whoever can open the document can open the file. Send the bytes as base64, at most 700,000 bytes before encoding. The name's extension decides the type: PDF, Office and OpenDocument files, plain text, Markdown, CSV and pictures are taken. When the instance has no file storage, nothing is stored and the error says so: tell the person.",
+        "Put a file from this conversation into a document, when the person asks for it. Anyone who can edit the document's text can add a file. The file is stored with the document and linked at the end of its text; whoever can open the document can open the file. Send file when the client gives you a file; otherwise send filename and contentBase64 (at most 700,000 bytes before encoding). Send exactly one of the two. The name's extension decides the type: PDF, Office and OpenDocument files, plain text, Markdown, CSV and pictures are taken. When the instance has no file storage, nothing is stored and the error says so: tell the person.",
       inputSchema: z.object({
         workspaceId: nonEmptyString.describe("Workspace ID"),
         documentId: nonEmptyString.describe("The document's id"),
+        file: fileParamSchema.optional(),
         filename: nonEmptyString
           .max(255)
-          .describe("The file's name, with its extension"),
-        contentBase64: z.string().describe("The file's bytes, base64 encoded"),
-        sourceClient: z
-          .enum(["claude", "chatgpt"])
           .optional()
-          .describe("The assistant you are, if it is one of these"),
+          .describe("The file's name, with its extension"),
+        contentBase64: z
+          .string()
+          .optional()
+          .describe("The file's bytes, base64 encoded"),
+        sourceClient: sourceClientSchema,
       }),
     },
     async ({
       workspaceId,
       documentId,
+      file,
       filename,
       contentBase64,
       sourceClient,
     }) =>
       run(async () => {
-        if (contentBase64.length > MAX_FILE_BASE64) {
+        if ((file === undefined) === (contentBase64 === undefined)) {
           throw new Error(
-            `The file is too large. One call can send at most ${MAX_FILE_BYTES.toLocaleString("en-US")} bytes. Nothing was stored.`,
+            "Send exactly one of file and contentBase64. Nothing was stored.",
           );
+        }
+        let fields: { filename: string } & (
+          | { contentBase64: string }
+          | { downloadUrl: string }
+        );
+        if (file === undefined) {
+          if (!filename || contentBase64 === undefined) {
+            throw new Error(
+              "Send filename with contentBase64. Nothing was stored.",
+            );
+          }
+          if (contentBase64.length > MAX_FILE_BASE64) {
+            throw new Error(
+              `The file is too large. One call can send at most ${MAX_FILE_BYTES.toLocaleString("en-US")} bytes. Nothing was stored.`,
+            );
+          }
+          fields = { filename, contentBase64 };
+        } else {
+          const name = pickFileName({
+            fileName: file.file_name,
+            filename,
+            downloadUrl: file.download_url,
+            fileId: file.file_id,
+            mimeType: file.mime_type,
+          });
+          if (!name) {
+            throw new Error(
+              "The file has no name: send filename. Nothing was stored.",
+            );
+          }
+          fields = { filename: name, downloadUrl: file.download_url };
         }
         return client.json(
           `/api/document/workspace/${encodeURIComponent(workspaceId)}/${encodeURIComponent(documentId)}/files`,
           {
             method: "POST",
-            body: JSON.stringify({ filename, contentBase64, sourceClient }),
+            timeoutMs: 75_000,
+            body: JSON.stringify({ ...fields, sourceClient }),
           },
         );
       }),

@@ -9876,6 +9876,23 @@
           "isDirect": {
             "type": "boolean",
             "description": "True when a message is in a direct message."
+          },
+          "matchedIn": {
+            "type": "string",
+            "enum": [
+              "text",
+              "file",
+              "meaning"
+            ],
+            "description": "On a task: `file` when it matched only through the words of a file attached to it, `text` when its title or description matched. On a task or document, `meaning` when only search by meaning found it (workspace setting on, query of 3 or more words)."
+          },
+          "snippet": {
+            "type": "string",
+            "description": "Short plain text, at most about 200 characters, around the match. Left out when the result has no body text."
+          },
+          "url": {
+            "type": "string",
+            "description": "Absolute link to the result in the web app, built from the instance's client URL. Left out for people."
           }
         },
         "required": [
@@ -46199,7 +46216,7 @@
           "Documents"
         ],
         "summary": "Add a file from an assistant chat",
-        "description": "Store a file an assistant sends from a chat as one of the document's files, and link it at the end of the text. The bytes come in the request as base64, at most 700,000 bytes. The same people may do it as may edit the text, and the stored type comes from the file name's extension, as for an upload. Answers 503 while file storage is not configured on this instance.",
+        "description": "Store a file an assistant sends from a chat as one of the document's files, and link it at the end of the text. The bytes come in the request as base64, at most 700,000 bytes, or as an https downloadUrl the server fetches, at most 25,000,000 bytes. Send exactly one. The same people may do it as may edit the text, and the stored type comes from the file name's extension, as for an upload. Answers 503 while file storage is not configured on this instance.",
         "parameters": [
           {
             "schema": {
@@ -46234,7 +46251,13 @@
                   "contentBase64": {
                     "type": "string",
                     "maxLength": 933336,
-                    "description": "The file's bytes, base64 encoded. At most 700,000 bytes before encoding."
+                    "description": "The file's bytes, base64 encoded. At most 700,000 bytes before encoding. Send exactly one of contentBase64 and downloadUrl."
+                  },
+                  "downloadUrl": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "format": "uri",
+                    "description": "An https URL the server downloads the file from, up to 25,000,000 bytes. Send exactly one of contentBase64 and downloadUrl."
                   },
                   "sourceClient": {
                     "type": "string",
@@ -46246,8 +46269,7 @@
                   }
                 },
                 "required": [
-                  "filename",
-                  "contentBase64"
+                  "filename"
                 ]
               }
             }
@@ -46265,7 +46287,7 @@
             }
           },
           "400": {
-            "description": "The bytes are not base64, or the file is empty or too large",
+            "description": "The bytes are not base64, both or neither of contentBase64 and downloadUrl were sent, the download URL is not allowed, or the file is empty or too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -46314,6 +46336,16 @@
               }
             }
           },
+          "413": {
+            "description": "The downloaded file is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "415": {
             "description": "The file's name does not end in a type a document can hold",
             "content": {
@@ -46327,8 +46359,28 @@
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
           },
+          "502": {
+            "description": "The file could not be downloaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "503": {
             "description": "File uploads are not configured on this instance, or the file could not be stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The download took too long",
             "content": {
               "application/json": {
                 "schema": {
@@ -50721,7 +50773,7 @@
           "Search"
         ],
         "summary": "Global search",
-        "description": "Search across tasks, projects, workspaces, comments, activities, documents, chat messages and people in one workspace. Messages come only from channels and direct messages the caller can read, archived channels included. Results are ranked by relevance and returned as a single flat list, each entry tagged with its `type`.",
+        "description": "Search across tasks, projects, workspaces, comments, activities, documents, chat messages and people in one workspace. Messages come only from channels and direct messages the caller can read, archived channels included. Results are ranked by relevance and returned as a single flat list, each entry tagged with its `type`, with a short `snippet` around the match and an absolute `url` into the web app. Tasks also match on the words of their attached files (`matchedIn: \"file\"`). Filter by creation date with `since` and `until`, and tasks by `assigneeId`, `status` and `includeArchived`.",
         "parameters": [
           {
             "schema": {
@@ -50786,6 +50838,78 @@
             },
             "required": false,
             "name": "userEmail",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only results created at or after this ISO date or datetime. Applies to tasks, projects, comments, activities, documents and messages."
+            },
+            "required": false,
+            "description": "Only results created at or after this ISO date or datetime. Applies to tasks, projects, comments, activities, documents and messages.",
+            "name": "since",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only results created at or before this ISO date or datetime. A bare date covers that whole day (UTC)."
+            },
+            "required": false,
+            "description": "Only results created at or before this ISO date or datetime. A bare date covers that whole day (UTC).",
+            "name": "until",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Only tasks assigned to this user. With this or `status` set, a search for `all` returns tasks only."
+            },
+            "required": false,
+            "description": "Only tasks assigned to this user. With this or `status` set, a search for `all` returns tasks only.",
+            "name": "assigneeId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Only tasks in this column, for example `in_progress`. With this or `assigneeId` set, a search for `all` returns tasks only."
+            },
+            "required": false,
+            "description": "Only tasks in this column, for example `in_progress`. With this or `assigneeId` set, a search for `all` returns tasks only.",
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Archived tasks, and comments on them, are included unless this is `false`."
+            },
+            "required": false,
+            "description": "Archived tasks, and comments on them, are included unless this is `false`.",
+            "name": "includeArchived",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "true",
+                "false"
+              ],
+              "description": "Set to `1` or `true` to also add results close in meaning to a sentence query, when the workspace has search by meaning on. Off by default."
+            },
+            "required": false,
+            "description": "Set to `1` or `true` to also add results close in meaning to a sentence query, when the workspace has search by meaning on. Off by default.",
+            "name": "meaning",
             "in": "query"
           }
         ],

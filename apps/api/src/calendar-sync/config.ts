@@ -33,13 +33,6 @@ export function getCalendarCallbackUrl(provider: CalendarProviderId) {
   return `${apiUrl}/api/calendar-sync/callback/${provider}`;
 }
 
-export function getClientUrl() {
-  return (process.env.KANEO_CLIENT_URL || "http://localhost:5173").replace(
-    /\/+$/,
-    "",
-  );
-}
-
 /** Only app-relative paths, so the callback cannot redirect off the web app. */
 export function safeReturnPath(path: string | undefined) {
   return path && /^\/(?![/\\])/.test(path)

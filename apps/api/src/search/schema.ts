@@ -1,5 +1,27 @@
 import { z } from "../openapi";
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+// An ISO date or datetime. As an upper bound a bare date means the end of that day.
+const dateParam = (name: string, endOfDay = false) =>
+  z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined) return undefined;
+      const time = Date.parse(value);
+      if (Number.isNaN(time)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `${name} must be an ISO date`,
+        });
+        return z.NEVER;
+      }
+      return new Date(
+        endOfDay && DATE_ONLY.test(value) ? time + 86_400_000 - 1 : time,
+      );
+    });
+
 export const searchQuery = z.object({
   q: z
     .string()
@@ -34,4 +56,36 @@ export const searchQuery = z.object({
         .max(50, "Limit must not exceed 50"),
     ),
   userEmail: z.email().optional(),
+  since: dateParam("since").openapi({
+    description:
+      "Only results created at or after this ISO date or datetime. Applies to tasks, projects, comments, activities, documents and messages.",
+  }),
+  until: dateParam("until", true).openapi({
+    description:
+      "Only results created at or before this ISO date or datetime. A bare date covers that whole day (UTC).",
+  }),
+  assigneeId: z.string().min(1).optional().openapi({
+    description:
+      "Only tasks assigned to this user. With this or `status` set, a search for `all` returns tasks only.",
+  }),
+  status: z.string().min(1).optional().openapi({
+    description:
+      "Only tasks in this column, for example `in_progress`. With this or `assigneeId` set, a search for `all` returns tasks only.",
+  }),
+  includeArchived: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional()
+    .openapi({
+      description:
+        "Archived tasks, and comments on them, are included unless this is `false`.",
+    }),
+  meaning: z
+    .enum(["1", "true", "0", "false"])
+    .transform((v) => v === "1" || v === "true")
+    .optional()
+    .openapi({
+      description:
+        "Set to `1` or `true` to also add results close in meaning to a sentence query, when the workspace has search by meaning on. Off by default.",
+    }),
 });

@@ -58,17 +58,36 @@ describe("full-text search", () => {
     await task("Nothing here", 5);
 
     const results = await search("deploy script");
-    expect(results.map((r) => r.id)).toEqual([exact.id, words.id, body.id]);
-    expect(results.map((r) => r.id)).not.toContain(prefix.id);
+    // The any-word pass fills in after the every-word matches.
+    expect(results.map((r) => r.id)).toEqual([
+      exact.id,
+      words.id,
+      body.id,
+      prefix.id,
+    ]);
 
     // "deplo scr" only matches as prefixes; whole-word matches still win.
     const partial = await search("deplo scr");
-    expect(partial).toHaveLength(3);
-    expect(partial.map((r) => r.id)).toEqual(
+    expect(partial.map((r) => r.id).slice(0, 3)).toEqual(
       expect.arrayContaining([exact.id, words.id, body.id]),
     );
     expect((await search("deploy")).map((r) => r.id)).toContain(prefix.id);
     expect((await search("deploy"))[0].id).not.toBe(prefix.id);
+  });
+
+  it("finds a task by a sentence when only some words match, most words first", async () => {
+    const { search, task } = await setup();
+    const some = await task("Login page colors", 1);
+    const most = await task("Mobile login bug", 2);
+    await task("Unrelated invoice", 3);
+
+    const results = await search("login bug on the mobile app");
+    expect(results.map((r) => r.id)).toEqual([most.id, some.id]);
+    expect((await search("login bug")).map((r) => r.id)).toEqual([
+      most.id,
+      some.id,
+    ]);
+    expect(await search("login bug invoice zzz")).toHaveLength(3);
   });
 
   it("puts an identifier match first and keeps substring matching for short queries", async () => {

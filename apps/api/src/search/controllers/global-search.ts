@@ -1,5 +1,15 @@
-import type { SQLWrapper } from "drizzle-orm";
-import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import db from "../../database";
 import {
   activityTable,
@@ -15,19 +25,39 @@ import { documentParentName } from "../../document/controllers/list-documents";
 import { documentVisibility, topicAccess } from "../../document/visibility";
 import { canAccessProject } from "../../project-access/can-access-project";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
-import { bodyVector, buildFtsQuery, ftsMatch, titleBodyVector } from "../fts";
-import { fileWordsMatch } from "../file-words-match";
+import {
+  anyWordMatch,
+  bodyVector,
+  buildFtsQuery,
+  fillWithAnyWord,
+  ftsMatch,
+  titleBodyVector,
+} from "../fts";
+import { fileWordsMatch, taskFileWordsMatch } from "../file-words-match";
+import {
+  createdInRange,
+  hasTaskOnlyFilter,
+  notArchivedTask,
+  type SearchFilters,
+  taskFilters,
+} from "../filters";
 import { escapeLikePattern } from "../like-pattern";
+import { addMeaning, type MeaningKind } from "../hybrid";
+import { meaningDeps } from "../meaning-deps";
 import { pickAcrossTypes } from "../pick-across-types";
+import { withUrls } from "../result-url";
 import type { SearchResult } from "../search-result";
+import { withSnippets } from "../snippet";
 import { searchMessages } from "./search-messages";
 import { searchPeople } from "./search-people";
 import { TASK_SHORT_ID_PATTERN } from "../task-short-id";
 
-type SearchParams = {
+type SearchParams = SearchFilters & {
   query: string;
   /** An AI reads the results: channels marked no AI are left out. */
   forAi?: boolean;
+  /** Add results close in meaning; off unless the caller asks. */
+  meaning?: boolean;
   userEmail?: string;
   userId?: string;
   type?:
@@ -103,12 +133,19 @@ async function globalSearch(params: SearchParams): Promise<{
     query,
     userId,
     userEmail,
-    type = "all",
+    type: requestedType = "all",
     workspaceId,
     projectId,
     limit = 20,
     forAi = false,
+    meaning = false,
+    ...filters
   } = params;
+  // A status or assignee only means something for tasks.
+  const type =
+    requestedType === "all" && hasTaskOnlyFilter(filters)
+      ? "tasks"
+      : requestedType;
 
   let resolvedUserId = userId;
   if (!resolvedUserId && userEmail) {
@@ -208,6 +245,7 @@ async function globalSearch(params: SearchParams): Promise<{
           and(
             workspaceFilter,
             projectId ? eq(taskTable.projectId, projectId) : undefined,
+            taskFilters(filters),
             // A project key may hold `_`, which `ilike` reads as "any one
             // character", so `DE_-23` would also match a task in `DEP` and the
             // `limit(1)` below would pick whichever came back first. Escaping
@@ -256,48 +294,112 @@ async function globalSearch(params: SearchParams): Promise<{
       END
     `;
 
-    const taskQuery = db
-      .select({
-        id: taskTable.id,
-        title: taskTable.title,
-        description: taskTable.description,
-        projectId: taskTable.projectId,
-        projectName: projectTable.name,
-        projectSlug: projectTable.slug,
-        workspaceId: projectTable.workspaceId,
-        workspaceName: workspaceTable.name,
-        userId: taskTable.userId,
-        userName: userTable.name,
-        createdAt: taskTable.createdAt,
-        taskNumber: taskTable.number,
-        priority: taskTable.priority,
-        status: taskTable.status,
-        archivedAt: taskTable.archivedAt,
-        relevanceScore: taskRelevanceScore.as("relevanceScore"),
-      })
-      .from(taskTable)
-      .leftJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-      .leftJoin(workspaceTable, eq(projectTable.workspaceId, workspaceTable.id))
-      .leftJoin(userTable, eq(taskTable.userId, userTable.id))
-      .where(
-        and(
-          workspaceFilter,
-          projectId ? eq(taskTable.projectId, projectId) : undefined,
-          taskFts?.match ??
-            or(
-              ilike(taskTable.title, searchPattern),
-              ilike(taskTable.description, searchPattern),
-            ),
-        ),
-      )
-      .orderBy(desc(taskRelevanceScore), desc(taskTable.createdAt))
-      .limit(limit);
+    const selectTasks = (
+      relevance: SQL<number>,
+      match: SQL | undefined,
+      order: SQL[],
+      room: number,
+    ) =>
+      db
+        .select({
+          id: taskTable.id,
+          title: taskTable.title,
+          description: taskTable.description,
+          projectId: taskTable.projectId,
+          projectName: projectTable.name,
+          projectSlug: projectTable.slug,
+          workspaceId: projectTable.workspaceId,
+          workspaceName: workspaceTable.name,
+          userId: taskTable.userId,
+          userName: userTable.name,
+          createdAt: taskTable.createdAt,
+          taskNumber: taskTable.number,
+          priority: taskTable.priority,
+          status: taskTable.status,
+          archivedAt: taskTable.archivedAt,
+          relevanceScore: relevance.as("relevanceScore"),
+        })
+        .from(taskTable)
+        .leftJoin(projectTable, eq(taskTable.projectId, projectTable.id))
+        .leftJoin(
+          workspaceTable,
+          eq(projectTable.workspaceId, workspaceTable.id),
+        )
+        .leftJoin(userTable, eq(taskTable.userId, userTable.id))
+        .where(
+          and(
+            workspaceFilter,
+            projectId ? eq(taskTable.projectId, projectId) : undefined,
+            taskFilters(filters),
+            match,
+          ),
+        )
+        .orderBy(...order, desc(taskTable.createdAt))
+        .limit(room);
 
-    const tasks = await taskQuery;
+    // Tasks whose attached files hold every word, when title and description
+    // do not: the same filters and access rules as the text pass.
+    const textTasks = await selectTasks(
+      taskRelevanceScore,
+      taskFts?.match ??
+        or(
+          ilike(taskTable.title, searchPattern),
+          ilike(taskTable.description, searchPattern),
+        ),
+      [desc(taskRelevanceScore)],
+      limit,
+    );
+    const textIds = textTasks.map((task) => task.id);
+    const fileTasks: typeof textTasks = fts
+      ? await selectTasks(
+          sql<number>`2`,
+          and(
+            taskFileWordsMatch(taskTable.id, fts),
+            textIds.length ? notInArray(taskTable.id, textIds) : undefined,
+          ),
+          [],
+          limit,
+        )
+      : [];
+    // Any-word hits, text first and then files, only fill what is left.
+    const fileIds = new Set(fileTasks.map((task) => task.id));
+    const tasks = await fillWithAnyWord(
+      [...textTasks, ...fileTasks],
+      limit,
+      fts,
+      async (any, exclude, room) => {
+        const m = anyWordMatch(
+          titleBodyVector(taskTable.title, taskTable.description),
+          any,
+        );
+        const byText = await selectTasks(
+          m.score,
+          and(m.match, notInArray(taskTable.id, exclude)),
+          m.order,
+          room,
+        );
+        if (byText.length >= room) return byText;
+        const byFile = await selectTasks(
+          sql<number>`0.5`,
+          and(
+            taskFileWordsMatch(taskTable.id, any),
+            notInArray(taskTable.id, [
+              ...exclude,
+              ...byText.map((task) => task.id),
+            ]),
+          ),
+          [],
+          room - byText.length,
+        );
+        for (const task of byFile) fileIds.add(task.id);
+        return [...byText, ...byFile];
+      },
+    );
 
     for (const task of tasks) {
       if (seenTaskIds.has(task.id)) continue;
       results.push({
+        matchedIn: fileIds.has(task.id) ? "file" : "text",
         id: task.id,
         type: "task",
         title: task.title,
@@ -344,6 +446,7 @@ async function globalSearch(params: SearchParams): Promise<{
       .where(
         and(
           workspaceFilter,
+          createdInRange(projectTable.createdAt, filters),
           or(
             ilike(projectTable.name, searchPattern),
             ilike(projectTable.description, searchPattern),
@@ -433,46 +536,75 @@ async function globalSearch(params: SearchParams): Promise<{
       END
     `;
 
-    const activityQuery = db
-      .select({
-        id: activityTable.id,
-        type: activityTable.type,
-        content: activityTable.content,
-        eventData: activityTable.eventData,
-        taskId: activityTable.taskId,
-        taskTitle: taskTable.title,
-        taskNumber: taskTable.number,
-        projectId: projectTable.id,
-        projectName: projectTable.name,
-        projectSlug: projectTable.slug,
-        workspaceId: projectTable.workspaceId,
-        workspaceName: workspaceTable.name,
-        userId: activityTable.userId,
-        userName: userTable.name,
-        createdAt: activityTable.createdAt,
-        relevanceScore: activityRelevanceScore.as("relevanceScore"),
-      })
-      .from(activityTable)
-      .leftJoin(taskTable, eq(activityTable.taskId, taskTable.id))
-      .leftJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-      .leftJoin(workspaceTable, eq(projectTable.workspaceId, workspaceTable.id))
-      .leftJoin(userTable, eq(activityTable.userId, userTable.id))
-      .where(
-        and(
-          workspaceFilter,
-          projectId ? eq(taskTable.projectId, projectId) : undefined,
-          activityFts?.match ??
-            or(
-              ilike(searchableActivityText, searchPattern),
-              ilike(taskTable.title, searchPattern),
-            ),
-          type === "comments" ? eq(activityTable.type, "comment") : undefined,
-        ),
-      )
-      .orderBy(desc(activityRelevanceScore), desc(activityTable.createdAt))
-      .limit(limit);
+    const selectActivities = (
+      relevance: SQL<number>,
+      match: SQL | undefined,
+      order: SQL[],
+      room: number,
+    ) =>
+      db
+        .select({
+          id: activityTable.id,
+          type: activityTable.type,
+          content: activityTable.content,
+          eventData: activityTable.eventData,
+          taskId: activityTable.taskId,
+          taskTitle: taskTable.title,
+          taskNumber: taskTable.number,
+          projectId: projectTable.id,
+          projectName: projectTable.name,
+          projectSlug: projectTable.slug,
+          workspaceId: projectTable.workspaceId,
+          workspaceName: workspaceTable.name,
+          userId: activityTable.userId,
+          userName: userTable.name,
+          createdAt: activityTable.createdAt,
+          relevanceScore: relevance.as("relevanceScore"),
+        })
+        .from(activityTable)
+        .leftJoin(taskTable, eq(activityTable.taskId, taskTable.id))
+        .leftJoin(projectTable, eq(taskTable.projectId, projectTable.id))
+        .leftJoin(
+          workspaceTable,
+          eq(projectTable.workspaceId, workspaceTable.id),
+        )
+        .leftJoin(userTable, eq(activityTable.userId, userTable.id))
+        .where(
+          and(
+            workspaceFilter,
+            projectId ? eq(taskTable.projectId, projectId) : undefined,
+            createdInRange(activityTable.createdAt, filters),
+            notArchivedTask(filters),
+            match,
+            type === "comments" ? eq(activityTable.type, "comment") : undefined,
+          ),
+        )
+        .orderBy(...order, desc(activityTable.createdAt))
+        .limit(room);
 
-    const activities = await activityQuery;
+    const activities = await fillWithAnyWord(
+      await selectActivities(
+        activityRelevanceScore,
+        activityFts?.match ??
+          or(
+            ilike(searchableActivityText, searchPattern),
+            ilike(taskTable.title, searchPattern),
+          ),
+        [desc(activityRelevanceScore)],
+        limit,
+      ),
+      limit,
+      fts,
+      (any, exclude, room) => {
+        const m = anyWordMatch(bodyVector(activityTable.content), any);
+        return selectActivities(
+          m.score,
+          and(m.match, notInArray(activityTable.id, exclude)),
+          m.order,
+          room,
+        );
+      },
+    );
 
     for (const activity of activities) {
       const isComment = activity.type === "comment";
@@ -514,80 +646,113 @@ async function globalSearch(params: SearchParams): Promise<{
       ? sql<number>`CASE WHEN ${exactTitle(documentTable.title)} THEN 5 ELSE ${docFts.score(3)} END`
       : sql<number>`CASE WHEN LOWER(${documentTable.title}) LIKE ${searchPattern} THEN 3 ELSE 2 END`;
 
-    const documents = await db
-      .select({
-        id: documentTable.id,
-        title: documentTable.title,
-        projectId: projectTable.id,
-        projectName: projectTable.name,
-        workspaceId: documentTable.workspaceId,
-        workspaceName: workspaceTable.name,
-        userId: documentTable.creatorId,
-        createdAt: documentTable.createdAt,
-        status: documentTable.status,
-        topicName: topicTable.name,
-        scope: documentTable.scope,
-        parentName: documentParentName(resolvedUserId),
-        relevanceScore: docScore.as("relevanceScore"),
-      })
-      .from(documentTable)
-      // A topic the searcher cannot open stays unnamed, as on the document.
-      .leftJoin(
-        topicTable,
-        and(
-          eq(topicTable.id, documentTable.topicId),
-          topicAccess(resolvedUserId, topicTable.id),
-        ),
-      )
-      .leftJoin(
-        workspaceTable,
-        eq(documentTable.workspaceId, workspaceTable.id),
-      )
-      // A document shared by name can sit in a team the searcher cannot
-      // enter; that team stays unnamed.
-      .leftJoin(
-        projectTable,
-        and(
-          eq(documentTable.projectId, projectTable.id),
-          projectAccessCondition(resolvedUserId, projectTable.id),
-        ),
-      )
-      .where(
-        and(
-          workspaceId
-            ? eq(documentTable.workspaceId, workspaceId)
-            : inArray(documentTable.workspaceId, accessibleWorkspaceIds),
-          isNull(documentTable.deletedAt),
-          eq(documentTable.isFolder, false),
-          documentVisibility(resolvedUserId, {
-            id: documentTable.id,
-            workspaceId: documentTable.workspaceId,
-            creatorId: documentTable.creatorId,
-            scope: documentTable.scope,
-            projectId: documentTable.projectId,
-            workProjectId: documentTable.workProjectId,
-            taskId: documentTable.taskId,
-          }),
-          projectId ? eq(projectTable.id, projectId) : undefined,
-          or(
-            docFts?.match ??
-              or(
-                ilike(documentTable.title, searchPattern),
-                ilike(documentTable.content, searchPattern),
-              ),
-            // The words of a file the document holds: a page that is a PDF
-            // or a Word file is found by what the file says.
-            fts ? fileWordsMatch(documentTable.id, fts) : undefined,
+    const selectDocuments = (
+      relevance: SQL<number>,
+      match: SQL | undefined,
+      order: SQL[],
+      room: number,
+    ) =>
+      db
+        .select({
+          id: documentTable.id,
+          title: documentTable.title,
+          projectId: projectTable.id,
+          projectName: projectTable.name,
+          workspaceId: documentTable.workspaceId,
+          workspaceName: workspaceTable.name,
+          userId: documentTable.creatorId,
+          createdAt: documentTable.createdAt,
+          status: documentTable.status,
+          topicName: topicTable.name,
+          scope: documentTable.scope,
+          parentName: documentParentName(resolvedUserId),
+          relevanceScore: relevance.as("relevanceScore"),
+        })
+        .from(documentTable)
+        // A topic the searcher cannot open stays unnamed, as on the document.
+        .leftJoin(
+          topicTable,
+          and(
+            eq(topicTable.id, documentTable.topicId),
+            topicAccess(resolvedUserId, topicTable.id),
           ),
+        )
+        .leftJoin(
+          workspaceTable,
+          eq(documentTable.workspaceId, workspaceTable.id),
+        )
+        // A document shared by name can sit in a team the searcher cannot
+        // enter; that team stays unnamed.
+        .leftJoin(
+          projectTable,
+          and(
+            eq(documentTable.projectId, projectTable.id),
+            projectAccessCondition(resolvedUserId, projectTable.id),
+          ),
+        )
+        .where(
+          and(
+            workspaceId
+              ? eq(documentTable.workspaceId, workspaceId)
+              : inArray(documentTable.workspaceId, accessibleWorkspaceIds),
+            isNull(documentTable.deletedAt),
+            eq(documentTable.isFolder, false),
+            documentVisibility(resolvedUserId, {
+              id: documentTable.id,
+              workspaceId: documentTable.workspaceId,
+              creatorId: documentTable.creatorId,
+              scope: documentTable.scope,
+              projectId: documentTable.projectId,
+              workProjectId: documentTable.workProjectId,
+              taskId: documentTable.taskId,
+            }),
+            projectId ? eq(projectTable.id, projectId) : undefined,
+            createdInRange(documentTable.createdAt, filters),
+            match,
+          ),
+        )
+        // Current documents first, so the limit never cuts one for a draft.
+        .orderBy(
+          desc(sql`${documentTable.status} = 'current'`),
+          ...order,
+          desc(documentTable.createdAt),
+        )
+        .limit(room);
+
+    const documents = await fillWithAnyWord(
+      await selectDocuments(
+        docScore,
+        or(
+          docFts?.match ??
+            or(
+              ilike(documentTable.title, searchPattern),
+              ilike(documentTable.content, searchPattern),
+            ),
+          // The words of a file the document holds: a page that is a PDF
+          // or a Word file is found by what the file says.
+          fts ? fileWordsMatch(documentTable.id, fts) : undefined,
         ),
-      )
-      // Current documents first, so the limit never cuts one for a draft.
-      .orderBy(
-        desc(sql`${documentTable.status} = 'current'`),
-        desc(docScore),
-        desc(documentTable.createdAt),
-      )
-      .limit(limit);
+        [desc(docScore)],
+        limit,
+      ),
+      limit,
+      fts,
+      (any, exclude, room) => {
+        const m = anyWordMatch(
+          titleBodyVector(documentTable.title, documentTable.content),
+          any,
+        );
+        return selectDocuments(
+          m.score,
+          and(
+            or(m.match, fileWordsMatch(documentTable.id, any)),
+            notInArray(documentTable.id, exclude),
+          ),
+          m.order,
+          room,
+        );
+      },
+    );
 
     for (const doc of documents) {
       results.push({
@@ -620,6 +785,7 @@ async function globalSearch(params: SearchParams): Promise<{
           workspaceId,
           limit,
           forAi,
+          filters,
         })),
       );
     if (type === "all" || type === "people")
@@ -651,12 +817,31 @@ async function globalSearch(params: SearchParams): Promise<{
     result.type === "document" ? (documents.shift() ?? result) : result,
   );
 
+  // Search by meaning joins in for a sentence query in one workspace.
+  const kinds = (
+    type === "all"
+      ? ["task", "document"]
+      : type === "tasks"
+        ? ["task"]
+        : type === "documents"
+          ? ["document"]
+          : []
+  ) as MeaningKind[];
+  const merged =
+    meaning && workspaceId && !projectId
+      ? await addMeaning(
+          ordered,
+          { query, userId: resolvedUserId, workspaceId, kinds },
+          meaningDeps(resolvedUserId, workspaceId, filters),
+        )
+      : ordered;
+
   const finalResults =
-    type === "all" ? pickAcrossTypes(ordered, limit) : ordered.slice(0, limit);
+    type === "all" ? pickAcrossTypes(merged, limit) : merged.slice(0, limit);
 
   return {
-    results: finalResults,
-    totalCount: results.length,
+    results: withUrls(await withSnippets(finalResults, query, fts)),
+    totalCount: merged.length,
     searchQuery: query,
   };
 }

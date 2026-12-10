@@ -21,3 +21,13 @@ export const assetWordsMatch = (assetId: SQLWrapper, query: FtsQuery) =>
       AND words.status = 'read'
       AND ${ftsMatch(words, query).match}
   )`;
+
+/** A file attached to this task holds every word of the query. */
+export const taskFileWordsMatch = (taskId: SQLWrapper, query: FtsQuery) =>
+  sql<boolean>`EXISTS (
+    SELECT 1 FROM asset AS held
+    JOIN file_text AS words ON words.asset_id = held.id
+    WHERE held.task_id = ${taskId}
+      AND words.status = 'read'
+      AND ${ftsMatch(words, query).match}
+  )`;

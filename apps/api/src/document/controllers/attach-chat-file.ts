@@ -10,6 +10,7 @@ import {
   putDocumentFile,
   validateTaskAssetUploadInput,
 } from "../../storage/s3";
+import { downloadAssistantFile } from "../../task/download-assistant-file";
 import {
   Base64FileError,
   decodeBase64File,
@@ -55,14 +56,6 @@ export async function attachChatFile(
   if (!contentType) {
     throw new HTTPException(415, { message: fileTypeRefused });
   }
-  const bytes = decode(body.contentBase64);
-  try {
-    validateTaskAssetUploadInput(contentType, bytes.byteLength);
-  } catch (error) {
-    throw new HTTPException(400, {
-      message: error instanceof Error ? error.message : "Invalid file",
-    });
-  }
   try {
     assertStorageConfigured();
   } catch (error) {
@@ -70,6 +63,26 @@ export async function attachChatFile(
       `A file from an assistant chat was refused: ${error instanceof Error ? error.message : notConfigured}`,
     );
     throw new HTTPException(503, { message: notConfigured });
+  }
+  let bytes: Buffer;
+  if (body.contentBase64 !== undefined && body.downloadUrl === undefined) {
+    bytes = decode(body.contentBase64);
+  } else if (
+    body.downloadUrl !== undefined &&
+    body.contentBase64 === undefined
+  ) {
+    bytes = await downloadAssistantFile(body.downloadUrl);
+  } else {
+    throw new HTTPException(400, {
+      message: "Send exactly one of contentBase64 and downloadUrl.",
+    });
+  }
+  try {
+    validateTaskAssetUploadInput(contentType, bytes.byteLength);
+  } catch (error) {
+    throw new HTTPException(400, {
+      message: error instanceof Error ? error.message : "Invalid file",
+    });
   }
 
   let key: string;
