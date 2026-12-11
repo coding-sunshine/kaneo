@@ -74,6 +74,7 @@ import getInstanceStatus from "./instance/controllers/get-instance-status";
 import invitation from "./invitation";
 import label from "./label";
 import projectLabel from "./project-label";
+import analytics from "./analytics";
 import cycle from "./cycle";
 import teamAutomation from "./team-automation";
 import emailIntake from "./email-intake";
@@ -849,6 +850,7 @@ export function createApp() {
   const workspaceWebhookApi = api.route("/workspace-webhook", workspaceWebhook);
   const workspaceExportApi = api.route("/workspace-export", workspaceExport);
   const cycleApi = api.route("/cycle", cycle);
+  const analyticsApi = api.route("/analytics", analytics);
   const teamAutomationApi = api.route("/team-automation", teamAutomation);
   const emailIntakeApi = api.route("/email-intake", emailIntake);
   const workProjectApi = api.route("/work-project", workProject);
@@ -1115,6 +1117,7 @@ export function createApp() {
     workspaceWebhookApi,
     workspaceExportApi,
     cycleApi,
+    analyticsApi,
     teamAutomationApi,
     emailIntakeApi,
     workProjectApi,
@@ -1297,6 +1300,7 @@ const {
   workspaceWebhookApi,
   workspaceExportApi,
   cycleApi,
+  analyticsApi,
   teamAutomationApi,
   emailIntakeApi,
   workProjectApi,
@@ -1370,6 +1374,7 @@ export type AppType =
   | typeof workspaceWebhookApi
   | typeof workspaceExportApi
   | typeof cycleApi
+  | typeof analyticsApi
   | typeof teamAutomationApi
   | typeof emailIntakeApi
   | typeof workProjectApi

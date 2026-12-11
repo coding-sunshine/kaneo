@@ -1,15 +1,38 @@
-import type {
-  CallToolResult,
-  ToolAnnotations,
-} from "@modelcontextprotocol/sdk/types.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { encodeCustomFieldValue } from "../kaneo/custom-field-value.js";
 import { buildFullTaskUpdateBody } from "../kaneo/task-helpers.js";
 import { errorResult, textResult } from "../utils/mcp-result.js";
+import { withConfirm, resolveProject } from "./confirm.js";
 import { pickFileName } from "./file-name.js";
 import { getCurrentUser } from "./get-current-user.js";
 import { readOn } from "./read-on.js";
+import {
+  documentOutputSchema,
+  listProjectsOutputSchema,
+  listTasksOutputSchema,
+  myDayOutputSchema,
+  projectOutputSchema,
+  runRead,
+  taskOutputSchema,
+} from "./read-output-schemas.js";
+import {
+  type ToolClient,
+  type ToolRegistrar,
+  withArgValidation,
+} from "./registrar.js";
+import { registerAnalyticsTools } from "./analytics.js";
+import { registerCycleTools } from "./cycles.js";
+import { registerFavoriteTools } from "./favorites.js";
+import { registerInitiativeTools } from "./initiatives.js";
+import { registerPrompts, WRITE_PROMPTS } from "./prompts.js";
+import { registerReactionTools } from "./reactions.js";
+import { registerResourceTemplates } from "./resources.js";
+import { registerSavedViewTools } from "./saved-views.js";
 import { registerSearchFetch } from "./search-fetch.js";
+import { registerWidgetTools } from "./widget.js";
+import { registerStandupTools } from "./standup.js";
+import { registerTemplateTools } from "./templates.js";
 import {
   attachmentBytesResult,
   attachTaskFile,
@@ -22,6 +45,7 @@ import {
 } from "./task-files.js";
 
 export { SERVER_INSTRUCTIONS } from "./instructions.js";
+export { WRITE_PROMPTS };
 
 /**
  * Sent with every read an AI makes through these tools: the API then leaves
@@ -29,35 +53,14 @@ export { SERVER_INSTRUCTIONS } from "./instructions.js";
  * unless the caller included them in Settings. It only narrows what
  * comes back, so a caller who sends it on its own gains nothing.
  */
-export const AI_READER_HEADER = "x-kaneo-ai-reader";
+export { AI_READER_HEADER } from "./ai-reader-header.js";
 
-export type ToolClient = {
-  readonly usingApiKey?: boolean;
-  json<T = unknown>(
-    path: string,
-    init?: RequestInit & { timeoutMs?: number },
-  ): Promise<T>;
-  // Optional so a small test double can leave it out; the real clients all
-  // have it. A tool that needs a response header must check it is there.
-  jsonWithHeaders?<T = unknown>(
-    path: string,
-    init?: RequestInit & { timeoutMs?: number },
-  ): Promise<{ data: T; headers: Headers }>;
-};
-export type ToolRegistrar = {
-  registerTool(
-    name: string,
-    config: {
-      title?: string;
-      description: string;
-      inputSchema: z.ZodObject;
-      outputSchema?: z.ZodObject;
-      annotations?: ToolAnnotations;
-      _meta?: Record<string, unknown>;
-    },
-    callback: (args: unknown) => Promise<CallToolResult>,
-  ): unknown;
-};
+export type {
+  ToolCallContext,
+  ToolClient,
+  ToolRegistrar,
+  ToolResult,
+} from "./registrar.js";
 
 const prioritySchema = z.enum([
   "no-priority",
@@ -102,25 +105,10 @@ async function run(
 
 export function registerTools(
   server: ToolRegistrar,
-  ctx: { client: ToolClient; webBaseUrl?: string },
+  ctx: { client: ToolClient; webBaseUrl?: string; apps?: boolean },
 ): void {
   const { client } = ctx;
-  const registerTool = <S extends z.ZodObject>(
-    name: string,
-    config: {
-      title?: string;
-      description: string;
-      inputSchema: S;
-      annotations?: ToolAnnotations;
-      _meta?: Record<string, unknown>;
-    },
-    callback: (args: z.output<S>) => Promise<CallToolResult>,
-  ) =>
-    server.registerTool(name, config, async (args) => {
-      const parsed = config.inputSchema.safeParse(args);
-      if (!parsed.success) return errorResult(z.prettifyError(parsed.error));
-      return callback(parsed.data);
-    });
+  const registerTool = withConfirm(withArgValidation(server));
 
   registerTool(
     "whoami",
@@ -175,6 +163,7 @@ export function registerTools(
           .optional()
           .describe("Include archived projects"),
       }),
+      outputSchema: listProjectsOutputSchema,
     },
     async (args) => {
       const { workspaceId, includeArchived } = args;
@@ -182,8 +171,10 @@ export function registerTools(
       if (includeArchived === true) {
         qs.set("includeArchived", "true");
       }
-      return run(() =>
-        client.json(`/api/project?${qs.toString()}`, { method: "GET" }),
+      // The text stays the array it always was; structuredContent wraps it.
+      return runRead(
+        () => client.json(`/api/project?${qs.toString()}`, { method: "GET" }),
+        (items) => ({ items }),
       );
     },
   );
@@ -200,9 +191,10 @@ export function registerTools(
       },
       description: "Get a single project by ID.",
       inputSchema: z.object({ id: nonEmptyString }),
+      outputSchema: projectOutputSchema,
     },
     async (args) =>
-      run(() => client.json(`/api/project/${encodeURIComponent(args.id)}`)),
+      runRead(() => client.json(`/api/project/${encodeURIComponent(args.id)}`)),
   );
 
   registerTool(
@@ -335,6 +327,7 @@ export function registerTools(
       description:
         "List a bounded page of tasks for a project (50 by default, maximum 100). Use pagination.totalPages and page to retrieve the rest; filters and sorting apply before pagination. For every task page, also follow relatedPage through pagination.relatedTotalPages for complete labels, links and column metadata. Custom field values are not included; use get_task_custom_field_values.",
       inputSchema: listTasksSchema,
+      outputSchema: listTasksOutputSchema,
     },
     async (args) => {
       const { projectId, ...rest } = args;
@@ -347,7 +340,7 @@ export function registerTools(
       }
       const q = qs.toString();
       const path = `/api/task/tasks/${encodeURIComponent(projectId)}${q ? `?${q}` : ""}`;
-      return run(() => client.json(path, { method: "GET" }));
+      return runRead(() => client.json(path, { method: "GET" }));
     },
   );
 
@@ -364,9 +357,10 @@ export function registerTools(
       description:
         "Get a task by ID. Custom field values are not included; use get_task_custom_field_values.",
       inputSchema: z.object({ taskId: nonEmptyString }),
+      outputSchema: taskOutputSchema,
     },
     async (args) =>
-      run(() =>
+      runRead(() =>
         client.json(`/api/task/${encodeURIComponent(args.taskId)}`, {
           method: "GET",
         }),
@@ -417,7 +411,9 @@ export function registerTools(
       },
       description: "Create a task in a project.",
       inputSchema: z.object({
-        projectId: nonEmptyString,
+        projectId: optionalNonEmptyString.describe(
+          "Project id. Leave it out to be asked which project, on clients that can ask.",
+        ),
         title: nonEmptyString,
         description: z.string(),
         priority: prioritySchema,
@@ -430,7 +426,10 @@ export function registerTools(
         ),
       }),
     },
-    async (args) => {
+    async (args, call) => {
+      const target = await resolveProject(client, args.projectId, call);
+      if ("error" in target) return errorResult(target.error);
+      if ("result" in target) return target.result;
       const body: Record<string, string | undefined> = {
         title: args.title,
         description: args.description,
@@ -448,7 +447,7 @@ export function registerTools(
         body.userId = args.userId;
       }
       return run(() =>
-        client.json(`/api/task/${encodeURIComponent(args.projectId)}`, {
+        client.json(`/api/task/${encodeURIComponent(target.projectId)}`, {
           method: "POST",
           body: JSON.stringify(body),
         }),
@@ -572,7 +571,8 @@ export function registerTools(
         idempotentHint: true,
         openWorldHint: false,
       },
-      description: "Update only the status (column) of a task.",
+      description:
+        "Update only the status (column) of a task. The status is any column slug from list_project_columns.",
       inputSchema: z.object({
         taskId: nonEmptyString,
         status: nonEmptyString,
@@ -597,15 +597,38 @@ export function registerTools(
         idempotentHint: true,
         openWorldHint: false,
       },
-      description: "List comments on a task.",
-      inputSchema: z.object({ taskId: nonEmptyString }),
+      description:
+        "List comments on a task. Without limit and cursor it returns every comment as an array. With limit (1 to 100, default 50) or cursor (an offset, from nextCursor) it returns {items, nextCursor, total}; nextCursor is null on the last page.",
+      inputSchema: z.object({
+        taskId: nonEmptyString,
+        limit: z.number().int().min(1).max(100).optional(),
+        cursor: z
+          .string()
+          .regex(/^\d{1,9}$/)
+          .optional()
+          .describe("Offset from nextCursor of the previous page"),
+      }),
     },
     async (args) =>
-      run(() =>
-        client.json(`/api/comment/${encodeURIComponent(args.taskId)}`, {
-          method: "GET",
-        }),
-      ),
+      run(async () => {
+        const all = await client.json(
+          `/api/comment/${encodeURIComponent(args.taskId)}`,
+          { method: "GET" },
+        );
+        if (
+          !Array.isArray(all) ||
+          (args.limit === undefined && args.cursor === undefined)
+        ) {
+          return all;
+        }
+        const start = Number(args.cursor ?? 0);
+        const end = start + (args.limit ?? 50);
+        return {
+          items: all.slice(start, end),
+          nextCursor: end < all.length ? String(end) : null,
+          total: all.length,
+        };
+      }),
   );
 
   registerTool(
@@ -1124,6 +1147,17 @@ export function registerTools(
   );
 
   registerSearchFetch(server, ctx);
+  registerCycleTools(server, ctx);
+  registerInitiativeTools(server, ctx);
+  registerSavedViewTools(server, ctx);
+  registerStandupTools(server, ctx);
+  registerTemplateTools(server, ctx);
+  registerFavoriteTools(server, ctx);
+  registerReactionTools(server, ctx);
+  registerAnalyticsTools(server, ctx);
+  registerWidgetTools(server, ctx);
+  registerPrompts(server);
+  registerResourceTemplates(server, ctx);
 
   registerTool(
     "list_project_columns",
@@ -1491,9 +1525,10 @@ export function registerTools(
             "Only this team (project). Omit for every team the person can open.",
           ),
       }),
+      outputSchema: myDayOutputSchema,
     },
     async ({ workspaceId, projectId }) =>
-      run(async () => {
+      runRead(async () => {
         const read = (tab: "assigned" | "review") =>
           client.json(
             `/api/task/assigned?${new URLSearchParams({ workspaceId, tab, ...(projectId ? { projectId } : {}) }).toString()}`,
@@ -1517,10 +1552,26 @@ export function registerTools(
         idempotentHint: true,
         openWorldHint: false,
       },
-      description: "List the signed-in user's notifications.",
-      inputSchema: z.object({}),
+      description:
+        "List the signed-in user's notifications, newest first. The API keeps the newest 50. Pass workspaceId to limit to one workspace, unreadOnly to drop read ones, limit (1 to 50) to cut the list.",
+      inputSchema: z.object({
+        workspaceId: optionalNonEmptyString.describe("Workspace ID"),
+        unreadOnly: z.boolean().optional(),
+        limit: z.number().int().min(1).max(50).optional(),
+      }),
     },
-    async () => run(() => client.json("/api/notification")),
+    async (args) =>
+      run(async () => {
+        const query = args.workspaceId
+          ? `?${new URLSearchParams({ workspaceId: args.workspaceId })}`
+          : "";
+        const all = await client.json(`/api/notification${query}`);
+        if (!Array.isArray(all)) return all;
+        const rows = args.unreadOnly
+          ? all.filter((n) => !(n as { isRead?: boolean }).isRead)
+          : all;
+        return args.limit ? rows.slice(0, args.limit) : rows;
+      }),
   );
 
   const topicRead = {
@@ -1653,9 +1704,10 @@ export function registerTools(
           .optional()
           .describe("Also return the words kept from the document's file"),
       }),
+      outputSchema: documentOutputSchema,
     },
     async ({ workspaceId, documentId, includeFileWords }) =>
-      run(async () => {
+      runRead(async () => {
         const ws = encodeURIComponent(workspaceId);
         const id = encodeURIComponent(documentId);
         const document = await client.json<Record<string, unknown>>(

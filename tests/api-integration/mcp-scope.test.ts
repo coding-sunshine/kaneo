@@ -332,6 +332,8 @@ describe("MCP token scope", () => {
       `/reference/project/${w.team}`,
       `/external-link/task/${w.task}`,
       `/duplicate-suggestion/task/${w.task}`,
+      // Initiatives are read through the MCP initiative tools.
+      `/initiative/workspace/${w.ws}`,
     ]) {
       expect({
         path,

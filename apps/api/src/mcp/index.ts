@@ -4,7 +4,7 @@ import {
   isJsonContentType,
   isLegacyRequest,
 } from "@modelcontextprotocol/server";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { auth } from "../auth";
 import { apiRouter, createRoute, jsonResponse } from "../openapi";
@@ -294,6 +294,13 @@ mcp.get("/.well-known/oauth-protected-resource/api/mcp", (c) =>
   }),
 );
 
+mcp.get("/.well-known/oauth-protected-resource/api/mcp/readonly", (c) =>
+  c.json({
+    resource: `${publicApiUrl}/api/mcp/readonly`,
+    authorization_servers: [`${publicApiUrl}/api`],
+  }),
+);
+
 mcp.get("/.well-known/oauth-authorization-server/api", (c) =>
   c.json({
     issuer: `${publicApiUrl}/api`,
@@ -307,53 +314,66 @@ mcp.get("/.well-known/oauth-authorization-server/api", (c) =>
   }),
 );
 
-mcp.all("/mcp", async (c) => {
-  const authResult = await validateBearerToken(c.req.raw);
-  if (!authResult) {
-    // Canonical RFC 9728 URL: the well-known path goes before the resource
-    // path. MCP clients discover from this header, so it must be the URL
-    // auditors accept; the /api/.well-known alias below stays for clients
-    // that cached the previously advertised URL.
-    const prmUrl = `${publicApiUrl}/.well-known/oauth-protected-resource/api/mcp`;
-    c.header("WWW-Authenticate", `Bearer resource_metadata="${prmUrl}"`);
-    return c.json(
-      {
-        error: "invalid_token",
-        error_description: "Missing or invalid token",
-      },
-      401,
-    );
-  }
+function handleMcp(readOnly: boolean) {
+  const resourcePath = readOnly ? "/api/mcp/readonly" : "/api/mcp";
+  return async (c: Context) => {
+    const authResult = await validateBearerToken(c.req.raw);
+    if (!authResult) {
+      // Canonical RFC 9728 URL: the well-known path goes before the resource
+      // path. MCP clients discover from this header, so it must be the URL
+      // auditors accept; the /api/.well-known alias below stays for clients
+      // that cached the previously advertised URL.
+      const prmUrl = `${publicApiUrl}/.well-known/oauth-protected-resource${resourcePath}`;
+      c.header("WWW-Authenticate", `Bearer resource_metadata="${prmUrl}"`);
+      return c.json(
+        {
+          error: "invalid_token",
+          error_description: "Missing or invalid token",
+        },
+        401,
+      );
+    }
 
-  if (c.req.method !== "POST") {
-    return c.json({ error: "Method not allowed" }, 405);
-  }
+    if (c.req.method !== "POST") {
+      return c.json({ error: "Method not allowed" }, 405);
+    }
 
-  if (!isJsonContentType(c.req.header("content-type"))) {
-    return c.json({ error: "Unsupported Media Type" }, 415);
-  }
+    if (!isJsonContentType(c.req.header("content-type"))) {
+      return c.json({ error: "Unsupported Media Type" }, 415);
+    }
 
-  await mcpRequestBounds(c, async () => {});
+    await mcpRequestBounds(c, async () => {});
 
-  if (
-    !(await isLegacyRequest(c.req.raw.clone(), undefined, {
+    if (
+      !(await isLegacyRequest(c.req.raw.clone(), undefined, {
+        maxRequestBodySize: MCP_BODY_BYTES,
+      }))
+    ) {
+      const modern = createModernMcpHandler(
+        authResult.token,
+        internalApiUrl(),
+        { readOnly },
+      );
+      return modern.fetch(c.req.raw);
+    }
+
+    // A fresh stateless transport lets legacy POSTs reach any replica. It also
+    // accepts session IDs issued before this change after their owner is gone.
+    const transport = new WebStandardStreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
       maxRequestBodySize: MCP_BODY_BYTES,
-    }))
-  ) {
-    const modern = createModernMcpHandler(authResult.token, internalApiUrl());
-    return modern.fetch(c.req.raw);
-  }
+    });
+    const server = createMcpServerForUser(authResult.token, internalApiUrl(), {
+      readOnly,
+    });
+    await server.connect(transport);
+    return transport.handleRequest(c.req.raw);
+  };
+}
 
-  // A fresh stateless transport lets legacy POSTs reach any replica. It also
-  // accepts session IDs issued before this change after their owner is gone.
-  const transport = new WebStandardStreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-    maxRequestBodySize: MCP_BODY_BYTES,
-  });
-  const server = createMcpServerForUser(authResult.token, internalApiUrl());
-  await server.connect(transport);
-  return transport.handleRequest(c.req.raw);
-});
+mcp.all("/mcp", handleMcp(false));
+// Same auth, bounds and token as /mcp, but only read-only tools are exposed.
+mcp.all("/mcp/readonly", handleMcp(true));
 
 export default mcp;
 
@@ -363,6 +383,13 @@ export function mcpWellKnownRoutes(baseUrl: string) {
   wellKnown.get("/.well-known/oauth-protected-resource/api/mcp", (c) =>
     c.json({
       resource: `${baseUrl}/api/mcp`,
+      authorization_servers: [`${baseUrl}/api`],
+    }),
+  );
+
+  wellKnown.get("/.well-known/oauth-protected-resource/api/mcp/readonly", (c) =>
+    c.json({
+      resource: `${baseUrl}/api/mcp/readonly`,
       authorization_servers: [`${baseUrl}/api`],
     }),
   );

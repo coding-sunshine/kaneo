@@ -205,7 +205,7 @@ describe("registerTools", () => {
   it("builds the expected query string for list_tasks", async () => {
     const { server, tools } = createServerMock();
     const client = {
-      json: vi.fn().mockResolvedValue([{ id: "task-1" }]),
+      json: vi.fn().mockResolvedValue({ data: { id: "project-1" } }),
     };
 
     registerTools(server as never, { client: client as never });
@@ -226,9 +226,10 @@ describe("registerTools", () => {
       content: [
         {
           type: "text",
-          text: JSON.stringify([{ id: "task-1" }], null, 2),
+          text: JSON.stringify({ data: { id: "project-1" } }, null, 2),
         },
       ],
+      structuredContent: { data: { id: "project-1" } },
       isError: false,
     });
   });

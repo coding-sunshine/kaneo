@@ -3120,6 +3120,157 @@
           "summary"
         ]
       },
+      "ProjectAnalytics": {
+        "type": "object",
+        "properties": {
+          "overdue": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "description": "Open issues past their due date, canceled and archived excluded."
+              },
+              "tasks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "dueDate": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "assigneeId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "title",
+                    "dueDate",
+                    "status",
+                    "assigneeId"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "count",
+              "tasks"
+            ]
+          },
+          "throughput": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekStart": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "completed": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "weekStart",
+                "completed"
+              ]
+            }
+          },
+          "cycleTime": {
+            "type": "object",
+            "properties": {
+              "medianHours": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "p75Hours": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "n": {
+                "type": "integer",
+                "description": "Issues completed in the window that had a start time."
+              }
+            },
+            "required": [
+              "medianHours",
+              "p75Hours",
+              "n"
+            ]
+          },
+          "burndown": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "note": {
+                "type": "string"
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string"
+                    },
+                    "remaining": {
+                      "type": "integer"
+                    },
+                    "completed": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "remaining",
+                    "completed"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "note",
+              "days"
+            ],
+            "description": "Null unless cycleId is given."
+          }
+        },
+        "required": [
+          "overdue",
+          "throughput",
+          "cycleTime",
+          "burndown"
+        ]
+      },
       "ItIntake": {
         "type": "object",
         "properties": {
@@ -29960,6 +30111,95 @@
           },
           "404": {
             "description": "Team not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/analytics/project/{projectId}": {
+      "get": {
+        "operationId": "getProjectAnalytics",
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Get a team's analytics",
+        "description": "Overdue issues, weekly throughput, cycle time (median and 75th percentile of started to completed) and, with cycleId, a daily cycle burndown. Weeks start on Monday, UTC.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "projectId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 26,
+              "default": 8,
+              "description": "How many UTC weeks (Monday start) to cover. Default 8."
+            },
+            "required": false,
+            "description": "How many UTC weeks (Monday start) to cover. Default 8.",
+            "name": "weeks",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "description": "A cycle of this team; adds its daily burndown."
+            },
+            "required": false,
+            "description": "A cycle of this team; adds its daily burndown.",
+            "name": "cycleId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analytics of the team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectAnalytics"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing permission for this team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Team or cycle not found",
             "content": {
               "application/json": {
                 "schema": {

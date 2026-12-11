@@ -224,7 +224,7 @@ function webUrl(
 const line = (label: string, v: unknown) =>
   v === null || v === undefined || v === "" ? [] : [`${label}: ${v}`];
 
-async function fetchTask(ctx: Ctx, taskId: string, highlight?: string) {
+export async function fetchTask(ctx: Ctx, taskId: string, highlight?: string) {
   const { client } = ctx;
   const task = await client.json<Rec>(`/api/task/${enc(taskId)}`, {
     method: "GET",

@@ -35,6 +35,24 @@ The endpoint serves both MCP protocol eras without server-side sessions. Modern
 reference](/core/integrations/mcp-stateless) for transport behavior, proxy
 requirements, and request limits.
 
+### Read-only endpoint
+
+For clients that should never change data (for example ChatGPT connectors), use:
+
+```
+https://your-kaneo-instance.com/api/mcp/readonly
+```
+
+It signs in the same way as `/api/mcp` but offers only read tools and no write prompts. `list_cycles`, `get_current_cycle` and `catch_up` are left out: the cycle reads bring upcoming cycles up to date, and `catch_up` spends the workspace AI budget.
+
+### Prompts and resources
+
+Clients that support MCP prompts get `plan_my_day`, `weekly_status`, `triage_notifications` and `conversation_to_tickets`. Clients that support resources can open a task by ticket, for example `kaneo://task/KAN-12`, and get its details and latest comments as Markdown.
+
+### Confirmations
+
+When a client supports elicitation, destructive tools (`delete_task`, `delete_label`, `delete_task_attachment`, `delete_task_comment`, `delete_document`) ask for confirmation first, and `create_task` asks which project to use when `projectId` is missing. Clients that cannot ask run these as before. Set `KANEO_MCP_APPS=1` to offer the task card widget to clients that render MCP apps; it is off by default.
+
 ## Stdio package
 
 The `@kaneo/mcp` package runs a local stdio MCP server and authenticates with Kaneo using device authorization. Use this when your MCP client requires stdio transport.

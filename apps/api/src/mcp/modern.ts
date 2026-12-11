@@ -1,5 +1,6 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { SERVER_INSTRUCTIONS } from "@kaneo/mcp/tools";
+import { readOnlyRegistrar } from "./read-only";
 import { registerMcpTools, toMcpToolRegistrar } from "./tools";
 import { MCP_BODY_BYTES, MCP_MAX_TOOL_INPUT_ELEMENTS } from "./request-bounds";
 
@@ -7,6 +8,7 @@ import { MCP_BODY_BYTES, MCP_MAX_TOOL_INPUT_ELEMENTS } from "./request-bounds";
 export function createModernMcpHandler(
   token: string,
   apiUrl: string,
+  opts: { readOnly?: boolean } = {},
 ): ReturnType<typeof createMcpHandler> {
   return createMcpHandler(
     () => {
@@ -20,7 +22,12 @@ export function createModernMcpHandler(
           maxToolInputElements: MCP_MAX_TOOL_INPUT_ELEMENTS,
         },
       );
-      registerMcpTools(toMcpToolRegistrar(server), apiUrl, token);
+      const registrar = toMcpToolRegistrar(server);
+      registerMcpTools(
+        opts.readOnly ? readOnlyRegistrar(registrar) : registrar,
+        apiUrl,
+        token,
+      );
       return server;
     },
     {

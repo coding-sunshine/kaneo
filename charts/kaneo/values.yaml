@@ -152,6 +152,8 @@ kaneo:
   #     value: "300000"
   #   - name: AI_MONTHLY_USD_CAP          # dollars a calendar month (UTC) for all AI calls; default 20
   #     value: "20"
+  #   - name: KANEO_MCP_APPS              # "1" adds the show_task card widget to the MCP server; default off
+  #     value: "1"
   # EXTRACTION_TOTAL_USD_CAP is no longer read; AI_MONTHLY_USD_CAP replaced it.
   extraEnvFrom: []
   # extraEnvFrom:

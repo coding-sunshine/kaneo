@@ -59,6 +59,16 @@ const MAX_RESULT_CHARS = 20_000;
 
 // Reads that return a file's bytes: the agent works with text only.
 const BYTE_READS: readonly string[] = ["get_task_attachment"];
+// Reads the agent does without: they overlap tools it already has or answer
+// questions it cannot act on.
+const AGENT_SKIP: readonly string[] = [
+  "catch_up",
+  "get_daily_brief",
+  "list_favorites",
+  "list_issue_templates",
+  "list_document_templates",
+  "show_task",
+];
 // The agent cannot hold a file from a conversation, so a comment of its own
 // offers no file inputs.
 const COMMENT_FILE_FIELDS = {
@@ -188,11 +198,14 @@ export function buildAgentTools(
         isWrite ? !allowed.has(name) : config.annotations?.readOnlyHint !== true
       )
         return;
-      if (BYTE_READS.includes(name)) return;
+      if (BYTE_READS.includes(name) || AGENT_SKIP.includes(name)) return;
+      // The agent passes no call context, so it cannot be asked for a missing project.
       const inputSchema =
         name === "create_task_comment"
           ? config.inputSchema.omit(COMMENT_FILE_FIELDS)
-          : config.inputSchema;
+          : name === "create_task"
+            ? config.inputSchema.required({ projectId: true })
+            : config.inputSchema;
       const { $schema: _omit, ...parameters } = z.toJSONSchema(
         inputSchema,
       ) as Record<string, unknown>;
@@ -277,6 +290,8 @@ export function buildAgentTools(
     const handler = handlers.get(name);
     if (!handler) return { text: error(`Unknown tool ${name}`), isError: true };
     const result = await handler(args);
+    if (!("content" in result) || !Array.isArray(result.content))
+      return { text: error("The tool needs more input"), isError: true };
     const text = result.content
       .map((part) => (part.type === "text" ? part.text : ""))
       .join("");
