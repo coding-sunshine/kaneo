@@ -723,7 +723,9 @@
 				"fallback": "Wyniki",
 				"document": "Documents",
 				"message": "Messages",
-				"person": "People"
+				"person": "People",
+				"document_comment": "Document comments",
+				"pull_request": "Pull requests"
 			}
 		},
 		"settingsLayout": {
@@ -2603,13 +2605,21 @@
 			"suggestionInProgress": "W trakcie",
 			"suggestionCompleted": "Ukończone",
 			"directMessage": "Direct message",
-			"semantic": {
-				"ask": "Ask by meaning",
-				"matches": "Closest matches",
-				"noAnswer": "No answer, but these matches came close.",
-				"off": "Search by meaning is off on this server. An admin can turn it on with an embedding key.",
-				"running": "Searching by meaning…",
-				"title": "Answer by meaning"
+			"ask": {
+				"budget": "The AI budget is used up for now. Search still works.",
+				"button": "Ask",
+				"matches": "Closest results",
+				"noAnswer": "No answer, but these results came close.",
+				"off": "Answers in search are off. A workspace admin can turn them on in the AI settings.",
+				"running": "Reading the results…",
+				"sources": "Sources",
+				"title": "Ask"
+			},
+			"chips": {
+				"remove": "Remove {{value}}",
+				"since": "since {{value}}",
+				"title": "Filters read from your search",
+				"until": "until {{value}}"
 			}
 		},
 		"create": {
@@ -6777,6 +6787,12 @@
 			"description": "Sends this workspace's messages, tickets and documents to the server's embedding service so search can answer by meaning. Channels with AI turned off and direct messages are never sent. Off until you turn it on.",
 			"egressBlocked": "This workspace keeps its AI text on its own model server, and the embedding service is elsewhere, so search by meaning stays off.",
 			"title": "Search by meaning"
+		},
+		"searchAi": {
+			"searchAnswer": "Answer questions in search",
+			"searchAnswerDescription": "An Ask button in search answers from the top results the asker can open, with sources. It runs only when someone clicks it and counts against the AI budget.",
+			"searchRerank": "Reorder search results with AI",
+			"searchRerankDescription": "A model reorders the top search results by relevance. It sends their titles and snippets to the model, never from channels marked no AI. Off by default."
 		}
 	},
 	"tasks": {

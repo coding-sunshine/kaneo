@@ -14,9 +14,11 @@ import { aiEnabledChannel } from "../assist/ai-allowed-channel";
 import { embed, isSemanticSearchEnabled } from "../assist/embeddings";
 import db from "../database";
 import {
+  activityTable,
   assetTable,
   chatChannelTable,
   chatMessageTable,
+  documentCommentTable,
   documentTable,
   fileTextTable,
   projectTable,
@@ -28,6 +30,8 @@ import {
 import { workspaceIsActive } from "../workspace/archive/active-workspace-sql";
 import { notDraft } from "../task/controllers/task-attachments";
 import {
+  commentText,
+  documentCommentText,
   documentText,
   fileWords,
   md5,
@@ -35,6 +39,7 @@ import {
   taskText,
 } from "./source-text";
 import { textParts } from "./text-parts";
+import { EmbeddingCapError, startIndexRun, takeRunParts } from "./embed-budget";
 import { embeddingEgressAllowed } from "./workspace-setting";
 
 const BATCH = 64;
@@ -43,8 +48,20 @@ const BATCH = 64;
 const LONG_BATCH = 16;
 const PARTS_PER_REQUEST = 16;
 
-type Kind = "message" | "task" | "document" | "file";
-type Column = "messageId" | "taskId" | "documentId" | "assetId";
+type Kind =
+  | "message"
+  | "task"
+  | "document"
+  | "file"
+  | "comment"
+  | "documentComment";
+type Column =
+  | "messageId"
+  | "taskId"
+  | "documentId"
+  | "assetId"
+  | "activityId"
+  | "documentCommentId";
 type Mark = { lastAt: string; lastId: string };
 type Row = {
   sourceId: string;
@@ -59,6 +76,8 @@ const COLUMN: Record<Kind, Column> = {
   task: "taskId",
   document: "documentId",
   file: "assetId",
+  comment: "activityId",
+  documentComment: "documentCommentId",
 };
 // The kinds embedded in parts.
 const LONG = new Set<Kind>(["document", "file"]);
@@ -206,6 +225,70 @@ function changedFiles(workspaceId: string, mark: Mark) {
     .limit(LONG_BATCH);
 }
 
+// Task comments are activity rows of type `comment`; who may read one is
+// decided at search time from its ticket.
+function changedComments(workspaceId: string, mark: Mark) {
+  const at = sql`coalesce(${activityTable.updatedAt}, ${activityTable.createdAt})`;
+  const hash = md5(commentText);
+  return db
+    .select({
+      sourceId: activityTable.id,
+      text: commentText,
+      hash,
+      stale: staleOf(hash),
+      at: sql<string>`${at}::text`,
+    })
+    .from(activityTable)
+    .innerJoin(taskTable, eq(taskTable.id, activityTable.taskId))
+    .innerJoin(projectTable, eq(projectTable.id, taskTable.projectId))
+    .leftJoin(
+      semanticChunkTable,
+      eq(semanticChunkTable.activityId, activityTable.id),
+    )
+    .where(
+      and(
+        eq(projectTable.workspaceId, workspaceId),
+        eq(activityTable.type, "comment"),
+        sql`length(trim(coalesce(${activityTable.content}, ''))) > 0`,
+        afterMark(at, sql`${activityTable.id}`, mark),
+      ),
+    )
+    .orderBy(asc(at), asc(activityTable.id))
+    .limit(BATCH);
+}
+
+function changedDocumentComments(workspaceId: string, mark: Mark) {
+  const at = sql`coalesce(${documentCommentTable.updatedAt}, ${documentCommentTable.createdAt})`;
+  const hash = md5(documentCommentText);
+  return db
+    .select({
+      sourceId: documentCommentTable.id,
+      text: documentCommentText,
+      hash,
+      stale: staleOf(hash),
+      at: sql<string>`${at}::text`,
+    })
+    .from(documentCommentTable)
+    .innerJoin(
+      documentTable,
+      eq(documentTable.id, documentCommentTable.documentId),
+    )
+    .leftJoin(
+      semanticChunkTable,
+      eq(semanticChunkTable.documentCommentId, documentCommentTable.id),
+    )
+    .where(
+      and(
+        eq(documentTable.workspaceId, workspaceId),
+        isNull(documentTable.deletedAt),
+        sql`length(trim(${documentCommentTable.content})) > 0`,
+        afterMark(at, sql`${documentCommentTable.id}`, mark),
+      ),
+    )
+    .orderBy(asc(at), asc(documentCommentTable.id))
+    .limit(BATCH);
+}
+
 const CHANGED: Record<
   Kind,
   (workspaceId: string, mark: Mark) => Promise<Row[]>
@@ -214,6 +297,8 @@ const CHANGED: Record<
   task: changedTasks,
   document: changedDocuments,
   file: changedFiles,
+  comment: changedComments,
+  documentComment: changedDocumentComments,
 };
 
 async function readMark(workspaceId: string, kind: Kind): Promise<Mark> {
@@ -275,32 +360,57 @@ async function embedRows(workspaceId: string, kind: Kind, rows: Row[]) {
       part,
     })),
   );
-  for (let at = 0; at < pieces.length; at += PARTS_PER_REQUEST) {
-    const group = pieces.slice(at, at + PARTS_PER_REQUEST);
-    const vectors = await embed(group.map((piece) => piece.text));
-    for (const [index, piece] of group.entries()) {
-      const set = {
-        // Every part carries the source's hash; part 0 is the one compared.
-        contentHash: piece.row.hash,
-        text: long ? piece.text : null,
-        embedding: vectors[index] as number[],
-        indexedAt: new Date(),
-      };
-      await db
-        .insert(semanticChunkTable)
-        .values({
-          workspaceId,
-          [column]: piece.row.sourceId,
-          part: piece.part,
-          ...set,
-        })
-        .onConflictDoUpdate({
-          target: long
-            ? [semanticChunkTable[column], semanticChunkTable.part]
-            : semanticChunkTable[column],
-          set,
-        });
+  let at = 0;
+  try {
+    while (at < pieces.length) {
+      const group = pieces.slice(
+        at,
+        at + takeRunParts(Math.min(PARTS_PER_REQUEST, pieces.length - at)),
+      );
+      const vectors = await embed(
+        group.map((piece) => piece.text),
+        { workspaceId, purpose: "embedding-index" },
+      );
+      at += group.length;
+      for (const [index, piece] of group.entries()) {
+        const set = {
+          // Every part carries the source's hash; part 0 is the one compared.
+          contentHash: piece.row.hash,
+          text: long ? piece.text : null,
+          embedding: vectors[index] as number[],
+          indexedAt: new Date(),
+        };
+        await db
+          .insert(semanticChunkTable)
+          .values({
+            workspaceId,
+            [column]: piece.row.sourceId,
+            part: piece.part,
+            ...set,
+          })
+          .onConflictDoUpdate({
+            target: long
+              ? [semanticChunkTable[column], semanticChunkTable.part]
+              : semanticChunkTable[column],
+            set,
+          });
+      }
     }
+  } catch (error) {
+    // A cap can stop a source between its parts. Part 0 alone would read as
+    // up to date, so the half-written sources are forgotten and redone.
+    if (error instanceof EmbeddingCapError) {
+      const cut = new Set(
+        pieces.slice(0, at).map((piece) => piece.row.sourceId),
+      );
+      const rest = new Set(pieces.slice(at).map((piece) => piece.row.sourceId));
+      const half = [...cut].filter((id) => rest.has(id));
+      if (half.length)
+        await db
+          .delete(semanticChunkTable)
+          .where(inArray(semanticChunkTable[column], half));
+    }
+    throw error;
   }
   // A source that got shorter loses the parts it no longer has.
   for (const row of long ? stale : []) {
@@ -337,7 +447,8 @@ async function forgetAiDisabledChannels() {
 
 /**
  * Embeds what changed since the last run, a batch of each kind (messages,
- * tickets, documents and the words read from files) per
+ * tickets, documents, the words read from files, and ticket and document
+ * comments) per
  * workspace that turned search by meaning on and may send its text out.
  * The scheduler runs it every minute; a new workspace backfills over its
  * first runs. Does nothing without the server key.
@@ -354,12 +465,21 @@ export async function indexSemanticChunks() {
         workspaceIsActive(semanticSearchSettingTable.workspaceId),
       ),
     );
+  startIndexRun();
   let indexed = 0;
   for (const workspace of workspaces) {
     if (!(await embeddingEgressAllowed(workspace.id))) continue;
-    for (const kind of Object.keys(COLUMN) as Kind[])
-      indexed += await indexKind(workspace.id, kind);
-    indexed += await backfillMessages(workspace.id);
+    try {
+      for (const kind of Object.keys(COLUMN) as Kind[])
+        indexed += await indexKind(workspace.id, kind);
+      indexed += await backfillMessages(workspace.id);
+    } catch (error) {
+      if (!(error instanceof EmbeddingCapError)) throw error;
+      // The workspace's own cap skips it for the day; the others stop the run.
+      // Nothing is marked past what was embedded, so the next run resumes.
+      if (error.scope === "workspace") continue;
+      break;
+    }
   }
   return { indexed };
 }

@@ -21,6 +21,10 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { bodyVector, titleBodyVector } from "../search/fts";
+import {
+  englishBodyVector,
+  englishTitleBodyVector,
+} from "../search/fts-english";
 import type { ChatMessage } from "../agent/openrouter";
 import type { WEBHOOK_CATEGORIES } from "../admin/webhooks/categories";
 import type { AuditWebhookPayload } from "../admin/webhooks/audit-webhook-payload";
@@ -1602,6 +1606,10 @@ export const taskTable = pgTable(
       "gin",
       titleBodyVector(table.title, table.description),
     ),
+    index("task_search_en_idx").using(
+      "gin",
+      englishTitleBodyVector(table.title, table.description),
+    ),
     index("task_project_scheduled_id_idx")
       .on(table.projectId, table.id)
       .where(
@@ -1896,6 +1904,13 @@ export const activityTable = pgTable(
     index("activity_createdAt_idx").on(table.createdAt),
     index("activity_parent_id_idx").on(table.parentId),
     index("activity_search_idx").using("gin", bodyVector(table.content)),
+    index("activity_comment_search_en_idx")
+      .using("gin", englishBodyVector(table.content))
+      .where(sql`${table.type} = 'comment'`),
+    // The embedding indexer reads comments in change order.
+    index("activity_comment_changed_idx")
+      .on(sql`coalesce(${table.updatedAt}, ${table.createdAt})`, table.id)
+      .where(sql`${table.type} = 'comment'`),
     unique("activity_task_external_source_external_url_unique").on(
       table.taskId,
       table.externalSource,
@@ -3293,6 +3308,10 @@ export const documentTable = pgTable(
       "gin",
       titleBodyVector(table.title, table.content),
     ),
+    index("document_search_en_idx").using(
+      "gin",
+      englishTitleBodyVector(table.title, table.content),
+    ),
     index("document_project_idx").on(table.projectId),
     index("document_work_project_idx").on(table.workProjectId),
     index("document_task_idx").on(table.taskId),
@@ -3698,6 +3717,14 @@ export const documentCommentTable = pgTable(
   },
   (table) => [
     index("document_comment_document_idx").on(table.documentId),
+    index("document_comment_search_en_idx").using(
+      "gin",
+      englishBodyVector(table.content),
+    ),
+    index("document_comment_changed_idx").on(
+      sql`coalesce(${table.updatedAt}, ${table.createdAt})`,
+      table.id,
+    ),
     uniqueIndex("document_comment_external_unique").on(
       table.documentId,
       table.externalSource,
@@ -4063,6 +4090,14 @@ export const semanticChunkTable = pgTable(
     documentId: text("document_id").references(() => documentTable.id, {
       onDelete: "cascade",
     }),
+    // A task comment (an activity row of type `comment`).
+    activityId: text("activity_id").references(() => activityTable.id, {
+      onDelete: "cascade",
+    }),
+    documentCommentId: text("document_comment_id").references(
+      () => documentCommentTable.id,
+      { onDelete: "cascade" },
+    ),
     // A file whose kept words (`file_text`) were embedded.
     assetId: text("asset_id").references(() => assetTable.id, {
       onDelete: "cascade",
@@ -4092,6 +4127,10 @@ export const semanticChunkTable = pgTable(
     uniqueIndex("semantic_chunk_task_idx").on(table.taskId),
     uniqueIndex("semantic_chunk_document_idx").on(table.documentId, table.part),
     uniqueIndex("semantic_chunk_asset_idx").on(table.assetId, table.part),
+    uniqueIndex("semantic_chunk_activity_idx").on(table.activityId),
+    uniqueIndex("semantic_chunk_document_comment_idx").on(
+      table.documentCommentId,
+    ),
   ],
 );
 
@@ -4852,6 +4891,8 @@ export const aiFeatureSettingTable = pgTable("ai_feature_setting", {
   triage: boolean("triage").notNull().default(false),
   prSummary: boolean("pr_summary").notNull().default(false),
   chatAssistant: boolean("chat_assistant").notNull().default(false),
+  searchRerank: boolean("search_rerank").notNull().default(false),
+  searchAnswer: boolean("search_answer").notNull().default(false),
   updatedBy: text("updated_by").references(() => userTable.id, {
     onDelete: "set null",
     onUpdate: "cascade",
@@ -5362,5 +5403,39 @@ export const pushDeviceTable = pgTable(
     uniqueIndex("push_device_token_idx").on(table.token),
     index("push_device_user_idx").on(table.userId),
     index("push_device_session_idx").on(table.sessionId),
+  ],
+);
+
+// MCP Events webhook subscriptions. The id is derived from the user, callback
+// URL, event and arguments, so a repeated subscribe refreshes the same row.
+export const mcpEventSubscriptionTable = pgTable(
+  "mcp_event_subscription",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: "cascade" }),
+    eventName: text("event_name").notNull(),
+    arguments: jsonb("arguments").$type<Record<string, string>>().notNull(),
+    callbackUrl: text("callback_url").notNull(),
+    // Encrypted with NOTIFICATION_SECRET_ENCRYPTION_KEY.
+    secret: text("secret").notNull(),
+    verifiedAt: timestamp("verified_at", { mode: "date" }),
+    expiresAt: timestamp("expires_at", { mode: "date" }).notNull(),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+  },
+  (table) => [
+    index("mcp_event_subscription_workspace_event_idx").on(
+      table.workspaceId,
+      table.eventName,
+    ),
   ],
 );

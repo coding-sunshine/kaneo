@@ -2,13 +2,14 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { SERVER_INSTRUCTIONS } from "@kaneo/mcp/tools";
 import { readOnlyRegistrar } from "./read-only";
 import { registerMcpTools, toMcpToolRegistrar } from "./tools";
+import { registerModernMcpEvents } from "./events/register";
 import { MCP_BODY_BYTES, MCP_MAX_TOOL_INPUT_ELEMENTS } from "./request-bounds";
 
 /** Create a stateless MCP 2026 handler with a fresh server per request. */
 export function createModernMcpHandler(
   token: string,
   apiUrl: string,
-  opts: { readOnly?: boolean } = {},
+  opts: { readOnly?: boolean; userId?: string } = {},
 ): ReturnType<typeof createMcpHandler> {
   return createMcpHandler(
     () => {
@@ -28,6 +29,7 @@ export function createModernMcpHandler(
         apiUrl,
         token,
       );
+      if (opts.userId) registerModernMcpEvents(server, opts.userId);
       return server;
     },
     {

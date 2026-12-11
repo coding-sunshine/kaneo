@@ -10,7 +10,9 @@ export type SearchResult = {
     | "activity"
     | "document"
     | "message"
-    | "person";
+    | "person"
+    | "pull_request"
+    | "document_comment";
   title: string;
   description?: string;
   content?: string;
@@ -23,6 +25,7 @@ export type SearchResult = {
   createdAt: Date;
   relevanceScore: number;
   taskId?: string;
+  documentId?: string;
   taskNumber?: number;
   projectSlug?: string;
   priority?: string;

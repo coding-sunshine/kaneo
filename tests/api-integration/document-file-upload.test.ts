@@ -279,9 +279,8 @@ describe("API integration: uploading a file into a document", () => {
 
     const refused = [
       "run.exe",
-      "page.html",
       "drawing.svg",
-      "archive.zip",
+      "archive.7z",
       "README",
       "x.constructor",
       "report.pdf.exe",

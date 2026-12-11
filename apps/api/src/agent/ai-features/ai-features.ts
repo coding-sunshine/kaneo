@@ -6,12 +6,16 @@ export type AiFeatures = {
   triage: boolean;
   prSummary: boolean;
   chatAssistant: boolean;
+  searchRerank: boolean;
+  searchAnswer: boolean;
 };
 
 const OFF: AiFeatures = {
   triage: false,
   prSummary: false,
   chatAssistant: false,
+  searchRerank: false,
+  searchAnswer: false,
 };
 
 /** The workspace's AI feature switches; a workspace without a row has all off. */
@@ -21,6 +25,8 @@ export async function readAiFeatures(workspaceId: string): Promise<AiFeatures> {
       triage: aiFeatureSettingTable.triage,
       prSummary: aiFeatureSettingTable.prSummary,
       chatAssistant: aiFeatureSettingTable.chatAssistant,
+      searchRerank: aiFeatureSettingTable.searchRerank,
+      searchAnswer: aiFeatureSettingTable.searchAnswer,
     })
     .from(aiFeatureSettingTable)
     .where(eq(aiFeatureSettingTable.workspaceId, workspaceId));

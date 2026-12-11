@@ -90,6 +90,7 @@ export async function createCompletion(
   onText?: (delta: string) => void,
   onUsage?: (usage: CompletionUsage) => void,
   endpoint: ModelEndpoint = openRouterEndpoint(),
+  signal?: AbortSignal,
 ): Promise<ChatMessage> {
   const { model } = endpoint;
   const response = await fetch(endpoint.url, {
@@ -104,7 +105,9 @@ export async function createCompletion(
         ? { usage: { include: true }, provider: agentProvider(model) }
         : { stream_options: { include_usage: true } }),
     }),
-    signal: AbortSignal.timeout(90_000),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(90_000)])
+      : AbortSignal.timeout(90_000),
   });
   if (!response.ok || !response.body) {
     throw new Error(`The model request failed (HTTP ${response.status})`);

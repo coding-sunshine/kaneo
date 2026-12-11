@@ -3,6 +3,8 @@ import { assertWithinBudget } from "../agent/budget";
 import { isAgentEnabled } from "../agent/openrouter";
 import { resolveCitations } from "../agent/resolve-citations";
 import { embed } from "../assist/embeddings";
+import { keywordChunks } from "../library/keyword-chunks";
+import { EmbeddingCapError } from "./embed-budget";
 import { runModel } from "../assist/run-model";
 import { loadDocument } from "../document/controllers/load-document";
 import { findChunks } from "./find-chunks";
@@ -12,6 +14,10 @@ import { semanticSearchAllowed } from "./workspace-setting";
 type Reader = Parameters<typeof resolveCitations>[0];
 export type Found = Awaited<ReturnType<typeof findChunks>>;
 const MAX_CHARS = 1500;
+
+// Text from other people must not close a tag and pass for an item boundary.
+const escapeTags = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const SYSTEM = [
   "You answer a teammate's question from the workspace messages, tickets, documents and file texts given, and nothing else.",
@@ -67,14 +73,17 @@ export async function answerFrom(
     .filter((item) => results.some((result) => result.id === item.id))
     .map(
       (item) =>
-        `<${item.kind} id="${item.id}"${item.kind === "message" ? ` channel=${JSON.stringify(item.channelName)}` : ""}>${item.text.slice(0, MAX_CHARS)}</${item.kind}>`,
+        `<${item.kind} id="${item.id}"${item.kind === "message" ? ` channel=${escapeTags(JSON.stringify(item.channelName))}` : ""}>${escapeTags(item.text.slice(0, MAX_CHARS))}</${item.kind}>`,
     )
     .join("\n");
   const result = await runModel(
     { workspaceId: reader.workspaceId, userId: reader.userId, purpose },
     [
       { role: "system", content: SYSTEM },
-      { role: "user", content: `<question>${question}</question>\n${data}` },
+      {
+        role: "user",
+        content: `<question>${escapeTags(question)}</question>\n${data}`,
+      },
     ],
   );
   const parsed = readAnswer(result.content, new Set(results.map((r) => r.id)));
@@ -118,7 +127,18 @@ export async function semanticSearch(
   if (folderId) await assertFolder(reader, folderId);
   // The question is sent out too, so the budget is checked first.
   await assertWithinBudget(reader.workspaceId, reader.userId);
-  const [vector] = await embed([question]);
-  const found = vector ? await findChunks(reader, vector, { folderId }) : [];
+  let found: Awaited<ReturnType<typeof findChunks>>;
+  try {
+    const [vector] = await embed([question], {
+      workspaceId: reader.workspaceId,
+      userId: reader.userId,
+      purpose: "embedding-query",
+    });
+    found = vector ? await findChunks(reader, vector, { folderId }) : [];
+  } catch (error) {
+    // Over the embedding cap: words only, as if search by meaning were off.
+    if (!(error instanceof EmbeddingCapError)) throw error;
+    found = await keywordChunks(reader, question, { folderId });
+  }
   return answerFrom(reader, question, found);
 }

@@ -13946,6 +13946,30 @@
 						"saveError"
 					]
 				},
+				"searchAi": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"searchRerank": {
+							"type": "string"
+						},
+						"searchRerankDescription": {
+							"type": "string"
+						},
+						"searchAnswer": {
+							"type": "string"
+						},
+						"searchAnswerDescription": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"searchRerank",
+						"searchRerankDescription",
+						"searchAnswer",
+						"searchAnswerDescription"
+					]
+				},
 				"semanticSearch": {
 					"type": "object",
 					"additionalProperties": false,
@@ -14035,6 +14059,7 @@
 				"calendarSync",
 				"peopleProfile",
 				"peopleStatus",
+				"searchAi",
 				"semanticSearch"
 			]
 		},
@@ -14460,6 +14485,12 @@
 								},
 								"person": {
 									"type": "string"
+								},
+								"document_comment": {
+									"type": "string"
+								},
+								"pull_request": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -14471,7 +14502,9 @@
 								"document",
 								"fallback",
 								"message",
-								"person"
+								"person",
+								"document_comment",
+								"pull_request"
 							]
 						}
 					},
@@ -27084,14 +27117,14 @@
 						"directMessage": {
 							"type": "string"
 						},
-						"semantic": {
+						"ask": {
 							"type": "object",
 							"additionalProperties": false,
 							"properties": {
 								"title": {
 									"type": "string"
 								},
-								"ask": {
+								"button": {
 									"type": "string"
 								},
 								"running": {
@@ -27100,7 +27133,13 @@
 								"off": {
 									"type": "string"
 								},
+								"budget": {
+									"type": "string"
+								},
 								"noAnswer": {
+									"type": "string"
+								},
+								"sources": {
 									"type": "string"
 								},
 								"matches": {
@@ -27109,12 +27148,33 @@
 							},
 							"required": [
 								"title",
-								"ask",
+								"button",
 								"running",
 								"off",
+								"budget",
 								"noAnswer",
+								"sources",
 								"matches"
 							]
+						},
+						"chips": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"remove": {
+									"type": "string"
+								},
+								"since": {
+									"type": "string"
+								},
+								"until": {
+									"type": "string"
+								}
+							},
+							"required": ["title", "remove", "since", "until"]
 						}
 					},
 					"required": [
@@ -27134,7 +27194,8 @@
 						"suggestionInProgress",
 						"suggestionCompleted",
 						"directMessage",
-						"semantic"
+						"ask",
+						"chips"
 					]
 				},
 				"create": {

@@ -15,6 +15,7 @@ import { estimateTokens } from "./estimate-tokens";
 export async function runModel(
   meter: { workspaceId: string; userId: string; purpose: string },
   messages: ChatMessage[],
+  signal?: AbortSignal,
 ) {
   await assertWithinBudget(meter.workspaceId, meter.userId);
   const endpoint = await workspaceEndpoint(meter.workspaceId);
@@ -27,6 +28,7 @@ export async function runModel(
       usage = reported;
     },
     endpoint,
+    signal,
   );
   const content = reply.content ?? "";
   // A provider that reports no usage still spent tokens: estimate them.

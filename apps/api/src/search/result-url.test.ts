@@ -49,6 +49,35 @@ describe("resultUrl", () => {
     ).toBe(`${base}/channels/c1?messageId=m1`);
   });
 
+  it("links a pull request to its task", () => {
+    expect(
+      resultUrl({
+        id: "l1",
+        type: "pull_request",
+        workspaceId: "w1",
+        projectId: "p1",
+        taskId: "t1",
+      }),
+    ).toBe(`${base}/project/p1/task/t1`);
+    expect(
+      resultUrl({ id: "l1", type: "pull_request", workspaceId: "w1" }),
+    ).toBe(undefined);
+  });
+
+  it("links a document comment to its document with a comment anchor", () => {
+    expect(
+      resultUrl({
+        id: "c1",
+        type: "document_comment",
+        workspaceId: "w1",
+        documentId: "d1",
+      }),
+    ).toBe(`${base}/document/d1#comment-c1`);
+    expect(
+      resultUrl({ id: "c1", type: "document_comment", workspaceId: "w1" }),
+    ).toBe(undefined);
+  });
+
   it("has no link for a person, or a result without a workspace", () => {
     expect(resultUrl({ id: "u", type: "person", workspaceId: "w1" })).toBe(
       undefined,

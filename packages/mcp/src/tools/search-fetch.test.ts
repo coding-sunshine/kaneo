@@ -173,6 +173,57 @@ describe("search", () => {
       "task:t9",
     ]);
   });
+
+  it("passes the new source types and operators through", async () => {
+    const { tools, json } = setup({
+      "/api/auth/organization/list": [{ id: "ws1" }],
+      "/api/search": { results: [] },
+    });
+    for (const type of ["pull_requests", "document_comments"]) {
+      const r = await tools
+        .get("search")!
+        .handler({ q: "status:done @me login", type });
+      expect(r.isError).toBeFalsy();
+    }
+    const urls = json.mock.calls
+      .map((c) => String(c[0]))
+      .filter((u) => u.startsWith("/api/search"));
+    expect(urls[0]).toContain("type=pull_requests");
+    expect(urls[1]).toContain("type=document_comments");
+    expect(urls[0]).toContain(
+      new URLSearchParams({ q: "status:done @me login" }).toString(),
+    );
+  });
+
+  it("describes the operators in the query", () => {
+    const { tools } = setup({});
+    const shape = tools.get("search")!.config.inputSchema.shape;
+    expect(shape.query.description).toContain("status:");
+    expect(shape.query.description).toContain("label:");
+  });
+
+  it("opens a pull request's task and a document comment's document", async () => {
+    const { tools } = setup({
+      "/api/auth/organization/list": [{ id: "ws1" }],
+      "/api/search": {
+        results: [
+          { id: "l1", type: "pull_request", taskId: "t4", title: "Fix" },
+          {
+            id: "c1",
+            type: "document_comment",
+            documentId: "d2",
+            workspaceId: "ws1",
+            title: "Comment on Plan",
+          },
+        ],
+      },
+    });
+    const r = await tools.get("search")!.handler({ q: "x" });
+    expect(r.structuredContent.results.map((x: any) => x.id)).toEqual([
+      "task:t4",
+      "document:ws1/d2",
+    ]);
+  });
 });
 
 describe("fetch", () => {

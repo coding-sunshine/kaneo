@@ -1,5 +1,8 @@
 import { z } from "../openapi";
 
+const OPERATOR_HELP =
+  'What to look for. Operators in the text narrow tasks: `status:in-progress` or `status:"In Progress"` (a column slug or name), `@name` or `@me` (a workspace member by name or email start), `label:bug`, a task key `ENG-12` or `#12`, a "quoted phrase" that must appear in order, and dates such as `yesterday`, `last 7 days`, `since 2026-01-01` or `before 2026-02-01`. A `status`, `assigneeId`, `since` or `until` parameter wins over the same operator in the text. With operators and no other words, tasks are listed.';
+
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 // An ISO date or datetime. As an upper bound a bare date means the end of that day.
@@ -26,7 +29,10 @@ export const searchQuery = z.object({
   q: z
     .string()
     .min(1, "Query must be at least 1 character")
-    .max(512, "Query must not exceed 512 characters"),
+    .max(512, "Query must not exceed 512 characters")
+    .openapi({
+      description: OPERATOR_HELP,
+    }),
   type: z
     .enum([
       "all",
@@ -38,6 +44,8 @@ export const searchQuery = z.object({
       "documents",
       "messages",
       "people",
+      "pull_requests",
+      "document_comments",
     ])
     .optional()
     .default("all"),

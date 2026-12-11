@@ -52,4 +52,47 @@ describe("SearchResultGroup", () => {
     fireEvent.click(screen.getByText("#launch-room"));
     expect(onOpen).toHaveBeenCalledWith(channel);
   });
+
+  it("titles pull requests and document comments and opens them", () => {
+    const onOpen = vi.fn();
+    const pr = {
+      id: "l1",
+      type: "pull_request",
+      title: "Fix login redirect",
+      description: "fix/login",
+      taskId: "t1",
+      projectId: "p1",
+      createdAt: "2026-01-02T03:04:05.000Z",
+      relevanceScore: 2,
+    } as SearchResult;
+    const comment = {
+      id: "dc1",
+      type: "document_comment",
+      title: "Launch plan",
+      content: "Move the date to Friday",
+      documentId: "d1",
+      userName: "Ana",
+      createdAt: "2026-01-02T03:04:05.000Z",
+      relevanceScore: 1,
+    } as SearchResult;
+    render(
+      <>
+        <SearchResultGroup type="pull_request" items={[pr]} onOpen={onOpen} />
+        <SearchResultGroup
+          type="document_comment"
+          items={[comment]}
+          onOpen={onOpen}
+        />
+      </>,
+    );
+    expect(
+      screen.getByRole("region", {
+        name: "navigation:search.groups.pull_request",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Move the date to Friday")).toBeInTheDocument();
+    expect(screen.getByText("fix/login")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Fix login redirect"));
+    expect(onOpen).toHaveBeenCalledWith(pr);
+  });
 });

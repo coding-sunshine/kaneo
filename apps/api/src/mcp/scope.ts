@@ -50,6 +50,9 @@ const AUTH_ALLOWED = new Set([
 const MAKES_TICKET =
   /^\/api\/document\/workspace\/[^/]+\/[^/]+\/receipt\/tickets\//;
 
+// Asking a question over search is a POST that only reads.
+const READ_POSTS = new Set(["/api/search/ask"]);
+
 function isUnder(path: string, prefix: string) {
   return path === prefix || path.startsWith(`${prefix}/`);
 }
@@ -58,6 +61,7 @@ function isUnder(path: string, prefix: string) {
 export function scopedSessionAllows(method: string, path: string): boolean {
   const verb = method.toUpperCase();
   if (isUnder(path, "/api/auth")) return AUTH_ALLOWED.has(`${verb} ${path}`);
+  if (verb === "POST" && READ_POSTS.has(path)) return true;
   if (!READ_METHODS.has(verb) && MAKES_TICKET.test(path)) return false;
   const prefixes = READ_METHODS.has(verb) ? READ_PREFIXES : WRITE_PREFIXES;
   return prefixes.some((prefix) => isUnder(path, prefix));

@@ -6042,12 +6042,22 @@
           "chatAssistant": {
             "type": "boolean",
             "description": "Let people mention @assistant in a chat thread to get a summary posted there, built from what the asker can open."
+          },
+          "searchRerank": {
+            "type": "boolean",
+            "description": "Let a model reorder the top search results by relevance. Sends their titles and snippets to the model."
+          },
+          "searchAnswer": {
+            "type": "boolean",
+            "description": "Let people ask a question in search and get an answer from the top results they can open."
           }
         },
         "required": [
           "triage",
           "prSummary",
-          "chatAssistant"
+          "chatAssistant",
+          "searchRerank",
+          "searchAnswer"
         ],
         "description": "AI features that are off until an admin turns them on."
       },
@@ -9910,12 +9920,73 @@
           "searchQuery": {
             "type": "string",
             "description": "The query that was run."
+          },
+          "parsed": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "description": "The words searched for."
+              },
+              "phrases": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "status": {
+                "type": "string"
+              },
+              "assignees": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "handle": {
+                      "type": "string"
+                    },
+                    "resolved": {
+                      "type": "boolean",
+                      "description": "False when no workspace member matches the handle."
+                    }
+                  },
+                  "required": [
+                    "handle",
+                    "resolved"
+                  ]
+                }
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "ticket": {
+                "type": "string",
+                "description": "`ENG-12` or `#12`."
+              },
+              "since": {
+                "type": "string"
+              },
+              "until": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "phrases",
+              "assignees",
+              "labels"
+            ],
+            "description": "How the query was read: the words left after operators were taken out, and each operator found, so a UI can show them as chips."
           }
         },
         "required": [
           "results",
           "totalCount",
-          "searchQuery"
+          "searchQuery",
+          "parsed"
         ]
       },
       "SearchResult": {
@@ -9934,7 +10005,9 @@
               "activity",
               "document",
               "message",
-              "person"
+              "person",
+              "pull_request",
+              "document_comment"
             ]
           },
           "title": {
@@ -9980,6 +10053,10 @@
           "taskId": {
             "type": "string",
             "description": "The task a comment or activity belongs to."
+          },
+          "documentId": {
+            "type": "string",
+            "description": "The document a document comment belongs to."
           },
           "taskNumber": {
             "type": "number"
@@ -10052,6 +10129,209 @@
           "title",
           "createdAt",
           "relevanceScore"
+        ]
+      },
+      "SearchAsk": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An answer from the results, or null when there is none or no chat model."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MessageCitation"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "task",
+                        "document",
+                        "comment",
+                        "message"
+                      ]
+                    },
+                    "restricted": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "taskId": {
+                      "type": "string",
+                      "description": "The issue a task or a comment is on."
+                    },
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "ticket": {
+                      "type": "string"
+                    },
+                    "channelId": {
+                      "type": "string",
+                      "description": "The channel a chat message is in."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "restricted",
+                    "id",
+                    "title"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "task",
+                        "document",
+                        "comment",
+                        "message"
+                      ]
+                    },
+                    "restricted": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "restricted"
+                  ]
+                }
+              ]
+            }
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "message",
+                    "task",
+                    "document",
+                    "comment"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "snippet": {
+                  "type": "string"
+                },
+                "citation": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MessageCitation"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "task",
+                            "document",
+                            "comment",
+                            "message"
+                          ]
+                        },
+                        "restricted": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "taskId": {
+                          "type": "string",
+                          "description": "The issue a task or a comment is on."
+                        },
+                        "projectId": {
+                          "type": "string"
+                        },
+                        "ticket": {
+                          "type": "string"
+                        },
+                        "channelId": {
+                          "type": "string",
+                          "description": "The channel a chat message is in."
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "restricted",
+                        "id",
+                        "title"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "task",
+                            "document",
+                            "comment",
+                            "message"
+                          ]
+                        },
+                        "restricted": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "restricted"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "snippet",
+                "citation"
+              ]
+            }
+          }
+        },
+        "required": [
+          "answer",
+          "sources",
+          "results"
         ]
       },
       "DailyBriefPreference": {
@@ -40702,7 +40982,7 @@
           "Agent"
         ],
         "summary": "Set AI feature switches",
-        "description": "Turn AI triage suggestions, pull request summaries and the chat assistant on or off for the workspace. Admins and owners only.",
+        "description": "Turn AI triage suggestions, pull request summaries, the chat assistant, search reranking and search answers on or off for the workspace. Admins and owners only.",
         "parameters": [
           {
             "schema": {
@@ -40731,6 +41011,14 @@
                   "chatAssistant": {
                     "type": "boolean",
                     "description": "Let people mention @assistant in a chat thread to get a summary posted there, built from what the asker can open."
+                  },
+                  "searchRerank": {
+                    "type": "boolean",
+                    "description": "Let a model reorder the top search results by relevance. Sends their titles and snippets to the model."
+                  },
+                  "searchAnswer": {
+                    "type": "boolean",
+                    "description": "Let people ask a question in search and get an answer from the top results they can open."
                   }
                 },
                 "description": "The switches to change; any left out keep their value."
@@ -51013,15 +51301,17 @@
           "Search"
         ],
         "summary": "Global search",
-        "description": "Search across tasks, projects, workspaces, comments, activities, documents, chat messages and people in one workspace. Messages come only from channels and direct messages the caller can read, archived channels included. Results are ranked by relevance and returned as a single flat list, each entry tagged with its `type`, with a short `snippet` around the match and an absolute `url` into the web app. Tasks also match on the words of their attached files (`matchedIn: \"file\"`). Filter by creation date with `since` and `until`, and tasks by `assigneeId`, `status` and `includeArchived`.",
+        "description": "Search across tasks, projects, workspaces, comments, activities, documents, chat messages, people, linked pull requests and document comments in one workspace. Messages come only from channels and direct messages the caller can read, archived channels included. Results are ranked by relevance and returned as a single flat list, each entry tagged with its `type`, with a short `snippet` around the match and an absolute `url` into the web app. Tasks also match on the words of their attached files (`matchedIn: \"file\"`). Filter by creation date with `since` and `until`, and tasks by `assigneeId`, `status` and `includeArchived`. The query text takes operators too (`status:`, `@name`, `label:`, `ENG-12`, \"phrases\", dates); the `parsed` field of the response shows how it was read. Open and recent tasks, and the caller's own, rank higher; when an admin turned on reranking, a model reorders the top results.",
         "parameters": [
           {
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512
+              "maxLength": 512,
+              "description": "What to look for. Operators in the text narrow tasks: `status:in-progress` or `status:\"In Progress\"` (a column slug or name), `@name` or `@me` (a workspace member by name or email start), `label:bug`, a task key `ENG-12` or `#12`, a \"quoted phrase\" that must appear in order, and dates such as `yesterday`, `last 7 days`, `since 2026-01-01` or `before 2026-02-01`. A `status`, `assigneeId`, `since` or `until` parameter wins over the same operator in the text. With operators and no other words, tasks are listed."
             },
             "required": true,
+            "description": "What to look for. Operators in the text narrow tasks: `status:in-progress` or `status:\"In Progress\"` (a column slug or name), `@name` or `@me` (a workspace member by name or email start), `label:bug`, a task key `ENG-12` or `#12`, a \"quoted phrase\" that must appear in order, and dates such as `yesterday`, `last 7 days`, `since 2026-01-01` or `before 2026-02-01`. A `status`, `assigneeId`, `since` or `until` parameter wins over the same operator in the text. With operators and no other words, tasks are listed.",
             "name": "q",
             "in": "query"
           },
@@ -51037,7 +51327,9 @@
                 "activities",
                 "documents",
                 "messages",
-                "people"
+                "people",
+                "pull_requests",
+                "document_comments"
               ],
               "default": "all"
             },
@@ -51206,6 +51498,103 @@
           },
           "429": {
             "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/search/ask": {
+      "post": {
+        "operationId": "searchAsk",
+        "tags": [
+          "Search"
+        ],
+        "summary": "Ask a question over search",
+        "description": "Runs search for the question, takes the top 8 results the caller can open and answers from them with citations. Channels marked no AI and direct messages never reach the model. Off until an admin turns on search answers for the workspace; counts against the AI budget. Without a chat model the results come back with a null answer.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "question": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 512
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "question"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Answer, sources and results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchAsk"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid question or workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing permission, or search answers are off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI budget used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }

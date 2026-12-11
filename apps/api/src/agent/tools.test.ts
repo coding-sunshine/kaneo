@@ -55,6 +55,7 @@ describe("buildAgentTools", () => {
       "list_workspace_members",
       "search",
       "fetch",
+      "ask",
       "list_cycles",
       "get_current_cycle",
       "get_cycle",

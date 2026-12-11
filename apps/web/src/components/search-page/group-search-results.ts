@@ -7,6 +7,8 @@ const GROUP_ORDER = [
   "project",
   "person",
   "comment",
+  "document_comment",
+  "pull_request",
   "activity",
   "workspace",
 ];

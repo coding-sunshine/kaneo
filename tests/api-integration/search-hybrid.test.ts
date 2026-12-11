@@ -109,14 +109,17 @@ describe("search: hybrid keyword and meaning", () => {
     );
     expect(embeddingCalls).toEqual([]);
 
-    // Under 3 words: keyword only, no embedding call.
+    // Under 3 words: meaning joins in at a reduced weight, so it still embeds.
     embeddingCalls.length = 0;
-    expect(await search("outage cause")).toEqual([]);
-    expect(embeddingCalls).toEqual([]);
+    expect(
+      (await search("outage cause")).find((r) => r.id === meant.id),
+    ).toMatchObject({ matchedIn: "meaning" });
+    expect(embeddingCalls).toEqual([["outage cause"]]);
 
-    // Embedding failure: keyword results only.
+    // Embedding failure: keyword results only. A query not seen before, since
+    // a cached vector would not call the embedding service again.
     embeddingDown = true;
-    expect(await search(query)).toEqual([]);
+    expect(await search("what triggered outage")).toEqual([]);
   });
 
   it("never returns a document the caller cannot read", async () => {

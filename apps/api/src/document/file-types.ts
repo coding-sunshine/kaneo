@@ -1,7 +1,8 @@
 import { getFileExtension } from "../storage/s3";
 
-// A Map, not an object: "x.constructor" must not find a type. Archives, HTML
-// and SVG are left out: the first hides what it carries, the others run script.
+// A Map, not an object: "x.constructor" must not find a type. SVG is left out:
+// it runs script. HTML is kept as text/plain, so it is stored and served as
+// source, never rendered. ZIP is served only as a download, never opened.
 const types = new Map([
   ["pdf", "application/pdf"],
   ["doc", "application/msword"],
@@ -22,6 +23,9 @@ const types = new Map([
   ["txt", "text/plain"],
   ["md", "text/markdown"],
   ["csv", "text/csv"],
+  ["html", "text/plain"],
+  ["htm", "text/plain"],
+  ["zip", "application/zip"],
   ["png", "image/png"],
   ["jpg", "image/jpeg"],
   ["jpeg", "image/jpeg"],

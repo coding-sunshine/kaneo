@@ -1,6 +1,7 @@
 import {
   FileText,
   FolderKanban,
+  GitPullRequest,
   MessageSquare,
   MessagesSquare,
   User,
@@ -25,6 +26,8 @@ const ICONS: Record<string, typeof FileText> = {
   comment: MessageSquare,
   activity: Zap,
   workspace: Users,
+  pull_request: GitPullRequest,
+  document_comment: MessageSquare,
 };
 
 /** One search hit: what it is, where it lives, and a click to open it. */
@@ -41,7 +44,7 @@ export function SearchResultRow({
   const where =
     result.type === "message" ? result.userName : result.projectName;
   const byline =
-    result.type === "comment"
+    result.type === "comment" || result.type === "document_comment"
       ? [result.userName, formatRelativeTime(result.createdAt)]
           .filter(Boolean)
           .join(" · ")

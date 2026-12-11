@@ -20,6 +20,8 @@ export function requireSearchPermission(c: Context, next: Next) {
     case "comments":
     case "activities":
     case "documents":
+    case "pull_requests":
+    case "document_comments":
       permissions = { project: ["read"], task: ["read"] };
       break;
     default:

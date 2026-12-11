@@ -3415,6 +3415,12 @@
 			"needsText": "Write a status or choose days away.",
 			"saveError": "Could not save your status."
 		},
+		"searchAi": {
+			"searchRerank": "Reorder search results with AI",
+			"searchRerankDescription": "A model reorders the top search results by relevance. It sends their titles and snippets to the model, never from channels marked no AI. Off by default.",
+			"searchAnswer": "Answer questions in search",
+			"searchAnswerDescription": "An Ask button in search answers from the top results the asker can open, with sources. It runs only when someone clicks it and counts against the AI budget."
+		},
 		"semanticSearch": {
 			"title": "Search by meaning",
 			"description": "Sends this workspace's messages, tickets and documents to the server's embedding service so search can answer by meaning. Channels with AI turned off and direct messages are never sent. Off until you turn it on.",
@@ -3529,7 +3535,9 @@
 				"document": "Documents",
 				"fallback": "Results",
 				"message": "Messages",
-				"person": "People"
+				"person": "People",
+				"document_comment": "Document comments",
+				"pull_request": "Pull requests"
 			}
 		},
 		"settingsLayout": {
@@ -6513,13 +6521,21 @@
 			"suggestionInProgress": "In progress",
 			"suggestionCompleted": "Completed",
 			"directMessage": "Direct message",
-			"semantic": {
-				"title": "Answer by meaning",
-				"ask": "Ask by meaning",
-				"running": "Searching by meaning…",
-				"off": "Search by meaning is off on this server. An admin can turn it on with an embedding key.",
-				"noAnswer": "No answer, but these matches came close.",
-				"matches": "Closest matches"
+			"ask": {
+				"title": "Ask",
+				"button": "Ask",
+				"running": "Reading the results…",
+				"off": "Answers in search are off. A workspace admin can turn them on in the AI settings.",
+				"budget": "The AI budget is used up for now. Search still works.",
+				"noAnswer": "No answer, but these results came close.",
+				"sources": "Sources",
+				"matches": "Closest results"
+			},
+			"chips": {
+				"title": "Filters read from your search",
+				"remove": "Remove {{value}}",
+				"since": "since {{value}}",
+				"until": "until {{value}}"
 			}
 		},
 		"create": {

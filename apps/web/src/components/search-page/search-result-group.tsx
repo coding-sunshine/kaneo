@@ -28,6 +28,10 @@ export function SearchResultGroup({
         return t("navigation:search.groups.person");
       case "comment":
         return t("navigation:search.groups.comment");
+      case "document_comment":
+        return t("navigation:search.groups.document_comment");
+      case "pull_request":
+        return t("navigation:search.groups.pull_request");
       case "activity":
         return t("navigation:search.groups.activity");
       case "workspace":

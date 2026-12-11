@@ -23,7 +23,7 @@ import { downloadAssistantFile } from "../download-assistant-file";
 
 // Keep in step with the allowlist in document/file-types.ts.
 const ACCEPTED_EXTENSIONS =
-  "pdf, doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, txt, md, csv, png, jpg, jpeg, gif, webp, avif, heic, heif";
+  "pdf, doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, txt, md, csv, html, htm, zip, png, jpg, jpeg, gif, webp, avif, heic, heif";
 const notConfigured = "File uploads are not configured on this instance.";
 
 export type AssistantFileBody = {

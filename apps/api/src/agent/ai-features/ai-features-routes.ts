@@ -24,6 +24,14 @@ const aiFeaturesSchema = z
       description:
         "Let people mention @assistant in a chat thread to get a summary posted there, built from what the asker can open.",
     }),
+    searchRerank: z.boolean().openapi({
+      description:
+        "Let a model reorder the top search results by relevance. Sends their titles and snippets to the model.",
+    }),
+    searchAnswer: z.boolean().openapi({
+      description:
+        "Let people ask a question in search and get an answer from the top results they can open.",
+    }),
   })
   .openapi("AiFeatures", {
     description: "AI features that are off until an admin turns them on.",
@@ -60,7 +68,7 @@ const putRoute = createRoute({
   tags,
   summary: "Set AI feature switches",
   description:
-    "Turn AI triage suggestions, pull request summaries and the chat assistant on or off for the workspace. Admins and owners only.",
+    "Turn AI triage suggestions, pull request summaries, the chat assistant, search reranking and search answers on or off for the workspace. Admins and owners only.",
   middleware: [
     workspaceAccess.fromParam(),
     requireWorkspacePermission({ workspace: ["manage_settings"] }),

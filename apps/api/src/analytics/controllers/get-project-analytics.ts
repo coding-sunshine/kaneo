@@ -61,6 +61,7 @@ export async function getProjectAnalytics({
   const completedInWindow = and(
     inProject,
     isNotNull(taskTable.completedAt),
+    isNull(taskTable.canceledAt),
     gte(taskTable.completedAt, windowStart),
   );
 

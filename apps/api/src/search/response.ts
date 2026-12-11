@@ -13,6 +13,8 @@ export const searchResultSchema = z
       "document",
       "message",
       "person",
+      "pull_request",
+      "document_comment",
     ]),
     title: z.string().openapi({
       description:
@@ -39,6 +41,9 @@ export const searchResultSchema = z
       .string()
       .optional()
       .openapi({ description: "The task a comment or activity belongs to." }),
+    documentId: z.string().optional().openapi({
+      description: "The document a document comment belongs to.",
+    }),
     taskNumber: z.number().optional(),
     priority: z.string().optional(),
     status: z.string().optional().openapi({
@@ -80,6 +85,24 @@ export const searchResultSchema = z
   })
   .openapi("SearchResult");
 
+const parsedSchema = z.object({
+  text: z.string().openapi({ description: "The words searched for." }),
+  phrases: z.array(z.string()),
+  status: z.string().optional(),
+  assignees: z.array(
+    z.object({
+      handle: z.string(),
+      resolved: z.boolean().openapi({
+        description: "False when no workspace member matches the handle.",
+      }),
+    }),
+  ),
+  labels: z.array(z.string()),
+  ticket: z.string().optional().openapi({ description: "`ENG-12` or `#12`." }),
+  since: z.string().optional(),
+  until: z.string().optional(),
+});
+
 export const searchResponseSchema = z
   .object({
     results: z.array(searchResultSchema),
@@ -88,5 +111,9 @@ export const searchResponseSchema = z
         "Total matches found before the `limit` slice, so a caller can tell that more exist.",
     }),
     searchQuery: z.string().openapi({ description: "The query that was run." }),
+    parsed: parsedSchema.openapi({
+      description:
+        "How the query was read: the words left after operators were taken out, and each operator found, so a UI can show them as chips.",
+    }),
   })
   .openapi("SearchResponse");

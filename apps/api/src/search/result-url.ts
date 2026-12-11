@@ -5,7 +5,13 @@ import type { SearchResult } from "./search-result";
 export function resultUrl(
   r: Pick<
     SearchResult,
-    "id" | "type" | "workspaceId" | "projectId" | "taskId" | "channelId"
+    | "id"
+    | "type"
+    | "workspaceId"
+    | "projectId"
+    | "taskId"
+    | "channelId"
+    | "documentId"
   >,
 ) {
   if (!r.workspaceId) return undefined;
@@ -17,6 +23,7 @@ export function resultUrl(
         : undefined;
     case "comment":
     case "activity":
+    case "pull_request":
       return r.projectId && r.taskId
         ? `${ws}/project/${r.projectId}/task/${r.taskId}`
         : undefined;
@@ -24,6 +31,10 @@ export function resultUrl(
       return `${ws}/project/${r.id}`;
     case "document":
       return `${ws}/document/${r.id}`;
+    case "document_comment":
+      return r.documentId
+        ? `${ws}/document/${r.documentId}#comment-${r.id}`
+        : undefined;
     case "message":
       return r.channelId
         ? `${ws}/channels/${r.channelId}?messageId=${r.id}`

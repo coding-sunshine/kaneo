@@ -1,13 +1,12 @@
-import { useMutation } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CatchUpSourceChip } from "@/components/home/catch-up/catch-up-source-chip";
 import { Button } from "@/components/ui/button";
-import { semanticSearch } from "@/fetchers/semantic-search/semantic-search";
+import useSearchAsk from "@/hooks/queries/search/use-search-ask";
 import { HttpError } from "@/lib/http-error";
 
-/** Asks the question by meaning, with an answer that cites what it read. */
-export function SemanticAnswer({
+/** Answers the question in the search box from the top results, only when asked. */
+export function AskPanel({
   workspaceId,
   query,
 }: {
@@ -15,14 +14,12 @@ export function SemanticAnswer({
   query: string;
 }) {
   const { t } = useTranslation();
-  const ask = useMutation({
-    mutationFn: () => semanticSearch(workspaceId, query),
-  });
-  const off = ask.error instanceof HttpError && ask.error.status === 404;
+  const ask = useSearchAsk(workspaceId);
+  const status = ask.error instanceof HttpError ? ask.error.status : undefined;
 
   return (
     <section
-      aria-label={t("workspace:search.semantic.title")}
+      aria-label={t("workspace:search.ask.title")}
       className="flex flex-col gap-3 rounded-md border border-border/70 bg-muted/20 p-3 text-sm"
     >
       <Button
@@ -30,16 +27,20 @@ export function SemanticAnswer({
         variant="outline"
         className="self-start"
         disabled={query.trim().length < 3 || ask.isPending}
-        onClick={() => ask.mutate()}
+        onClick={() => ask.mutate(query)}
       >
         <Sparkles />
         {ask.isPending
-          ? t("workspace:search.semantic.running")
-          : t("workspace:search.semantic.ask")}
+          ? t("workspace:search.ask.running")
+          : t("workspace:search.ask.button")}
       </Button>
-      {off ? (
+      {status === 403 ? (
         <p role="status" className="text-muted-foreground">
-          {t("workspace:search.semantic.off")}
+          {t("workspace:search.ask.off")}
+        </p>
+      ) : status === 429 ? (
+        <p role="status" className="text-muted-foreground">
+          {t("workspace:search.ask.budget")}
         </p>
       ) : ask.isError ? (
         <p role="alert" className="text-destructive">
@@ -49,26 +50,36 @@ export function SemanticAnswer({
       {ask.data && (
         <>
           <p className="whitespace-pre-wrap">
-            {ask.data.answer ?? t("workspace:search.semantic.noAnswer")}
+            {ask.data.answer ?? t("workspace:search.ask.noAnswer")}
           </p>
           {ask.data.sources.length > 0 && (
-            <span className="flex flex-wrap gap-1.5">
+            <ol
+              aria-label={t("workspace:search.ask.sources")}
+              className="flex flex-col gap-1"
+            >
               {ask.data.sources.map((source, index) => (
-                <CatchUpSourceChip
+                <li
                   key={
                     source.restricted
                       ? `r-${index}`
                       : `${source.kind}-${source.id}`
                   }
-                  workspaceId={workspaceId}
-                  source={source}
-                />
+                  className="flex items-center gap-2"
+                >
+                  <span className="text-xs text-muted-foreground">
+                    {index + 1}.
+                  </span>
+                  <CatchUpSourceChip
+                    workspaceId={workspaceId}
+                    source={source}
+                  />
+                </li>
               ))}
-            </span>
+            </ol>
           )}
           {ask.data.results.length > 0 && (
             <ul
-              aria-label={t("workspace:search.semantic.matches")}
+              aria-label={t("workspace:search.ask.matches")}
               className="flex flex-col gap-1.5"
             >
               {ask.data.results.map((result) => (

@@ -78,14 +78,64 @@ describe("addMeaning", () => {
     expect(d.embed).not.toHaveBeenCalled();
   });
 
-  it("is keyword-only for a query of fewer than 3 words", async () => {
+  it("runs meaning for a short query at half weight", async () => {
+    const d = deps();
+    const keyword = [row("a"), row("b")];
+    const out = await addMeaning(keyword, { ...input, query: "login bug" }, d);
+    expect(d.embed).toHaveBeenCalledTimes(1);
+    // b is in both lists (keyword rank 2, meaning rank 2): half the meaning part.
+    expect(out.find((r) => r.id === "b")?.relevanceScore).toBeCloseTo(
+      1 / (RRF_K + 2) + 0.5 / (RRF_K + 2),
+    );
+    expect(out.find((r) => r.id === "c")?.relevanceScore).toBeCloseTo(
+      0.5 / (RRF_K + 1),
+    );
+    const full = await addMeaning(keyword, input, deps());
+    expect(full.find((r) => r.id === "b")?.relevanceScore).toBeCloseTo(
+      2 / (RRF_K + 2),
+    );
+  });
+
+  it("stays keyword-only and never embeds for a single word", async () => {
     const d = deps();
     const keyword = [row("a")];
-    expect(await addMeaning(keyword, { ...input, query: "login bug" }, d)).toBe(
+    expect(await addMeaning(keyword, { ...input, query: "login" }, d)).toBe(
+      keyword,
+    );
+    expect(d.embed).not.toHaveBeenCalled();
+  });
+
+  it("stays keyword-only for an empty query", async () => {
+    const d = deps();
+    const keyword = [row("a")];
+    expect(await addMeaning(keyword, { ...input, query: "  " }, d)).toBe(
       keyword,
     );
     expect(d.allowed).not.toHaveBeenCalled();
-    expect(d.embed).not.toHaveBeenCalled();
+  });
+
+  it("hands the kinds asked for to findChunks and keeps comment hits", async () => {
+    const d = deps({
+      findChunks: vi.fn(async () => [
+        { kind: "comment" as const, id: "k", text: "went down" },
+        { kind: "document_comment" as const, id: "dc", text: "rollback" },
+      ]),
+    });
+    const out = await addMeaning(
+      [row("a")],
+      { ...input, kinds: ["task", "comment", "document_comment"] },
+      d,
+    );
+    expect(d.findChunks).toHaveBeenCalledWith(
+      expect.anything(),
+      [1, 0],
+      ["task", "comment", "document_comment"],
+    );
+    expect(out.map((r) => `${r.type}:${r.id}`)).toEqual([
+      "task:a",
+      "comment:k",
+      "document_comment:dc",
+    ]);
   });
 
   it("is keyword-only and warns when embedding fails", async () => {

@@ -108,6 +108,7 @@ import { hideClosedTeams } from "./project-access/hide-closed-teams";
 import { getPublicProject } from "./project/controllers/get-public-project";
 import { initializeScheduler, shutdownScheduler } from "./scheduler";
 import search from "./search";
+import searchAskRoutes from "./search/ask-route";
 import dailyBrief from "./daily-brief";
 import meetingNotes from "./meeting-notes";
 import semanticSearchRoutes from "./semantic-search";
@@ -872,6 +873,7 @@ export function createApp() {
     notificationPreferences,
   );
   const searchApi = api.route("/search", search);
+  const searchAskApi = api.route("/search/ask", searchAskRoutes);
   const dailyBriefApi = api.route("/daily-brief", dailyBrief);
   const meetingNotesApi = api.route("/meeting-notes", meetingNotes);
   const semanticSearchApi = api.route("/semantic-search", semanticSearchRoutes);
@@ -1139,6 +1141,7 @@ export function createApp() {
     calendarFeedApi,
     publicProjectApi,
     searchApi,
+    searchAskApi,
     dailyBriefApi,
     meetingNotesApi,
     semanticSearchApi,
@@ -1323,6 +1326,7 @@ const {
   calendarFeedApi,
   publicProjectApi,
   searchApi,
+  searchAskApi,
   dailyBriefApi,
   meetingNotesApi,
   semanticSearchApi,
@@ -1393,6 +1397,7 @@ export type AppType =
   | typeof notificationApi
   | typeof notificationPreferencesApi
   | typeof searchApi
+  | typeof searchAskApi
   | typeof dailyBriefApi
   | typeof meetingNotesApi
   | typeof semanticSearchApi

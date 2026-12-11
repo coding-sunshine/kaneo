@@ -26,10 +26,16 @@ const searchTypes = [
   "documents",
   "messages",
   "people",
+  "pull_requests",
+  "document_comments",
 ] as const;
 
 const searchInput = z.object({
-  query: str.optional().describe("What to look for. A whole sentence is fine."),
+  query: str
+    .optional()
+    .describe(
+      'What to look for. A whole sentence is fine. Operators narrow tasks: status:in-progress or status:"In Progress", @name or @me (a workspace member), label:bug, a task key ENG-12 or #12, "a quoted phrase", and dates like yesterday, last 7 days, since 2026-01-01. A status, assigneeId, since or until argument wins over the same operator in the text.',
+    ),
   q: str.optional().describe("Alias of query. Send exactly one of the two."),
   type: z.enum(searchTypes).optional().describe("Restrict to one kind."),
   workspaceId: str
@@ -89,6 +95,7 @@ type ApiResult = Record<string, unknown> & {
   content?: string;
   snippet?: string;
   taskId?: string;
+  documentId?: string;
   relevanceScore?: number;
 };
 type Rec = Record<string, unknown>;
@@ -98,11 +105,14 @@ type Ctx = { client: ToolClient; webBaseUrl?: string };
 const enc = encodeURIComponent;
 const s = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 
-/** The id fetch accepts for a search result; activities open their task. */
+/** The id fetch accepts for a search result; activities and pull requests open their task, document comments their document. */
 function fetchId(r: ApiResult) {
   if (r.type === "comment" && r.taskId) return `comment:${r.taskId}/${r.id}`;
-  if (r.type === "activity" && r.taskId) return `task:${r.taskId}`;
+  if ((r.type === "activity" || r.type === "pull_request") && r.taskId)
+    return `task:${r.taskId}`;
   const ws = s(r.workspaceId);
+  if (r.type === "document_comment" && r.documentId && ws)
+    return `document:${ws}/${r.documentId}`;
   if (r.type === "document" && ws) return `document:${ws}/${r.id}`;
   return `${r.type}:${r.id}`;
 }
@@ -435,7 +445,7 @@ export function registerSearchFetch(server: ToolRegistrar, ctx: Ctx): void {
       title: "Search",
       annotations: readOnly,
       description:
-        "Search tasks, projects, documents, comments, activities, chat messages the caller can read (direct messages only if the caller included them in Settings; channels marked no AI never), files attached to tasks, and workspace members. Ask in plain words or a whole sentence. Each result has an id: pass it to fetch to read the whole thing (fetchable: tasks, documents, projects, comments, attachments; activity results open their task; messages, people and workspaces are not fetchable).",
+        "Search tasks, projects, documents, comments, activities, pull requests linked to tasks, document comments, chat messages the caller can read (direct messages only if the caller included them in Settings; channels marked no AI never), files attached to tasks, and workspace members. Ask in plain words or a whole sentence. Each result has an id: pass it to fetch to read the whole thing (fetchable: tasks, documents, projects, comments, attachments; activity and pull request results open their task, document comment results their document; messages, people and workspaces are not fetchable).",
       inputSchema: searchInput,
       outputSchema: searchOutput,
     },

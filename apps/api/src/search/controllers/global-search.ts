@@ -34,6 +34,7 @@ import {
   titleBodyVector,
 } from "../fts";
 import { fileWordsMatch, taskFileWordsMatch } from "../file-words-match";
+import { englishBodyVector, englishTitleBodyVector } from "../fts-english";
 import {
   createdInRange,
   hasTaskOnlyFilter,
@@ -44,13 +45,32 @@ import {
 import { escapeLikePattern } from "../like-pattern";
 import { addMeaning, type MeaningKind } from "../hybrid";
 import { meaningDeps } from "../meaning-deps";
+import { parseSearchQuery } from "../parse-query";
 import { pickAcrossTypes } from "../pick-across-types";
+import { boostRanked } from "../rank-boost";
+import { rerankTop } from "../rerank";
+import { rerankDeps } from "../rerank-deps";
+import {
+  echoOf,
+  type ParsedEcho,
+  resolveOperators,
+} from "../resolve-operators";
 import { withUrls } from "../result-url";
 import type { SearchResult } from "../search-result";
 import { withSnippets } from "../snippet";
+import { searchDocumentComments } from "./search-document-comments";
 import { searchMessages } from "./search-messages";
 import { searchPeople } from "./search-people";
+import { searchPullRequests } from "./search-pull-requests";
 import { TASK_SHORT_ID_PATTERN } from "../task-short-id";
+import {
+  hasTrgm,
+  similarKeys,
+  TYPO_KEY_SCORE,
+  typoTitleMatch,
+  typoTitleScore,
+  withTypoThreshold,
+} from "../typo-match";
 
 type SearchParams = SearchFilters & {
   query: string;
@@ -58,6 +78,8 @@ type SearchParams = SearchFilters & {
   forAi?: boolean;
   /** Add results close in meaning; off unless the caller asks. */
   meaning?: boolean;
+  /** A model reorders the top results (one model call); off unless the caller asks. */
+  rerank?: boolean;
   userEmail?: string;
   userId?: string;
   type?:
@@ -69,11 +91,28 @@ type SearchParams = SearchFilters & {
     | "activities"
     | "documents"
     | "messages"
-    | "people";
+    | "people"
+    | "pull_requests"
+    | "document_comments";
   workspaceId?: string;
   projectId?: string;
   limit?: number;
 };
+
+const NEVER_RERANKED = new Set(["message", "person"]);
+
+async function rerankAround(
+  rows: SearchResult[],
+  query: string,
+  deps: Parameters<typeof rerankTop>[2],
+): Promise<SearchResult[]> {
+  const eligible = rows.filter((row) => !NEVER_RERANKED.has(row.type));
+  const ordered = await rerankTop(eligible, query, deps);
+  let next = 0;
+  return rows.map((row) =>
+    NEVER_RERANKED.has(row.type) ? row : (ordered[next++] as SearchResult),
+  );
+}
 
 function toDisplayCase(value: string) {
   return value
@@ -124,13 +163,33 @@ function getActivitySearchContent(
   }
 }
 
+// Boost reads these two; they never leave the API.
+type Boostable = SearchResult & {
+  completedAt?: Date | null;
+  canceledAt?: Date | null;
+};
+
+// Among the documents, the current ones lead: they are what a reader can
+// rely on. Every other result keeps the place its score gave it.
+function currentDocumentsFirst(results: SearchResult[]) {
+  const documents = results
+    .filter((result) => result.type === "document")
+    .sort(
+      (a, b) => Number(b.status === "current") - Number(a.status === "current"),
+    );
+  return results.map((result) =>
+    result.type === "document" ? (documents.shift() ?? result) : result,
+  );
+}
+
 async function globalSearch(params: SearchParams): Promise<{
   results: SearchResult[];
   totalCount: number;
   searchQuery: string;
+  parsed: ParsedEcho;
 }> {
   const {
-    query,
+    query: rawQuery,
     userId,
     userEmail,
     type: requestedType = "all",
@@ -139,13 +198,14 @@ async function globalSearch(params: SearchParams): Promise<{
     limit = 20,
     forAi = false,
     meaning = false,
-    ...filters
+    rerank = false,
+    ...explicitFilters
   } = params;
-  // A status or assignee only means something for tasks.
-  const type =
-    requestedType === "all" && hasTaskOnlyFilter(filters)
-      ? "tasks"
-      : requestedType;
+  // Operators typed in the query; the `since`, `status` and `assigneeId`
+  // parameters win over them.
+  const parsed = parseSearchQuery(rawQuery, new Date());
+  const query = parsed.text;
+  const baseEcho = echoOf(parsed, query);
 
   let resolvedUserId = userId;
   if (!resolvedUserId && userEmail) {
@@ -161,7 +221,12 @@ async function globalSearch(params: SearchParams): Promise<{
   }
 
   if (!resolvedUserId) {
-    return { results: [], totalCount: 0, searchQuery: query };
+    return {
+      results: [],
+      totalCount: 0,
+      searchQuery: rawQuery,
+      parsed: baseEcho,
+    };
   }
 
   const userWorkspaces = await db
@@ -177,8 +242,26 @@ async function globalSearch(params: SearchParams): Promise<{
     accessibleWorkspaceIds.length === 0 ||
     (projectId && !(await canAccessProject(resolvedUserId, projectId)))
   ) {
-    return { results: [], totalCount: 0, searchQuery: query };
+    return {
+      results: [],
+      totalCount: 0,
+      searchQuery: rawQuery,
+      parsed: baseEcho,
+    };
   }
+
+  const resolved = await resolveOperators(parsed, {
+    userId: resolvedUserId,
+    workspaceIds: workspaceId ? [workspaceId] : accessibleWorkspaceIds,
+    explicit: explicitFilters,
+  });
+  const filters = resolved.filters;
+  const echo: ParsedEcho = { ...baseEcho, assignees: resolved.assignees };
+  // A status, assignee or label only means something for tasks.
+  const type =
+    requestedType === "all" && hasTaskOnlyFilter(filters)
+      ? "tasks"
+      : requestedType;
 
   const results: SearchResult[] = [];
   const searchPattern = `%${query.toLowerCase()}%`;
@@ -193,13 +276,22 @@ async function globalSearch(params: SearchParams): Promise<{
   // Check if query matches short-id pattern (e.g. "DEP-23"). `generateProjectSlug`
   // normalizes to NFKC before it stores a key, so the query is normalized too,
   // or a decomposed "ПА-23" would never reach the stored composed form.
-  const shortIdMatch = query.normalize("NFKC").match(TASK_SHORT_ID_PATTERN);
-
-  const shortIdNumber = Number(shortIdMatch?.[2]);
+  // The parser already took out "ENG-12" and "#12" when it could read them;
+  // keys it cannot (non-ASCII ones) still reach this match as plain text.
+  const shortIdMatch = parsed.ticket
+    ? null
+    : query.normalize("NFKC").match(TASK_SHORT_ID_PATTERN);
+  const ticketKey = parsed.ticket ? parsed.ticket.key : shortIdMatch?.[1];
+  const ticketNumber = parsed.ticket
+    ? parsed.ticket.number
+    : Number(shortIdMatch?.[2]);
+  const hasTicket = Boolean(parsed.ticket || shortIdMatch);
+  // Only operators and no words: tasks are listed by the filters alone.
+  const textless = query.trim() === "";
 
   // Ranked full-text search, except for very short queries and task keys like
-  // "ABC-12", which keep the substring match.
-  const fts = shortIdMatch ? null : buildFtsQuery(query);
+  // "ABC-12", which keep the substring match. Quoted phrases must hold in order.
+  const fts = shortIdMatch ? null : buildFtsQuery(query, parsed.phrases);
   const exactTitle = (title: SQLWrapper) =>
     sql`LOWER(${title}) = LOWER(${query.trim()})`;
 
@@ -208,13 +300,13 @@ async function globalSearch(params: SearchParams): Promise<{
 
     // If query matches short-id pattern, look up by project slug + task number first
     if (
-      shortIdMatch?.[1] &&
-      Number.isSafeInteger(shortIdNumber) &&
-      shortIdNumber > 0 &&
-      shortIdNumber <= 2_147_483_647
+      hasTicket &&
+      Number.isSafeInteger(ticketNumber) &&
+      ticketNumber > 0 &&
+      ticketNumber <= 2_147_483_647
     ) {
-      const slug = shortIdMatch[1];
-      const taskNumber = shortIdNumber;
+      const slug = ticketKey;
+      const taskNumber = ticketNumber;
 
       const shortIdTasks = await db
         .select({
@@ -250,11 +342,14 @@ async function globalSearch(params: SearchParams): Promise<{
             // character", so `DE_-23` would also match a task in `DEP` and the
             // `limit(1)` below would pick whichever came back first. Escaping
             // keeps the case-insensitive comparison and drops the wildcards.
-            ilike(projectTable.slug, escapeLikePattern(slug)),
+            slug
+              ? ilike(projectTable.slug, escapeLikePattern(slug))
+              : undefined,
             eq(taskTable.number, taskNumber),
           ),
         )
-        .limit(1);
+        // "#12" names no team: every team's task 12 the reader can open.
+        .limit(slug ? 1 : 5);
 
       for (const task of shortIdTasks) {
         seenTaskIds.add(task.id);
@@ -282,7 +377,11 @@ async function globalSearch(params: SearchParams): Promise<{
 
     // Also run text search for tasks
     const taskFts = fts
-      ? ftsMatch(titleBodyVector(taskTable.title, taskTable.description), fts)
+      ? ftsMatch(
+          titleBodyVector(taskTable.title, taskTable.description),
+          fts,
+          englishTitleBodyVector(taskTable.title, taskTable.description),
+        )
       : null;
     const taskRelevanceScore = taskFts
       ? sql<number>`CASE WHEN ${exactTitle(taskTable.title)} THEN 5 ELSE ${taskFts.score(3)} END`
@@ -299,8 +398,9 @@ async function globalSearch(params: SearchParams): Promise<{
       match: SQL | undefined,
       order: SQL[],
       room: number,
+      client: Pick<typeof db, "select"> = db,
     ) =>
-      db
+      client
         .select({
           id: taskTable.id,
           title: taskTable.title,
@@ -317,6 +417,8 @@ async function globalSearch(params: SearchParams): Promise<{
           priority: taskTable.priority,
           status: taskTable.status,
           archivedAt: taskTable.archivedAt,
+          completedAt: taskTable.completedAt,
+          canceledAt: taskTable.canceledAt,
           relevanceScore: relevance.as("relevanceScore"),
         })
         .from(taskTable)
@@ -339,16 +441,23 @@ async function globalSearch(params: SearchParams): Promise<{
 
     // Tasks whose attached files hold every word, when title and description
     // do not: the same filters and access rules as the text pass.
-    const textTasks = await selectTasks(
-      taskRelevanceScore,
-      taskFts?.match ??
-        or(
-          ilike(taskTable.title, searchPattern),
-          ilike(taskTable.description, searchPattern),
-        ),
-      [desc(taskRelevanceScore)],
-      limit,
-    );
+    // A ticket id alone is answered by the lookup above; operators alone list
+    // the tasks they select, newest first.
+    const textTasks =
+      textless && hasTicket
+        ? []
+        : await selectTasks(
+            taskRelevanceScore,
+            textless
+              ? undefined
+              : (taskFts?.match ??
+                  or(
+                    ilike(taskTable.title, searchPattern),
+                    ilike(taskTable.description, searchPattern),
+                  )),
+            [desc(taskRelevanceScore)],
+            limit,
+          );
     const textIds = textTasks.map((task) => task.id);
     const fileTasks: typeof textTasks = fts
       ? await selectTasks(
@@ -363,7 +472,7 @@ async function globalSearch(params: SearchParams): Promise<{
       : [];
     // Any-word hits, text first and then files, only fill what is left.
     const fileIds = new Set(fileTasks.map((task) => task.id));
-    const tasks = await fillWithAnyWord(
+    const filled = await fillWithAnyWord(
       [...textTasks, ...fileTasks],
       limit,
       fts,
@@ -371,6 +480,7 @@ async function globalSearch(params: SearchParams): Promise<{
         const m = anyWordMatch(
           titleBodyVector(taskTable.title, taskTable.description),
           any,
+          englishTitleBodyVector(taskTable.title, taskTable.description),
         );
         const byText = await selectTasks(
           m.score,
@@ -396,6 +506,59 @@ async function globalSearch(params: SearchParams): Promise<{
       },
     );
 
+    // Typos fill what the keyword passes leave, scored below every text hit:
+    // a title close to the query, or a ticket key one edit from a team key.
+    const typoRoom = limit - filled.length;
+    const typoTasks: typeof filled = [];
+    // A quoted phrase asked for those words in that order: no near misses.
+    if (typoRoom > 0 && !parsed.phrases.length && (await hasTrgm())) {
+      const taken = [...filled.map((t) => t.id), ...seenTaskIds];
+      if (fts) {
+        typoTasks.push(
+          ...(await withTypoThreshold((tx) =>
+            selectTasks(
+              typoTitleScore(taskTable.title, query.trim()),
+              and(
+                typoTitleMatch(taskTable.title, query.trim()),
+                taken.length ? notInArray(taskTable.id, taken) : undefined,
+              ),
+              [desc(typoTitleScore(taskTable.title, query.trim()))],
+              typoRoom,
+              tx,
+            ),
+          )),
+        );
+      } else if (
+        ticketKey &&
+        seenTaskIds.size === 0 &&
+        Number.isSafeInteger(ticketNumber) &&
+        ticketNumber > 0 &&
+        ticketNumber <= 2_147_483_647
+      ) {
+        const keys = await db
+          .selectDistinct({ slug: projectTable.slug })
+          .from(projectTable)
+          .where(workspaceFilter);
+        const close = similarKeys(
+          ticketKey,
+          keys.flatMap((k) => k.slug ?? []),
+        ).map((k) => k.toLowerCase());
+        if (close.length)
+          typoTasks.push(
+            ...(await selectTasks(
+              sql<number>`${TYPO_KEY_SCORE}::float`,
+              and(
+                inArray(sql`lower(${projectTable.slug})`, close),
+                eq(taskTable.number, ticketNumber),
+              ),
+              [],
+              typoRoom,
+            )),
+          );
+      }
+    }
+    const tasks = [...filled, ...typoTasks];
+
     for (const task of tasks) {
       if (seenTaskIds.has(task.id)) continue;
       results.push({
@@ -417,11 +580,13 @@ async function globalSearch(params: SearchParams): Promise<{
         priority: task.priority || undefined,
         status: task.status,
         archivedAt: task.archivedAt,
-      });
+        completedAt: task.completedAt,
+        canceledAt: task.canceledAt,
+      } as Boostable);
     }
   }
 
-  if (type === "all" || type === "projects") {
+  if (!textless && (type === "all" || type === "projects")) {
     const projectRelevanceScore = sql<number>`
       CASE
         WHEN LOWER(${projectTable.name}) LIKE ${searchPattern} THEN 3
@@ -474,7 +639,7 @@ async function globalSearch(params: SearchParams): Promise<{
     }
   }
 
-  if (type === "all" || type === "workspaces") {
+  if (!textless && (type === "all" || type === "workspaces")) {
     const workspaceRelevanceScore = sql<number>`
       CASE
         WHEN LOWER(${workspaceTable.name}) LIKE ${searchPattern} THEN 3
@@ -521,10 +686,18 @@ async function globalSearch(params: SearchParams): Promise<{
     }
   }
 
-  if (type === "all" || type === "comments" || type === "activities") {
+  if (
+    !textless &&
+    (type === "all" || type === "comments" || type === "activities")
+  ) {
     const searchableActivityText = sql<string>`COALESCE(${activityTable.content}, CAST(${activityTable.eventData} AS text), '')`;
     const activityFts = fts
-      ? ftsMatch(bodyVector(activityTable.content), fts)
+      ? ftsMatch(
+          bodyVector(activityTable.content),
+          fts,
+          englishBodyVector(activityTable.content),
+          eq(activityTable.type, "comment"),
+        )
       : null;
     const activityRelevanceScore = activityFts
       ? activityFts.score(2)
@@ -635,11 +808,12 @@ async function globalSearch(params: SearchParams): Promise<{
     }
   }
 
-  if (type === "all" || type === "documents") {
+  if (!textless && (type === "all" || type === "documents")) {
     const docFts = fts
       ? ftsMatch(
           titleBodyVector(documentTable.title, documentTable.content),
           fts,
+          englishTitleBodyVector(documentTable.title, documentTable.content),
         )
       : null;
     const docScore = docFts
@@ -741,6 +915,7 @@ async function globalSearch(params: SearchParams): Promise<{
         const m = anyWordMatch(
           titleBodyVector(documentTable.title, documentTable.content),
           any,
+          englishTitleBodyVector(documentTable.title, documentTable.content),
         );
         return selectDocuments(
           m.score,
@@ -775,7 +950,7 @@ async function globalSearch(params: SearchParams): Promise<{
   }
 
   // Chat and people sit outside projects, so a project-scoped search skips them.
-  if (workspaceId && !projectId) {
+  if (workspaceId && !projectId && !textless) {
     if (type === "all" || type === "messages")
       results.push(
         ...(await searchMessages({
@@ -797,6 +972,28 @@ async function globalSearch(params: SearchParams): Promise<{
           limit,
         })),
       );
+    // Pull requests and document comments take no team, so they are skipped
+    // under a team filter like chat is.
+    if (type === "all" || type === "pull_requests")
+      results.push(
+        ...(await searchPullRequests({
+          query,
+          userId: resolvedUserId,
+          workspaceId,
+          limit,
+          filters,
+        })),
+      );
+    if (type === "all" || type === "document_comments")
+      results.push(
+        ...(await searchDocumentComments({
+          query,
+          userId: resolvedUserId,
+          workspaceId,
+          limit,
+          filters,
+        })),
+      );
   }
 
   results.sort((a, b) => {
@@ -806,29 +1003,25 @@ async function globalSearch(params: SearchParams): Promise<{
     return b.createdAt.getTime() - a.createdAt.getTime();
   });
 
-  // Among the documents, the current ones lead: they are what a reader can
-  // rely on. Every other result keeps the place its score gave it.
-  const documents = results
-    .filter((result) => result.type === "document")
-    .sort(
-      (a, b) => Number(b.status === "current") - Number(a.status === "current"),
-    );
-  const ordered = results.map((result) =>
-    result.type === "document" ? (documents.shift() ?? result) : result,
-  );
+  const ordered = currentDocumentsFirst(results);
 
-  // Search by meaning joins in for a sentence query in one workspace.
+  // Search by meaning joins in for a sentence query in one workspace. A ticket
+  // id is a lookup, so it skips it.
   const kinds = (
     type === "all"
-      ? ["task", "document"]
+      ? ["task", "document", "comment", "document_comment"]
       : type === "tasks"
         ? ["task"]
         : type === "documents"
           ? ["document"]
-          : []
+          : type === "comments"
+            ? ["comment"]
+            : type === "document_comments"
+              ? ["document_comment"]
+              : []
   ) as MeaningKind[];
   const merged =
-    meaning && workspaceId && !projectId
+    meaning && workspaceId && !projectId && !hasTicket
       ? await addMeaning(
           ordered,
           { query, userId: resolvedUserId, workspaceId, kinds },
@@ -836,13 +1029,39 @@ async function globalSearch(params: SearchParams): Promise<{
         )
       : ordered;
 
+  // Open, recent and the searcher's own tasks rise; then, when an admin turned
+  // it on, a model reorders the top of the list.
+  const boosted = currentDocumentsFirst(
+    boostRanked(merged as Boostable[], {
+      userId: resolvedUserId,
+      now: new Date(),
+    }),
+  );
+  // Chat and people never reach the model: a web search keeps DMs and no-AI
+  // channels in its results. Those rows keep their place; the rest are reordered.
+  const reranked =
+    rerank && workspaceId && !textless
+      ? await rerankAround(
+          boosted,
+          query,
+          await rerankDeps(workspaceId, resolvedUserId),
+        )
+      : boosted;
+  const ranked = reranked.map((row) => {
+    const copy: Boostable = { ...row };
+    delete copy.completedAt;
+    delete copy.canceledAt;
+    return copy;
+  });
+
   const finalResults =
-    type === "all" ? pickAcrossTypes(merged, limit) : merged.slice(0, limit);
+    type === "all" ? pickAcrossTypes(ranked, limit) : ranked.slice(0, limit);
 
   return {
     results: withUrls(await withSnippets(finalResults, query, fts)),
-    totalCount: merged.length,
-    searchQuery: query,
+    totalCount: ranked.length,
+    searchQuery: rawQuery,
+    parsed: echo,
   };
 }
 

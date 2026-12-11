@@ -4,8 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import WorkspaceLayout from "@/components/common/workspace-layout";
 import PageTitle from "@/components/page-title";
-import { SemanticAnswer } from "@/components/search-page/semantic/semantic-answer";
+import { AskPanel } from "@/components/search-page/ask/ask-panel";
 import { groupSearchResults } from "@/components/search-page/group-search-results";
+import {
+  buildQueryChips,
+  type ParsedSearch,
+  removeChipFromQuery,
+} from "@/components/search-page/query-chips";
+import { QueryChipsBar } from "@/components/search-page/query-chips-bar";
 import { SearchResultGroup } from "@/components/search-page/search-result-group";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +39,15 @@ function SearchComponent() {
     limit: 50,
     meaning: true,
   });
+
+  const chips = buildQueryChips(
+    (data as { parsed?: ParsedSearch } | undefined)?.parsed,
+  );
+  const removeChip = (chip: (typeof chips)[number]) => {
+    const next = removeChipFromQuery(searchInput, chip);
+    setSearchInput(next);
+    setDebouncedQuery(next.trim());
+  };
 
   const handleInputChange = useCallback((value: string) => {
     setSearchInput(value);
@@ -109,13 +124,14 @@ function SearchComponent() {
                 <Loader2 className="absolute right-3 top-1/2 transform -translate-y-1/2 w-4 h-4 animate-spin text-muted-foreground" />
               )}
             </div>
+            <QueryChipsBar chips={chips} onRemove={removeChip} />
             <p className="text-sm text-muted-foreground mt-2">
               {t("workspace:search.hint")}
             </p>
           </div>
 
           {hasQuery && (
-            <SemanticAnswer
+            <AskPanel
               key={debouncedQuery}
               workspaceId={workspaceId}
               query={debouncedQuery}

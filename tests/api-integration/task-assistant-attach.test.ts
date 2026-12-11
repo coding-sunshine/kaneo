@@ -237,7 +237,7 @@ describe("API integration: a file from an assistant goes onto a ticket", () => {
     const response = await attach(
       w.app,
       w.task.id,
-      fileBody({ filename: "page.html" }),
+      fileBody({ filename: "drawing.svg" }),
     );
 
     expect(response.status).toBe(415);
@@ -320,6 +320,90 @@ describe("API integration: a file from an assistant goes onto a ticket", () => {
     });
 
     expect(response.status).toBe(403);
+    expect(send()).not.toHaveBeenCalled();
+    expect(await assetRows()).toHaveLength(0);
+  });
+
+  it("attaches a zip fetched from a download URL, bytes unchanged", async () => {
+    const w = await world();
+    mockAuthenticatedSession(w.owner.user);
+    const zip = Buffer.alloc(1_017_177);
+    for (let i = 0; i < zip.length; i++) zip[i] = (i * 31 + 7) & 0xff;
+    zip.set([0x50, 0x4b, 0x03, 0x04]);
+    guarded.fetch = async () =>
+      new Response(zip, { headers: { "content-type": "application/zip" } });
+
+    const response = await attach(
+      w.app,
+      w.task.id,
+      fileBody({
+        filename: "sample.zip",
+        contentBase64: undefined,
+        downloadUrl: "https://93.184.216.34/sample.zip",
+        idempotencyKey: "zip-key-1",
+      }),
+    );
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const assets = await assetRows();
+    expect(assets).toHaveLength(1);
+    expect(assets[0]).toMatchObject({
+      filename: "sample.zip",
+      mimeType: "application/zip",
+      size: zip.length,
+      taskId: w.task.id,
+    });
+    expect(send()).toHaveBeenCalledTimes(1);
+    const input = (send().mock.calls[0]![0] as PutObjectCommand).input;
+    expect(input.ContentType).toBe("application/zip");
+    expect(Buffer.from(input.Body as Uint8Array).equals(zip)).toBe(true);
+  });
+
+  it("attaches an html file as text/plain", async () => {
+    const w = await world();
+    mockAuthenticatedSession(w.owner.user);
+    const html = Buffer.from("<html><body><h1>Notes</h1></body></html>");
+
+    const response = await attach(
+      w.app,
+      w.task.id,
+      fileBody({
+        filename: "notes.html",
+        contentBase64: html.toString("base64"),
+        idempotencyKey: "html-key-1",
+      }),
+    );
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    const assets = await assetRows();
+    expect(assets).toHaveLength(1);
+    expect(assets[0]).toMatchObject({
+      filename: "notes.html",
+      mimeType: "text/plain",
+    });
+    const input = (send().mock.calls[0]![0] as PutObjectCommand).input;
+    expect(input.ContentType).toBe("text/plain");
+    expect(Buffer.from(input.Body as Uint8Array).equals(html)).toBe(true);
+  });
+
+  it("refuses a zip from a user with no access to the ticket", async () => {
+    const w = await world();
+    const stranger = await createWorkspaceMember({ role: "owner" });
+    mockAuthenticatedSession(stranger.user);
+    guarded.fetch = async () => new Response(Buffer.from("PK\x03\x04zip"));
+
+    const response = await attach(
+      w.app,
+      w.task.id,
+      fileBody({
+        filename: "sample.zip",
+        contentBase64: undefined,
+        downloadUrl: "https://93.184.216.34/sample.zip",
+        idempotencyKey: "zip-key-2",
+      }),
+    );
+
+    expect([403, 404]).toContain(response.status);
     expect(send()).not.toHaveBeenCalled();
     expect(await assetRows()).toHaveLength(0);
   });

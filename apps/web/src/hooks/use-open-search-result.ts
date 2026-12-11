@@ -6,6 +6,7 @@ type OpenableResult = {
   projectId?: string;
   taskId?: string;
   channelId?: string;
+  documentId?: string;
 };
 
 /** Opens a search result where it lives: a message opens in its channel. */
@@ -44,8 +45,17 @@ export function useOpenSearchResult(workspaceId: string | undefined) {
             params: { workspaceId, documentId: item.id },
           });
         break;
+      case "document_comment":
+        if (item.documentId && workspaceId)
+          navigate({
+            to: "/dashboard/workspace/$workspaceId/document/$documentId",
+            params: { workspaceId, documentId: item.documentId },
+            hash: `comment-${item.id}`,
+          });
+        break;
       case "comment":
       case "activity":
+      case "pull_request":
         if (item.projectId && item.taskId && workspaceId)
           navigate({
             to: "/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId",

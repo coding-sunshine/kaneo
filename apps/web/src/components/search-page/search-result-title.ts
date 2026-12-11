@@ -27,7 +27,9 @@ export function searchResultDetail(item: {
   description?: string;
 }) {
   const raw =
-    item.type === "message" || item.type === "comment"
+    item.type === "message" ||
+    item.type === "comment" ||
+    item.type === "document_comment"
       ? item.content
       : item.description;
   return plainTextSnippet(raw);

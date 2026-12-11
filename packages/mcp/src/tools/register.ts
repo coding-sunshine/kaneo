@@ -29,6 +29,7 @@ import { registerPrompts, WRITE_PROMPTS } from "./prompts.js";
 import { registerReactionTools } from "./reactions.js";
 import { registerResourceTemplates } from "./resources.js";
 import { registerSavedViewTools } from "./saved-views.js";
+import { registerSearchAsk } from "./search-ask.js";
 import { registerSearchFetch } from "./search-fetch.js";
 import { registerWidgetTools } from "./widget.js";
 import { registerStandupTools } from "./standup.js";
@@ -1147,6 +1148,7 @@ export function registerTools(
   );
 
   registerSearchFetch(server, ctx);
+  registerSearchAsk(server, ctx);
   registerCycleTools(server, ctx);
   registerInitiativeTools(server, ctx);
   registerSavedViewTools(server, ctx);

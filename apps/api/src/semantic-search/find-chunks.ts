@@ -5,6 +5,7 @@ import {
   isNotNull,
   isNull,
   or,
+  type SQL,
   type SQLWrapper,
   sql,
 } from "drizzle-orm";
@@ -13,9 +14,11 @@ import { aiEnabledChannel } from "../assist/ai-allowed-channel";
 import { readableChannel } from "../chat/readable-channel";
 import db from "../database";
 import {
+  activityTable,
   assetTable,
   chatChannelTable,
   chatMessageTable,
+  documentCommentTable,
   documentTable,
   projectTable,
   semanticChunkTable,
@@ -34,6 +37,34 @@ const MIN_SCORE = 0.3;
 // What stands in for the words of a document part kept before parts.
 const FIRST_PART = sql.raw("8000");
 
+/** What a chunk can be. The comment kinds are asked for by name. */
+export type ChunkKind =
+  | "message"
+  | "task"
+  | "document"
+  | "file"
+  | "comment"
+  | "document_comment";
+/** Today's sources: what every caller gets unless it asks for more. */
+export const DEFAULT_CHUNK_KINDS: ChunkKind[] = [
+  "message",
+  "task",
+  "document",
+  "file",
+];
+
+type BaseKind = "message" | "task" | "document";
+type Found<K extends string = "comment" | "document_comment" | BaseKind> =
+  K extends "message"
+    ? {
+        kind: K;
+        id: string;
+        text: string;
+        channelId: string;
+        channelName: string;
+      }
+    : { kind: K; id: string; text: string };
+
 type Reader = { userId: string; workspaceId: string; mayReadTasks: boolean };
 type Scope = {
   /** Only the pages and files under this Library folder. */
@@ -47,9 +78,14 @@ const fileDocument = alias(documentTable, "file_document");
 const fileTask = alias(taskTable, "file_task");
 const fileProject = alias(projectTable, "file_project");
 
+// A comment belongs to the issue or the document it is on.
+const commentTask = alias(taskTable, "comment_task");
+const commentProject = alias(projectTable, "comment_project");
+const commentDocument = alias(documentTable, "comment_document");
+
 const visibleDocument = (
   userId: string,
-  table: typeof documentTable | typeof fileDocument,
+  table: typeof documentTable | typeof fileDocument | typeof commentDocument,
 ) =>
   documentVisibility(userId, {
     id: table.id,
@@ -80,7 +116,21 @@ const withSources = <T extends PgSelect>(query: T) =>
     .leftJoin(assetTable, eq(assetTable.id, semanticChunkTable.assetId))
     .leftJoin(fileDocument, eq(fileDocument.id, assetTable.documentId))
     .leftJoin(fileTask, eq(fileTask.id, assetTable.taskId))
-    .leftJoin(fileProject, eq(fileProject.id, fileTask.projectId));
+    .leftJoin(fileProject, eq(fileProject.id, fileTask.projectId))
+    .leftJoin(
+      activityTable,
+      eq(activityTable.id, semanticChunkTable.activityId),
+    )
+    .leftJoin(commentTask, eq(commentTask.id, activityTable.taskId))
+    .leftJoin(commentProject, eq(commentProject.id, commentTask.projectId))
+    .leftJoin(
+      documentCommentTable,
+      eq(documentCommentTable.id, semanticChunkTable.documentCommentId),
+    )
+    .leftJoin(
+      commentDocument,
+      eq(commentDocument.id, documentCommentTable.documentId),
+    );
 
 /**
  * The sources closest in meaning to `vector` that the reader can open now:
@@ -89,13 +139,28 @@ const withSources = <T extends PgSelect>(query: T) =>
  * documents visible to them, and the words of files on those tickets and in
  * those documents. A file's match is reported as its ticket or document.
  * Access is checked here, at read time. With a folder, only the pages and
- * files under it are searched.
+ * files under it are searched. `kinds` limits the sources; the default is the
+ * four above. Task comments (on tickets of teams the reader can enter) and
+ * document comments (on documents visible to them) come only when named.
  */
+// Without `kinds` the result is today's sources only. `ReturnType` reads the last overload.
+export async function findChunks(
+  reader: Reader,
+  vector: number[],
+  scope: Scope,
+  kinds: ChunkKind[],
+): Promise<Found[]>;
+export async function findChunks(
+  reader: Reader,
+  vector: number[],
+  scope?: Scope,
+): Promise<Found<BaseKind>[]>;
 export async function findChunks(
   reader: Reader,
   vector: number[],
   scope: Scope = {},
-) {
+  kinds: ChunkKind[] = DEFAULT_CHUNK_KINDS,
+): Promise<Found[]> {
   const { userId, workspaceId, mayReadTasks } = reader;
   const guest = await isWorkspaceGuest(workspaceId, userId);
   const query = `{${vector.map((value) => (Number.isFinite(value) ? value : 0)).join(",")}}`;
@@ -139,18 +204,49 @@ export async function findChunks(
     notDraft,
     projectAccessCondition(userId, fileProject.id),
   );
-  const access = and(
-    eq(semanticChunkTable.workspaceId, workspaceId),
-    !mayReadTasks
-      ? scope.folderId || scope.library
-        ? sql`false`
-        : message
-      : scope.folderId
-        ? or(document, documentFile)
-        : scope.library
-          ? or(document, documentFile, taskFile)
-          : or(message, task, document, documentFile, taskFile),
+  const taskComment = and(
+    isNotNull(semanticChunkTable.activityId),
+    eq(activityTable.type, "comment"),
+    eq(commentProject.workspaceId, workspaceId),
+    isNull(commentTask.archivedAt),
+    projectAccessCondition(userId, commentProject.id),
   );
+  const documentComment = and(
+    isNotNull(semanticChunkTable.documentCommentId),
+    eq(commentDocument.workspaceId, workspaceId),
+    isNull(commentDocument.deletedAt),
+    eq(commentDocument.isFolder, false),
+    visibleDocument(userId, commentDocument),
+  );
+  const wanted = new Set(kinds);
+  const pick = (kind: ChunkKind, condition: SQL | undefined) =>
+    wanted.has(kind) ? condition : undefined;
+  const whole = (list: (SQL | undefined)[]) => {
+    const present = list.filter((c): c is SQL => c !== undefined);
+    return present.length ? or(...present) : sql`false`;
+  };
+  const sources = !mayReadTasks
+    ? scope.folderId || scope.library
+      ? sql`false`
+      : whole([pick("message", message)])
+    : scope.folderId
+      ? whole([pick("document", document), pick("file", documentFile)])
+      : scope.library
+        ? whole([
+            pick("document", document),
+            pick("file", documentFile),
+            pick("file", taskFile),
+          ])
+        : whole([
+            pick("message", message),
+            pick("task", task),
+            pick("document", document),
+            pick("file", documentFile),
+            pick("file", taskFile),
+            pick("comment", taskComment),
+            pick("document_comment", documentComment),
+          ]);
+  const access = and(eq(semanticChunkTable.workspaceId, workspaceId), sources);
   // Scores only the newest chunks the reader can open, so one question
   // never ranks a whole large workspace.
   const candidates = withSources(
@@ -182,6 +278,10 @@ export async function findChunks(
         filename: assetTable.filename,
         fileDocumentId: fileDocument.id,
         fileTaskId: fileTask.id,
+        activityId: activityTable.id,
+        activityContent: activityTable.content,
+        documentCommentId: documentCommentTable.id,
+        documentCommentContent: documentCommentTable.content,
         score,
       })
       .from(semanticChunkTable)
@@ -216,6 +316,20 @@ export async function findChunks(
           kind: "document" as const,
           id: row.documentId,
           text: row.part ?? `${row.documentTitle}\n${row.documentStart ?? ""}`,
+        };
+      }
+      if (row.activityId) {
+        return {
+          kind: "comment" as const,
+          id: row.activityId,
+          text: row.activityContent ?? "",
+        };
+      }
+      if (row.documentCommentId) {
+        return {
+          kind: "document_comment" as const,
+          id: row.documentCommentId,
+          text: row.documentCommentContent ?? "",
         };
       }
       const words = `File ${row.filename ?? ""}:\n${row.part ?? ""}`;

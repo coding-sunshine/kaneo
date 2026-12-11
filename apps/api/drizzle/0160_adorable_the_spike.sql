@@ -1,0 +1,2 @@
+CREATE INDEX "activity_comment_changed_idx" ON "activity" USING btree (coalesce("updated_at", "created_at"),"id") WHERE "activity"."type" = 'comment';--> statement-breakpoint
+CREATE INDEX "document_comment_changed_idx" ON "document_comment" USING btree (coalesce("updated_at", "created_at"),"id");

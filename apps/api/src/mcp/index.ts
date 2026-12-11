@@ -16,6 +16,7 @@ import {
   getMcpAuthorizationRequest,
   registerMcpClient,
 } from "./controllers/oauth-consent";
+import "./events/deliver";
 import { createModernMcpHandler } from "./modern";
 import { exchangeCode } from "./oauth";
 import {
@@ -352,7 +353,7 @@ function handleMcp(readOnly: boolean) {
       const modern = createModernMcpHandler(
         authResult.token,
         internalApiUrl(),
-        { readOnly },
+        { readOnly, userId: authResult.userId },
       );
       return modern.fetch(c.req.raw);
     }
@@ -365,6 +366,7 @@ function handleMcp(readOnly: boolean) {
     });
     const server = createMcpServerForUser(authResult.token, internalApiUrl(), {
       readOnly,
+      userId: authResult.userId,
     });
     await server.connect(transport);
     return transport.handleRequest(c.req.raw);
