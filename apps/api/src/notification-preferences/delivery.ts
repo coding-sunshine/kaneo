@@ -19,6 +19,7 @@ import {
   sendOutboundRequest,
 } from "../utils/outbound-request";
 import { getLocalizedDeliveryContent } from "./delivery-copy";
+import { usesImmediateEmail } from "./immediate-email";
 import { resolveEmailTask } from "./resolve-email-task";
 import { isWithinNotificationSchedule } from "./schedule";
 import { decryptSecret } from "./secrets";
@@ -517,7 +518,8 @@ export async function deliverNotification(
     withinSchedule &&
     decryptedPreference.emailEnabled &&
     rule.emailEnabled &&
-    user.email
+    user.email &&
+    usesImmediateEmail(notification, preference.askEmailEnabled)
   ) {
     const recipient = user.email;
     deliveries.push(

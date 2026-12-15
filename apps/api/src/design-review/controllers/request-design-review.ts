@@ -8,6 +8,8 @@ import {
   workspaceUserTable,
 } from "../../database/schema";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
+import type { Ask } from "../../notification/needs-you";
+import { notifyDesignReview } from "../notify-design-review";
 import { findDesignReviews } from "./find-design-reviews";
 
 async function assertReviewerCanOpenTask(taskId: string, reviewerId: string) {
@@ -40,10 +42,12 @@ export async function requestDesignReview({
   taskId,
   reviewerId,
   requesterId,
+  ask,
 }: {
   taskId: string;
   reviewerId: string;
   requesterId: string;
+  ask?: Ask;
 }) {
   if (reviewerId === requesterId) {
     throw new HTTPException(400, {
@@ -61,5 +65,11 @@ export async function requestDesignReview({
     });
   const [review] = await findDesignReviews(taskId, reviewerId);
   if (!review) throw new HTTPException(404, { message: "Task not found" });
+  await notifyDesignReview("design_review_requested", {
+    taskId,
+    recipientId: reviewerId,
+    actorId: requesterId,
+    ask,
+  });
   return review;
 }

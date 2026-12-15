@@ -46,6 +46,7 @@ import {
 } from "../../reference/sync-references";
 import { syncTaskDescriptionLinks } from "../../task-document/sync-links";
 import { getTopic } from "../../topic/controllers/get-topic";
+import type { Ask } from "../../notification/needs-you";
 import { subscribeUsers } from "./task-subscribers";
 
 type CustomFieldInput = {
@@ -88,6 +89,7 @@ async function createTask({
   sourceCommentId,
   sourceMessage,
   topicId,
+  ask,
 }: {
   projectId: string;
   currentUserId: string;
@@ -107,6 +109,7 @@ async function createTask({
   sourceCommentId?: string;
   sourceMessage?: SourceMessage;
   topicId?: string;
+  ask?: Ask;
 }) {
   const resolvedStatus = status || "to-do";
   const resolvedPriority = priority || "no-priority";
@@ -342,6 +345,7 @@ async function createTask({
     taskId: createdTask.id,
     userId: createdTask.userId ?? "",
     currentUserId: currentUserId,
+    ...(ask ? { ask } : {}),
     type: "created",
     content: null,
   });

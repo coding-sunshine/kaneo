@@ -39,6 +39,10 @@ export const updatePreferencesBody = z.object({
     description:
       "Only while email is on: one email listing direct messages and mentions you left unread while away, at most one an hour and held through quiet hours.",
   }),
+  askEmailEnabled: z.boolean().optional().openapi({
+    description:
+      "One grouped email about alerts that need you and that you have not seen. Needs the instance to have it on; no other email setting changes.",
+  }),
   scheduleEnabled: z.boolean().optional().openapi({
     description:
       "Only send email, ntfy and Gotify notifications inside the schedule. The inbox is never affected.",

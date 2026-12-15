@@ -15,6 +15,11 @@ describe("SERVER_INSTRUCTIONS", () => {
     }
   });
 
+  it("routes what is new and who needs the person to get_my_day in the head", () => {
+    const head = SERVER_INSTRUCTIONS.slice(0, 512);
+    expect(head).toMatch(/what is new.*anyone needs them.*get_my_day/);
+  });
+
   it("keeps the order: what Kaneo is, plate, search/fetch, file, get_current", () => {
     const at = (s: string) => SERVER_INSTRUCTIONS.indexOf(s);
     const order = [

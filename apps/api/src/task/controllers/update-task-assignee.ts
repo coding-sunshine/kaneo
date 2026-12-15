@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { withLockedTask } from "./with-locked-task";
 import { taskTable } from "../../database/schema";
+import type { Ask } from "../../notification/needs-you";
 import { subscribeUsers } from "./task-subscribers";
 import { publishTaskMutation } from "./task-mutation-effects";
 import {
@@ -13,10 +14,12 @@ async function updateTaskAssignee({
   id,
   userId,
   currentUserId,
+  ask,
 }: {
   id: string;
   userId: string | null;
   currentUserId: string;
+  ask?: Ask;
 }) {
   const { before: existingTask, after: updatedTask } = await withLockedTask(
     id,
@@ -56,6 +59,7 @@ async function updateTaskAssignee({
 
   await publishTaskMutation(existingTask, updatedTask, currentUserId, {
     fields: ["userId"],
+    ask,
   });
 
   return updatedTask;

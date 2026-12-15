@@ -5,67 +5,13 @@ import { publishEvent } from "../../events";
 import { deliverNotification } from "../../notification-preferences/delivery";
 
 import { safeOutboundError } from "../../utils/outbound-request";
-import { canReceiveResourceNotification } from "../resource-access";
-
-type NotificationInput = {
-  userId: string;
-  title?: string | null;
-  content?: string | null;
-  type?: string;
-  eventData?: Record<string, unknown> | null;
-  resourceId?: string;
-  resourceType?: string;
-};
-type Database = Pick<typeof db, "query" | "insert" | "select">;
-
-// Whether the person may see the resource and has not turned this kind off.
-async function mayReceive(
-  { userId, type, resourceId, resourceType }: NotificationInput,
-  database: Database,
-) {
-  if (
-    !(await canReceiveResourceNotification(
-      userId,
-      resourceId,
-      resourceType,
-      database,
-    ))
-  ) {
-    return false;
-  }
-
-  const preferenceKey =
-    type === "task_assignee_changed" || type === "task_created"
-      ? "taskAssignmentEnabled"
-      : type === "task_comment" ||
-          type === "task_mention" ||
-          type === "document_comment" ||
-          type === "document_mention"
-        ? "taskCommentEnabled"
-        : type === "task_status_changed"
-          ? "taskStatusChangeEnabled"
-          : type === "due_date_reminder" || type === "task_overdue"
-            ? "dueDateReminderEnabled"
-            : type === "document_proposed" ||
-                type === "document_current" ||
-                type === "document_decision"
-              ? "topicUpdatesEnabled"
-              : type === "stale_items"
-                ? "staleItemsEnabled"
-                : null;
-
-  if (preferenceKey) {
-    const preference =
-      await database.query.userNotificationPreferenceTable.findFirst({
-        where: (table, { eq }) => eq(table.userId, userId),
-      });
-
-    if (preference?.[preferenceKey] === false) {
-      return false;
-    }
-  }
-  return true;
-}
+import { foldNotification } from "../fold-notification";
+import { foldFor } from "../folds";
+import {
+  type Database,
+  mayReceive,
+  type NotificationInput,
+} from "../may-receive";
 
 const toRow = (input: NotificationInput) => ({
   id: createId(),
@@ -78,16 +24,24 @@ const toRow = (input: NotificationInput) => ({
   resourceType: input.resourceType || null,
 });
 
+async function insertNotification(
+  input: NotificationInput,
+  database: Database,
+) {
+  const [notification] = await database
+    .insert(notificationTable)
+    .values(toRow(input))
+    .returning();
+  if (!notification) throw new Error("Failed to create notification");
+  return notification;
+}
+
 export async function persistNotification(
   input: NotificationInput,
   database: Database = db,
 ) {
   if (!(await mayReceive(input, database))) return null;
-  const [notification] = await database
-    .insert(notificationTable)
-    .values(toRow(input))
-    .returning();
-  return notification;
+  return insertNotification(input, database);
 }
 
 /**
@@ -127,6 +81,22 @@ export async function dispatchNotification(
 async function createNotification(
   data: Parameters<typeof persistNotification>[0],
 ) {
+  const fold = foldFor(data.type);
+  if (fold) {
+    const result = await foldNotification(data, fold, insertNotification);
+    if (!result) return null;
+    // Folded into a row the person already has: refresh their client, and
+    // deliver it again only when the fold added news (a mention on an assignment).
+    if (result.folded && fold.deliver)
+      await dispatchNotification(result.notification);
+    else if (result.folded)
+      await publishEvent("notification.created", {
+        notificationId: result.notification.id,
+        userId: result.notification.userId,
+      });
+    else await dispatchNotification(result.notification);
+    return result.notification;
+  }
   const notification = await persistNotification(data);
   if (notification) await dispatchNotification(notification);
   return notification;

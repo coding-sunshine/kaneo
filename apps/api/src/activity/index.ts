@@ -409,7 +409,7 @@ const activity = apiRouter()
     );
   })
   .openapi(createCommentRoute, async (c) => {
-    const { taskId, comment, parentId } = c.req.valid("json");
+    const { taskId, comment, parentId, ask } = c.req.valid("json");
     return c.json(
       await createComment(
         taskId,
@@ -417,6 +417,7 @@ const activity = apiRouter()
         comment,
         undefined,
         parentId,
+        { ask },
       ),
       200,
     );

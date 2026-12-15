@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import type { Notification } from "@/types/notification";
 import {
+  getNotificationAsk,
   getNotificationContent,
   getNotificationTitle,
 } from "./notification-text";
@@ -279,5 +280,57 @@ describe("notification display content", () => {
     expect(getNotificationContent(reminder, say)).toBe(
       "ship the release notes",
     );
+  });
+});
+
+describe("needs-you notifications", () => {
+  it("shows the ask with its date, and nothing without one", () => {
+    expect(
+      getNotificationAsk(
+        notification("task_created", {
+          ask: {
+            text: "Approve the copy",
+            kind: "decide",
+            neededBy: "2026-03-12",
+          },
+        }),
+        t,
+      ),
+    ).toBe("Approve the copy (notifications:needsYou.neededBy)");
+    expect(
+      getNotificationAsk(
+        notification("task_created", { ask: { text: "Do it", kind: "do" } }),
+        t,
+      ),
+    ).toBe("Do it");
+    expect(getNotificationAsk(notification("task_created", {}), t)).toBeNull();
+  });
+
+  it("gives the four new types a title and content with the changed fields", () => {
+    const seen: Record<string, unknown>[] = [];
+    const spy = (key: string, options?: Record<string, unknown>) => {
+      if (key.startsWith("notifications:events.")) seen.push(options ?? {});
+      return key.startsWith("notifications:fieldLabels.")
+        ? key.split(".")[1]
+        : key;
+    };
+    for (const type of [
+      "task_updated",
+      "design_review_requested",
+      "design_review_approved",
+      "ask_answered",
+    ]) {
+      const n = notification(type, { fields: ["dueDate"], response: "Yes" });
+      expect(getNotificationTitle(n, spy)).toBe(
+        `notifications:events.${type}.title`,
+      );
+      expect(getNotificationContent(n, spy)).toBe(
+        `notifications:events.${type}.content`,
+      );
+    }
+    expect(seen[0]).toMatchObject({
+      fields: "dueDate",
+      actorName: "common:people.someone",
+    });
   });
 });

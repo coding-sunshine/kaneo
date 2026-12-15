@@ -29,6 +29,8 @@ type Bundle = {
   notifications: {
     events: Record<string, Record<string, string>>;
     reminderLeadTime: Record<string, string>;
+    fieldLabels: Record<string, string>;
+    responseLabels: Record<string, string>;
   };
   tasks: { status: Record<string, string> };
 };
@@ -138,6 +140,35 @@ export function getLocalizedDeliveryContent(
       ...eventData,
       oldStatus: statusLabel(bundle, eventData.oldStatus),
       newStatus: statusLabel(bundle, eventData.newStatus),
+    };
+  } else if (
+    type === "task_updated" ||
+    type === "design_review_requested" ||
+    type === "design_review_approved" ||
+    type === "ask_answered"
+  ) {
+    const name = eventData.actorName;
+    const fields = Array.isArray(eventData.fields) ? eventData.fields : [];
+    vars = {
+      ...eventData,
+      actorName:
+        typeof name === "string" && name.trim()
+          ? name
+          : bundle.common.people.someone,
+      response: Object.hasOwn(
+        bundle.notifications.responseLabels,
+        String(eventData.response),
+      )
+        ? bundle.notifications.responseLabels[String(eventData.response)]
+        : "",
+      detail: eventData.commentPreview || eventData.taskTitle || "",
+      fields: fields
+        .map((field) =>
+          Object.hasOwn(bundle.notifications.fieldLabels, String(field))
+            ? bundle.notifications.fieldLabels[String(field)]
+            : toDisplayCase(String(field)),
+        )
+        .join(", "),
     };
   } else if (type === "due_date_reminder") {
     vars = { ...eventData, leadTime: leadTime(bundle, eventData, resolved) };

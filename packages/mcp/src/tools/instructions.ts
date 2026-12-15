@@ -1,7 +1,7 @@
 /** Sent once at connect; clients read only the first 512 characters, so the routing rules come first. */
 export const SERVER_INSTRUCTIONS =
   "Kaneo is the team's work tracker: tasks, projects, documents and topics. " +
-  "When the person asks what is on their plate or how to plan their day, call get_my_day first. " +
+  "When the person asks what is on their plate, what is new, whether anyone needs them, or how to plan their day, call get_my_day first. " +
   "For anything else, call search, then fetch with a result's id; send a plain sentence as the query. " +
   "Pass a file from the conversation in the file param of attach_task_file or attach_document_file; base64 only without one. " +
   "Call get_current before you draft or save a document, so you know what is approved on its topic. " +

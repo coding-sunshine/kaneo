@@ -26,5 +26,8 @@ export type {
   TaskCardDueStatus,
   TaskCardPriority,
 } from "./components/task-card";
-export type { NotificationEmailTask } from "./templates/notification";
+export type {
+  NotificationEmailItem,
+  NotificationEmailTask,
+} from "./templates/notification";
 export type { AccountPasswordPurpose } from "./templates/account-password";

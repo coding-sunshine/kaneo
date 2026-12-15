@@ -45,6 +45,8 @@ const preferences = {
   topicUpdatesEnabled: true,
   staleItemsEnabled: true,
   chatEmailEnabled: true,
+  askEmailEnabled: true,
+  askEmailAvailable: true,
   workspaces: [],
 } as unknown as NotificationPreferences;
 
@@ -136,6 +138,37 @@ describe("NotifyMeSection", () => {
     expect(updatePreferences).toHaveBeenLastCalledWith({
       chatEmailEnabled: true,
     });
+  });
+
+  it("turns the needs-me email off and on again", () => {
+    render(<NotifyMeSection preferences={preferences} />);
+    const toggle = screen.getByRole("switch", {
+      name: "settings:notificationsPage.eventAskEmail",
+    });
+
+    fireEvent.click(toggle);
+    expect(updatePreferences).toHaveBeenLastCalledWith({
+      askEmailEnabled: false,
+    });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+
+    fireEvent.click(toggle);
+    expect(updatePreferences).toHaveBeenLastCalledWith({
+      askEmailEnabled: true,
+    });
+  });
+
+  it("hides the needs-me email switch when the instance does not send it", () => {
+    render(
+      <NotifyMeSection
+        preferences={{ ...preferences, askEmailAvailable: false }}
+      />,
+    );
+    expect(
+      screen.queryByRole("switch", {
+        name: "settings:notificationsPage.eventAskEmail",
+      }),
+    ).toBeNull();
   });
 
   it("restores a switch when saving it fails", async () => {

@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { taskDesignReviewTable } from "../../database/schema";
+import { notifyDesignReview } from "../notify-design-review";
 import { findDesignReviews } from "./find-design-reviews";
 
 // Only the named reviewer can approve: the row is looked up by the caller.
@@ -16,7 +17,7 @@ export async function approveDesignReview(taskId: string, reviewerId: string) {
         eq(taskDesignReviewTable.status, "pending"),
       ),
     )
-    .returning({ taskId: taskDesignReviewTable.taskId });
+    .returning({ requesterId: taskDesignReviewTable.requesterId });
   const [review] = approved.length
     ? await findDesignReviews(taskId, reviewerId)
     : [];
@@ -25,5 +26,12 @@ export async function approveDesignReview(taskId: string, reviewerId: string) {
       message: "No pending design review for you on this task",
     });
   }
+  const requesterId = approved[0]?.requesterId;
+  if (requesterId && requesterId !== reviewerId)
+    await notifyDesignReview("design_review_approved", {
+      taskId,
+      recipientId: requesterId,
+      actorId: reviewerId,
+    });
   return review;
 }

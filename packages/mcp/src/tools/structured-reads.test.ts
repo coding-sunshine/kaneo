@@ -59,6 +59,8 @@ const listTasks = {
   },
 };
 const myDay = {
+  needsYou: [{ id: "n1", ask: { text: "Review the plan", kind: "review" } }],
+  news: [],
   assigned: {
     tasks: [{ ...task, assignedAt: "2026-12-01T00:00:00Z" }],
     total: 1,
@@ -88,6 +90,9 @@ function setup() {
       if (path.startsWith("/api/task/tasks/p1")) return listTasks;
       if (path.startsWith("/api/task/assigned")) {
         return path.includes("tab=review") ? myDay.toReview : myDay.assigned;
+      }
+      if (path.startsWith("/api/notification/needs-you")) {
+        return { needsYou: myDay.needsYou, news: myDay.news, ticket: null };
       }
       if (path in answers) return answers[path];
       throw new Error(`unexpected ${path}`);

@@ -1,3 +1,4 @@
+import { askSchema } from "./needs-you";
 import { nullableResponseTimestamp, responseTimestamp, z } from "../openapi";
 
 export const notificationSchema = z
@@ -40,3 +41,35 @@ export const notificationListSchema = z.array(notificationSchema);
 export const bulkResultSchema = z
   .object({ success: z.boolean() })
   .openapi("NotificationBulkResult");
+
+const needsYouItemSchema = z.object({
+  id: z.string(),
+  type: z.string(),
+  taskId: z.string().nullable(),
+  ticketKey: z.string().nullable(),
+  title: z.string().nullable(),
+  url: z.string().nullable(),
+  actorName: z.string().nullable(),
+  ask: askSchema.nullable(),
+  preview: z.string().nullable(),
+  dueDate: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+export const needsYouResponseSchema = z
+  .object({
+    needsYou: z.array(needsYouItemSchema),
+    news: z.array(needsYouItemSchema),
+    ticket: z
+      .object({
+        id: z.string(),
+        key: z.string(),
+        title: z.string(),
+        status: z.string(),
+        dueDate: z.string().nullable(),
+        description: z.string().nullable(),
+        updatedAt: z.string(),
+      })
+      .nullable(),
+  })
+  .openapi("NeedsYou");

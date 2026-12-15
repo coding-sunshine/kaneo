@@ -7,7 +7,9 @@ import {
   userTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { loadActor } from "../../notification/actor";
 import createNotification from "../../notification/controllers/create-notification";
+import type { Ask } from "../../notification/needs-you";
 import { deleteOrphanedAssets } from "../../storage/cleanup-assets";
 import { mentionsDocument } from "../../task-document/find-links";
 import {
@@ -66,6 +68,7 @@ export async function publishTaskMutation(
     fields?: Array<keyof Changes>;
     assigneeName?: string | null;
     sourceIntegrationId?: string;
+    ask?: Ask;
   } = {},
 ) {
   const changed = (field: keyof Changes) =>
@@ -141,6 +144,7 @@ export async function publishTaskMutation(
         newAssignee: assignee?.name,
         newAssigneeId: after.userId,
         type: after.userId ? "assignee_changed" : "unassigned",
+        ...(options.ask ? { ask: options.ask } : {}),
       },
     );
   }
@@ -202,6 +206,7 @@ export async function publishTaskMutation(
           eventData: {
             taskTitle: after.title,
             mentionerName: editor?.name ?? null,
+            ...(await loadActor(userId)),
           },
           resourceId: after.id,
           resourceType: "task",

@@ -1,3 +1,4 @@
+import { askSchema } from "../notification/needs-you";
 import { commentParentId } from "../activity/schema";
 import { z } from "../openapi";
 
@@ -8,6 +9,10 @@ export const commentParam = z.object({ id: z.string() });
 export const createCommentBody = z.object({
   content: z.string().min(1).max(10_000),
   parentId: commentParentId,
+  ask: askSchema.optional().openapi({
+    description:
+      "What you want from the people mentioned, or from the assignee when nobody is mentioned.",
+  }),
   // Both or neither: a name without a source would render as an unattributed
   // impersonation of a real account.
   externalUserName: z.string().max(120).optional().openapi({

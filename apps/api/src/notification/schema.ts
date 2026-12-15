@@ -30,3 +30,19 @@ export const snoozeNotificationBody = z.object({
     description: "ISO time to snooze until, or null to unsnooze.",
   }),
 });
+
+export const needsYouQuery = z.object({
+  workspaceId: z.string().min(1),
+  ticketId: z.string().min(1).optional().openapi({
+    description:
+      "A ticket key such as ORG-142; adds that ticket to the answer.",
+  }),
+});
+
+export const respondBody = z.object({
+  response: z.enum(["accept", "done", "question", "decline"]),
+  note: z.string().max(2000).optional(),
+  dueDate: z.iso.date().optional().openapi({
+    description: "A new due date for the task. Needs task update permission.",
+  }),
+});

@@ -44,6 +44,46 @@ function documentValues(
   };
 }
 
+// The names and the changed fields a "needs you" row carries.
+function needsYouValues(
+  eventData: Record<string, unknown>,
+  t: (key: string, options?: Record<string, unknown>) => string,
+) {
+  const fields = Array.isArray(eventData.fields) ? eventData.fields : [];
+  return {
+    ...eventData,
+    actorName: eventData.actorName || t("common:people.someone"),
+    response:
+      typeof eventData.response === "string"
+        ? t(`notifications:responseLabels.${eventData.response}`, {
+            defaultValue: eventData.response,
+          })
+        : "",
+    detail: eventData.commentPreview || eventData.taskTitle || "",
+    fields: fields
+      .map((field) =>
+        t(`notifications:fieldLabels.${String(field)}`, {
+          defaultValue: String(field),
+        }),
+      )
+      .join(", "),
+  };
+}
+
+/** What the sender asked for, with the date it is needed by, when the row has one. */
+export function getNotificationAsk(
+  notification: Notification,
+  t: (key: string, options?: Record<string, unknown>) => string,
+) {
+  const ask = getEventDataRecord(notification.eventData)?.ask;
+  if (!ask || typeof ask !== "object") return null;
+  const { text, neededBy } = ask as { text?: unknown; neededBy?: unknown };
+  if (typeof text !== "string" || !text.trim()) return null;
+  return typeof neededBy === "string" && neededBy
+    ? `${text} (${t("notifications:needsYou.neededBy", { date: neededBy })})`
+    : text;
+}
+
 export function getNotificationTitle(
   notification: Notification,
   t: (key: string, options?: Record<string, unknown>) => string,
@@ -121,6 +161,14 @@ export function getNotificationTitle(
       case "document_inbox_waiting":
         return t(`notifications:events.${notification.type}.title`, {
           ...documentValues(eventData, t),
+          defaultValue: notification.title ?? notification.type,
+        });
+      case "task_updated":
+      case "design_review_requested":
+      case "design_review_approved":
+      case "ask_answered":
+        return t(`notifications:events.${notification.type}.title`, {
+          ...needsYouValues(eventData, t),
           defaultValue: notification.title ?? notification.type,
         });
       case "chat_mention":
@@ -259,6 +307,14 @@ export function getNotificationContent(
         return typeof eventData.messagePreview === "string"
           ? eventData.messagePreview
           : (notification.content ?? "");
+      case "task_updated":
+      case "design_review_requested":
+      case "design_review_approved":
+      case "ask_answered":
+        return t(`notifications:events.${notification.type}.content`, {
+          ...needsYouValues(eventData, t),
+          defaultValue: notification.content ?? "",
+        });
       case "document_mention":
       case "document_comment":
       case "document_proposed":

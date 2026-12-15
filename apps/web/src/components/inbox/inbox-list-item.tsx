@@ -1,6 +1,7 @@
 import { Clock, MailCheck, MailOpen, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
+  getNotificationAsk,
   getNotificationContent,
   getNotificationTitle,
 } from "@/components/notification/notification-text";
@@ -53,9 +54,10 @@ export function InboxListItem({
   const preview = [data?.commentPreview, data?.mentionPreview]
     .find((x): x is string => typeof x === "string" && x.length > 0)
     ?.replace(/<[^>]+>/g, "");
+  const ask = getNotificationAsk(notification, t);
   const heading = issueTitle ?? getNotificationTitle(notification, t);
   const snippet = issueTitle
-    ? [getNotificationTitle(notification, t), preview]
+    ? [getNotificationTitle(notification, t), ask ?? preview]
         .filter(Boolean)
         .join(": ")
     : content;

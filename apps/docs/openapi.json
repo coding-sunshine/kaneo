@@ -9641,6 +9641,264 @@
           "updatedAt"
         ]
       },
+      "NeedsYou": {
+        "type": "object",
+        "properties": {
+          "needsYou": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "taskId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ticketKey": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "actorName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ask": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 280
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "do",
+                        "decide",
+                        "review",
+                        "answer"
+                      ]
+                    },
+                    "neededBy": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "kind"
+                  ]
+                },
+                "preview": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dueDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "taskId",
+                "ticketKey",
+                "title",
+                "url",
+                "actorName",
+                "ask",
+                "preview",
+                "dueDate",
+                "createdAt"
+              ]
+            }
+          },
+          "news": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "taskId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ticketKey": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "actorName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ask": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 280
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "do",
+                        "decide",
+                        "review",
+                        "answer"
+                      ]
+                    },
+                    "neededBy": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "kind"
+                  ]
+                },
+                "preview": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dueDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "taskId",
+                "ticketKey",
+                "title",
+                "url",
+                "actorName",
+                "ask",
+                "preview",
+                "dueDate",
+                "createdAt"
+              ]
+            }
+          },
+          "ticket": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "dueDate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "key",
+              "title",
+              "status",
+              "dueDate",
+              "description",
+              "updatedAt"
+            ]
+          }
+        },
+        "required": [
+          "needsYou",
+          "news",
+          "ticket"
+        ]
+      },
       "NotificationBulkResult": {
         "type": "object",
         "properties": {
@@ -9761,6 +10019,14 @@
             "type": "boolean",
             "description": "Only while email is on: one email listing direct messages and mentions you left unread while away, at most one an hour and held through quiet hours."
           },
+          "askEmailEnabled": {
+            "type": "boolean",
+            "description": "One grouped email about alerts that need you and that you have not seen. On for someone who never saved settings."
+          },
+          "askEmailAvailable": {
+            "type": "boolean",
+            "description": "Whether this instance sends that email (SMTP and ASK_EMAILS are set)."
+          },
           "scheduleEnabled": {
             "type": "boolean"
           },
@@ -9828,6 +10094,8 @@
           "topicUpdatesEnabled",
           "staleItemsEnabled",
           "chatEmailEnabled",
+          "askEmailEnabled",
+          "askEmailAvailable",
           "scheduleEnabled",
           "scheduleTimezone",
           "scheduleDays",
@@ -23052,6 +23320,34 @@
                     "type": "string",
                     "description": "Assignee, if any."
                   },
+                  "ask": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 280
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "do",
+                          "decide",
+                          "review",
+                          "answer"
+                        ]
+                      },
+                      "neededBy": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "kind"
+                    ],
+                    "description": "What you want from the assignee, shown in their alert when the assignee changes."
+                  },
                   "recurrence": {
                     "allOf": [
                       {
@@ -23558,6 +23854,34 @@
                   },
                   "userId": {
                     "type": "string"
+                  },
+                  "ask": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 280
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "do",
+                          "decide",
+                          "review",
+                          "answer"
+                        ]
+                      },
+                      "neededBy": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "kind"
+                    ],
+                    "description": "What you want from the assignee, shown in their alert when the assignee changes."
                   }
                 },
                 "required": [
@@ -24394,6 +24718,34 @@
                       "null"
                     ],
                     "description": "Null unassigns."
+                  },
+                  "ask": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 280
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "do",
+                          "decide",
+                          "review",
+                          "answer"
+                        ]
+                      },
+                      "neededBy": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "kind"
+                    ],
+                    "description": "What you want from the assignee, shown in their alert when the assignee changes."
                   }
                 },
                 "required": [
@@ -26942,6 +27294,34 @@
                   "parentId": {
                     "type": "string",
                     "description": "Reply to this comment. Threads are one level deep: a reply to a reply joins its top-level comment's thread."
+                  },
+                  "ask": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 280
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "do",
+                          "decide",
+                          "review",
+                          "answer"
+                        ]
+                      },
+                      "neededBy": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "kind"
+                    ],
+                    "description": "What you want from the people mentioned, or from the assignee when nobody is mentioned."
                   }
                 },
                 "required": [
@@ -27843,6 +28223,34 @@
                   "parentId": {
                     "type": "string",
                     "description": "Reply to this comment. Threads are one level deep: a reply to a reply joins its top-level comment's thread."
+                  },
+                  "ask": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 280
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "do",
+                          "decide",
+                          "review",
+                          "answer"
+                        ]
+                      },
+                      "neededBy": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "kind"
+                    ],
+                    "description": "What you want from the people mentioned, or from the assignee when nobody is mentioned."
                   },
                   "externalUserName": {
                     "type": "string",
@@ -50527,6 +50935,63 @@
         }
       }
     },
+    "/notification/needs-you": {
+      "get": {
+        "operationId": "getNeedsYou",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "What needs you",
+        "description": "Unread, unsnoozed alerts for the current user in one workspace: those that need the person (up to 20, newest first) and other news (up to 20, chat excluded). Pass a ticket key to include that ticket, or null when it is not readable. Read-only: nothing is marked read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A ticket key such as ORG-142; adds that ticket to the answer."
+            },
+            "required": false,
+            "description": "A ticket key such as ORG-142; adds that ticket to the answer.",
+            "name": "ticketId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alerts and ticket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeedsYou"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
     "/notification/{id}/read": {
       "patch": {
         "operationId": "markNotificationAsRead",
@@ -50613,6 +51078,104 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Notification not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiKeyRateLimited"
+          }
+        }
+      }
+    },
+    "/notification/{id}/respond": {
+      "post": {
+        "operationId": "respondToNotification",
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Answer an alert",
+        "description": "Answer the ask on one of the current user's task alerts. Posts the answer as a comment, marks the alert read and tells the person who asked. Needs task update permission; a due date also changes the task. The task status is not changed. Answering again returns the first result.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "response": {
+                    "type": "string",
+                    "enum": [
+                      "accept",
+                      "done",
+                      "question",
+                      "decline"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "dueDate": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "A new due date for the task. Needs task update permission."
+                  }
+                },
+                "required": [
+                  "response"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answered notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notification"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing task update permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -51045,6 +51608,10 @@
                   "chatEmailEnabled": {
                     "type": "boolean",
                     "description": "Only while email is on: one email listing direct messages and mentions you left unread while away, at most one an hour and held through quiet hours."
+                  },
+                  "askEmailEnabled": {
+                    "type": "boolean",
+                    "description": "One grouped email about alerts that need you and that you have not seen. Needs the instance to have it on; no other email setting changes."
                   },
                   "scheduleEnabled": {
                     "type": "boolean",
@@ -59179,6 +59746,34 @@
                     "type": "string",
                     "minLength": 1,
                     "description": "The workspace member asked to review. They must be able to open the task's team, and cannot be the caller."
+                  },
+                  "ask": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 280
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "do",
+                          "decide",
+                          "review",
+                          "answer"
+                        ]
+                      },
+                      "neededBy": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "kind"
+                    ],
+                    "description": "What you want from the reviewer, shown in their alert."
                   }
                 },
                 "required": [

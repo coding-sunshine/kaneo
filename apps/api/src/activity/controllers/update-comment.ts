@@ -8,6 +8,7 @@ import {
   userTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { loadActor } from "../../notification/actor";
 import createNotification from "../../notification/controllers/create-notification";
 import { deleteOrphanedAssets } from "../../storage/cleanup-assets";
 import { mentionsDocument } from "../../task-document/find-links";
@@ -109,6 +110,7 @@ async function updateComment(userId: string, id: string, content: string) {
           mentionerName: user?.name ?? null,
           projectId: task.projectId,
           workspaceId: task.workspaceId,
+          ...(await loadActor(userId)),
         },
         resourceId: updated.taskId,
         resourceType: "task",

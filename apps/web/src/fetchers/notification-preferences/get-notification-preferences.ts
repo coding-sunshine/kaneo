@@ -43,6 +43,8 @@ export type NotificationPreferences = {
   topicUpdatesEnabled: boolean;
   staleItemsEnabled: boolean;
   chatEmailEnabled: boolean;
+  askEmailEnabled: boolean;
+  askEmailAvailable: boolean;
   scheduleEnabled: boolean;
   scheduleTimezone: string;
   scheduleDays: number[];

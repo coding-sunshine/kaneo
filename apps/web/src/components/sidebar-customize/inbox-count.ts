@@ -1,4 +1,4 @@
-import { PRIORITY_TYPES } from "@/components/inbox/group-notifications";
+import { isPriority } from "@/components/inbox/group-notifications";
 import { isSnoozed } from "@/components/inbox/snooze";
 import type { InboxCountMode } from "@/components/sidebar-customize/sidebar-items";
 import type { Notification } from "@/types/notification";
@@ -19,7 +19,7 @@ export function inboxCount(
       (notification) =>
         !notification.isRead &&
         !isSnoozed(notification) &&
-        (mode === "all" || PRIORITY_TYPES.includes(notification.type)),
+        (mode === "all" || isPriority(notification)),
     ).length
   );
 }

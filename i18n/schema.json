@@ -4852,6 +4852,12 @@
 						},
 						"desktopFailed": {
 							"type": "string"
+						},
+						"eventAskEmail": {
+							"type": "string"
+						},
+						"eventAskEmailHint": {
+							"type": "string"
 						}
 					},
 					"required": [
@@ -4994,7 +5000,9 @@
 						"desktopServerOff",
 						"desktopUnsupported",
 						"desktopDenied",
-						"desktopFailed"
+						"desktopFailed",
+						"eventAskEmail",
+						"eventAskEmailHint"
 					]
 				},
 				"preferencesPage": {
@@ -21548,6 +21556,58 @@
 								}
 							},
 							"required": ["title", "content"]
+						},
+						"task_updated": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"content": {
+									"type": "string"
+								}
+							},
+							"required": ["title", "content"]
+						},
+						"design_review_requested": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"content": {
+									"type": "string"
+								}
+							},
+							"required": ["title", "content"]
+						},
+						"design_review_approved": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"content": {
+									"type": "string"
+								}
+							},
+							"required": ["title", "content"]
+						},
+						"ask_answered": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"content": {
+									"type": "string"
+								}
+							},
+							"required": ["title", "content"]
 						}
 					},
 					"required": [
@@ -21578,7 +21638,11 @@
 						"chat_direct_message",
 						"daily_brief",
 						"chat_reminder",
-						"weekly_digest"
+						"weekly_digest",
+						"task_updated",
+						"design_review_requested",
+						"design_review_approved",
+						"ask_answered"
 					]
 				},
 				"inbox": {
@@ -21716,6 +21780,51 @@
 						}
 					},
 					"required": ["dueToday", "mentions", "moved", "none", "missing"]
+				},
+				"fieldLabels": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"priority": {
+							"type": "string"
+						},
+						"dueDate": {
+							"type": "string"
+						},
+						"description": {
+							"type": "string"
+						}
+					},
+					"required": ["priority", "dueDate", "description"]
+				},
+				"responseLabels": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"accept": {
+							"type": "string"
+						},
+						"decline": {
+							"type": "string"
+						},
+						"done": {
+							"type": "string"
+						},
+						"question": {
+							"type": "string"
+						}
+					},
+					"required": ["accept", "decline", "done", "question"]
+				},
+				"needsYou": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"neededBy": {
+							"type": "string"
+						}
+					},
+					"required": ["neededBy"]
 				}
 			},
 			"required": [
@@ -21728,7 +21837,10 @@
 				"reminderLeadTime",
 				"events",
 				"inbox",
-				"dailyBrief"
+				"dailyBrief",
+				"fieldLabels",
+				"responseLabels",
+				"needsYou"
 			]
 		},
 		"activity": {

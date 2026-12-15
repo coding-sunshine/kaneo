@@ -1,3 +1,4 @@
+import { askSchema } from "../notification/needs-you";
 import { pagingNumber, z } from "../openapi";
 import { MAX_TASK_POSITION } from "./controllers/next-task-position";
 import { taskRecurrenceSchema } from "./recurrence/schema";
@@ -110,6 +111,10 @@ export const createTaskBody = z.object({
   priority,
   status: z.string().openapi({ description: "The target column's slug." }),
   userId: z.string().optional().openapi({ description: "Assignee, if any." }),
+  ask: askSchema.optional().openapi({
+    description:
+      "What you want from the assignee, shown in their alert when the assignee changes.",
+  }),
   recurrence: taskRecurrenceSchema
     .optional()
     .openapi({ description: "Omit to create a task that does not repeat." }),
@@ -156,6 +161,10 @@ export const updateTaskBody = z.object({
   projectId: z.string(),
   position: z.number().int().min(0).max(MAX_TASK_POSITION),
   userId: z.string().optional(),
+  ask: askSchema.optional().openapi({
+    description:
+      "What you want from the assignee, shown in their alert when the assignee changes.",
+  }),
 });
 
 export const moveTaskBody = z.object({
@@ -195,6 +204,10 @@ export const updateEstimateBody = z.object({
 });
 export const updateAssigneeBody = z.object({
   userId: z.string().nullable().openapi({ description: "Null unassigns." }),
+  ask: askSchema.optional().openapi({
+    description:
+      "What you want from the assignee, shown in their alert when the assignee changes.",
+  }),
 });
 export const updateDueDateBody = z.object({ dueDate: z.string().optional() });
 export const updateRecurrenceBody = z.object({

@@ -3,6 +3,7 @@ import { CompletionCelebration } from "@/components/completion-celebration/compl
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { needsTwoFactorSetup } from "@/components/auth/two-factor-state";
 import { GlobalShortcuts } from "@/components/shortcuts/global-shortcuts";
+import { useSaveBrowserTimeZone } from "@/hooks/use-save-browser-time-zone";
 import { useTrackSignup } from "@/hooks/use-track-signup";
 import { useUserWebSocket } from "@/hooks/use-user-websocket";
 import { useWebPushRenewal } from "@/hooks/use-web-push-renewal";
@@ -58,6 +59,7 @@ function AuthenticatedLayout() {
   const { session } = Route.useRouteContext();
   useUserWebSocket();
   useWebPushRenewal();
+  useSaveBrowserTimeZone();
   useTrackSignup(session?.user);
   return (
     <>

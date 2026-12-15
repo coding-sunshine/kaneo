@@ -56,3 +56,29 @@ describe("NotificationEmail", () => {
     expect(html).toContain("Open issue");
   });
 });
+
+describe("NotificationEmail items", () => {
+  it("lists each item as a link and escapes user text", async () => {
+    const html = await render(
+      createElement(NotificationEmail, {
+        title: "2 things need you",
+        message: "Waiting for you.",
+        items: [
+          {
+            href: "https://kaneo.example/task/1",
+            ticket: "KAN-1",
+            title: "<script>alert(1)</script>",
+            detail: "Sam: review this",
+          },
+          { href: "https://kaneo.example/task/2", title: "Second" },
+        ],
+        moreText: "and 3 more",
+      }),
+    );
+    expect(html).toContain('href="https://kaneo.example/task/1"');
+    expect(html).toContain('href="https://kaneo.example/task/2"');
+    expect(html).not.toContain("<script>alert(1)");
+    expect(html).toContain("KAN-1");
+    expect(html).toContain("and 3 more");
+  });
+});

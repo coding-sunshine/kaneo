@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { notificationTable } from "../../database/schema";
@@ -20,7 +20,11 @@ async function setNotificationRead(
   );
   const [notification] = await db
     .update(notificationTable)
-    .set({ isRead })
+    .set(
+      isRead
+        ? { isRead, seenAt: sql`coalesce(${notificationTable.seenAt}, now())` }
+        : { isRead },
+    )
     .where(
       and(
         eq(notificationTable.id, id),

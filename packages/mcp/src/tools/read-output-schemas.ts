@@ -47,6 +47,8 @@ export const listTasksOutputSchema = z.looseObject({
 const taskBucket = z.looseObject({ tasks: list, total: num });
 
 export const myDayOutputSchema = z.looseObject({
+  needsYou: list,
+  news: list,
   assigned: taskBucket.nullish(),
   toReview: taskBucket.nullish(),
 });

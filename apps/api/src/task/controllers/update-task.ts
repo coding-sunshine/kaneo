@@ -13,6 +13,7 @@ import {
 } from "../../utils/assert-assignable-user";
 import { boardDescription, descriptionDeferred } from "../description-pages";
 import { assertValidTaskStatus } from "../validate-task-fields";
+import type { Ask } from "../../notification/needs-you";
 import { subscribeUsers } from "./task-subscribers";
 import { assertTaskPosition } from "./next-task-position";
 
@@ -28,6 +29,7 @@ async function updateTask(
   position: number,
   userId?: string,
   currentUserId?: string,
+  ask?: Ask,
 ) {
   assertTaskPosition(position);
 
@@ -171,6 +173,7 @@ async function updateTask(
     },
     { ...updatedTask, description: description ?? updatedTask.description },
     currentUserId,
+    { ask },
   );
 
   await publishEvent("task.updated", {

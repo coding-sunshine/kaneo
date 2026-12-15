@@ -49,6 +49,23 @@ describe("filterNotifications", () => {
       filterNotifications(notifications, "priority").map((item) => item.id),
     ).toEqual(["read-mention", "doc-mention"]);
   });
+
+  it("puts everything that needs the person in priority", () => {
+    const rows = [
+      notification("new-issue", { type: "task_created" }),
+      notification("review", { type: "design_review_requested" }),
+      notification("my-comment", { eventData: { needsYou: true } }),
+      notification("other-comment"),
+      notification("accepted", { type: "ask_answered" }),
+    ];
+    expect(
+      filterNotifications(rows, "priority").map((item) => item.id),
+    ).toEqual(["new-issue", "review", "my-comment"]);
+    expect(filterNotifications(rows, "other").map((item) => item.id)).toEqual([
+      "other-comment",
+      "accepted",
+    ]);
+  });
 });
 
 describe("groupNotifications", () => {

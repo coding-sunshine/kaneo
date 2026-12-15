@@ -8,7 +8,8 @@ export type EventSwitchKey =
   | "dueDateReminderEnabled"
   | "topicUpdatesEnabled"
   | "staleItemsEnabled"
-  | "chatEmailEnabled";
+  | "chatEmailEnabled"
+  | "askEmailEnabled";
 
 export type EventPreferences = Record<EventSwitchKey, boolean> & {
   leadTime: LeadTime;
@@ -25,6 +26,7 @@ export function toEventPreferences(
     topicUpdatesEnabled: preferences.topicUpdatesEnabled,
     staleItemsEnabled: preferences.staleItemsEnabled,
     chatEmailEnabled: preferences.chatEmailEnabled,
+    askEmailEnabled: preferences.askEmailEnabled,
     leadTime: leadTimeFromMinutes(preferences.dueDateReminderLeadTimeMinutes),
   };
 }

@@ -35,7 +35,7 @@ const FIELDS: Record<string, Record<string, string>> = {
     position: "position",
   },
   update_task_status: { status: "status" },
-  update_task_assignee: { userId: "userId" },
+  update_task_assignee: { userId: "userId", ask: "ask" },
   create_task: {
     projectId: "projectId",
     title: "title",
@@ -46,11 +46,13 @@ const FIELDS: Record<string, Record<string, string>> = {
     dueDate: "dueDate",
     userId: "userId",
     topicId: "topic",
+    ask: "ask",
   },
   create_task_comment: {
     content: "comment",
     parentId: "reply to",
     mentionUserIds: "notify",
+    ask: "ask",
   },
   create_project_update: {
     workProjectId: "project",

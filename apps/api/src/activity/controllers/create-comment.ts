@@ -24,6 +24,8 @@ import {
   defaultThreadSubscribers,
 } from "../thread-subscribers";
 import { usersWhoCanOpenTask } from "../mention-access";
+import type { Ask } from "../../notification/needs-you";
+import { taskFollowerIds } from "../../notification/task-followers";
 import { upsertThreadSubscription } from "./set-thread-subscription";
 
 async function fillMentionLabels(taskId: string, content: string) {
@@ -81,10 +83,15 @@ async function threadSubscribers(rootId: string, assigneeId: string | null) {
       .from(commentThreadSubscriptionTable)
       .where(eq(commentThreadSubscriptionTable.activityId, rootId)),
   ]);
-  return applyThreadOverrides(
-    defaultThreadSubscribers(comments, assigneeId),
-    overrides,
-  );
+  return {
+    subscribers: applyThreadOverrides(
+      defaultThreadSubscribers(comments, assigneeId),
+      overrides,
+    ),
+    optedOut: new Set(
+      overrides.filter((row) => !row.subscribed).map((row) => row.userId),
+    ),
+  };
 }
 
 /** The top-level comment a reply joins; replies to replies join the same thread. */
@@ -124,6 +131,12 @@ async function createComment(
   content: string,
   external?: { userName: string; source: string },
   parentId?: string,
+  options: {
+    ask?: Ask;
+    skipNotifyUserIds?: string[];
+    /** Called as soon as the comment exists, before any alert goes out. */
+    onInserted?: (activity: typeof activityTable.$inferSelect) => void;
+  } = {},
 ) {
   const parent = parentId ? await threadRoot(taskId, parentId) : null;
   const labeledContent = await fillMentionLabels(taskId, content);
@@ -151,6 +164,7 @@ async function createComment(
     });
   }
 
+  options.onInserted?.(activity);
   if (!external) await subscribeUsers(db, taskId, [userId]);
   if (mentionsDocument(labeledContent))
     await syncTaskCommentLinks(db, taskId, userId);
@@ -164,6 +178,7 @@ async function createComment(
   const [task] = await db
     .select({
       assigneeId: taskTable.userId,
+      creatorId: taskTable.creatorId,
       projectId: taskTable.projectId,
       title: taskTable.title,
       workspaceId: projectTable.workspaceId,
@@ -181,8 +196,10 @@ async function createComment(
   }
 
   // Notify any workspace members @mentioned in the comment (not the author).
+  const skipped = new Set([userId, ...(options.skipNotifyUserIds ?? [])]);
+  const actor = { actorId: userId, actorName: user?.name ?? null };
   const mentioned = parseMentionIds(labeledContent).filter(
-    (id) => id !== userId,
+    (id) => !skipped.has(id),
   );
   // Ignore ids with no user (stale or forged markup); both notifications and
   // thread subscriptions reference the user table.
@@ -204,8 +221,11 @@ async function createComment(
       eventData: {
         taskTitle: task?.title ?? null,
         mentionerName: user?.name ?? null,
+        commentPreview: commentPreview(labeledContent),
         projectId: task?.projectId ?? null,
         workspaceId: task?.workspaceId ?? null,
+        ...actor,
+        ...(options.ask ? { ask: options.ask } : {}),
       },
       resourceId: taskId,
       resourceType: "task",
@@ -219,14 +239,36 @@ async function createComment(
     }
   }
 
-  // The assignee hears about every top-level comment; a reply goes to the
-  // thread's subscribers.
-  const candidates = parent
+  // Needs-you: the assignee, the creator and the thread's followers. Every
+  // other follower of the task gets a plain comment row. One row per person.
+  const thread = parent
     ? await threadSubscribers(parent.id, task?.assigneeId ?? null)
+    : null;
+  // The assignee, or a thread's subscribers. Everyone else only follows the
+  // task or created it, and gets no immediate email.
+  const alerted = thread
+    ? thread.subscribers
     : new Set(task?.assigneeId ? [task.assigneeId] : []);
-  const recipients = new Set(
-    [...candidates].filter((id) => id !== userId && !mentionedIds.includes(id)),
+  const needsYouIds = new Set<string>(thread?.subscribers ?? []);
+  if (task?.assigneeId) needsYouIds.add(task.assigneeId);
+  if (task?.creatorId && !thread?.optedOut.has(task.creatorId))
+    needsYouIds.add(task.creatorId);
+  for (const id of thread?.optedOut ?? []) needsYouIds.delete(id);
+  const others = task ? await taskFollowerIds(taskId) : [];
+  // Someone who muted this thread stays out of it, followers included.
+  const taken = new Set([
+    ...skipped,
+    ...mentionedIds,
+    ...(thread?.optedOut ?? []),
+  ]);
+  const recipients = [...new Set([...needsYouIds, ...others])].filter(
+    (id) => !taken.has(id),
   );
+  // An ask with nobody mentioned goes to the assignee, unless they wrote it.
+  const askTarget =
+    options.ask && mentionedIds.length === 0 && task?.assigneeId !== userId
+      ? task?.assigneeId
+      : null;
   for (const recipientId of task ? recipients : []) {
     await createNotification({
       userId: recipientId,
@@ -237,6 +279,12 @@ async function createComment(
         commentPreview: commentPreview(labeledContent),
         projectId: task?.projectId ?? null,
         workspaceId: task?.workspaceId ?? null,
+        ...actor,
+        ...(needsYouIds.has(recipientId) ? { needsYou: true } : {}),
+        ...(alerted.has(recipientId) ? {} : { following: true }),
+        ...(recipientId === askTarget && options.ask
+          ? { ask: options.ask }
+          : {}),
       },
       resourceId: taskId,
       resourceType: "task",

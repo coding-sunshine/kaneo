@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   getEventDataRecord,
+  getNotificationAsk,
   getNotificationContent,
   getNotificationTitle,
 } from "@/components/notification/notification-text";
@@ -38,6 +39,7 @@ export function InboxDetail({
       ? eventData.channelId
       : null;
   const content = getNotificationContent(notification, t);
+  const ask = getNotificationAsk(notification, t);
   const briefId =
     notification.type === "daily_brief" &&
     typeof eventData?.briefId === "string"
@@ -77,6 +79,7 @@ export function InboxDetail({
               {content && (
                 <p className="text-[13px] text-muted-foreground">{content}</p>
               )}
+              {ask && <p className="text-[13px] text-foreground">{ask}</p>}
             </div>
           </div>
 

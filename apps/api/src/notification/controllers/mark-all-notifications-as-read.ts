@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import db from "../../database";
 import { notificationTable } from "../../database/schema";
 
@@ -20,7 +20,10 @@ async function markAllNotificationsAsRead(
   );
   await db
     .update(notificationTable)
-    .set({ isRead: true })
+    .set({
+      isRead: true,
+      seenAt: sql`coalesce(${notificationTable.seenAt}, now())`,
+    })
     .where(
       and(
         eq(notificationTable.userId, userId),

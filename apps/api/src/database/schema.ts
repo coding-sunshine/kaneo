@@ -2164,6 +2164,15 @@ export const notificationTable = pgTable(
     }),
     resourceId: text("resource_id"),
     resourceType: text("resource_type"),
+    // A live channel (an assistant) accepted it. Not proof that a person saw it.
+    deliveredAt: timestamp("delivered_at", {
+      mode: "date",
+      withTimezone: true,
+    }),
+    // The person opened, answered or marked it read.
+    seenAt: timestamp("seen_at", { mode: "date", withTimezone: true }),
+    // Claimed by the "needs you" email; cleared again when sending fails.
+    emailedAt: timestamp("emailed_at", { mode: "date", withTimezone: true }),
     createdAt: timestamp("created_at", { mode: "date", withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -2219,6 +2228,9 @@ export const userNotificationPreferenceTable = pgTable(
     staleItemsEnabled: boolean("stale_items_enabled").default(true).notNull(),
     // One email listing chat messages left unread while the person was away.
     chatEmailEnabled: boolean("chat_email_enabled").default(true).notNull(),
+    // Grouped email for alerts that need this person. Only sent when the
+    // instance sets ASK_EMAILS, and on for people with no saved row.
+    askEmailEnabled: boolean("ask_email_enabled").default(true).notNull(),
     scheduleEnabled: boolean("schedule_enabled").default(false).notNull(),
     scheduleTimezone: text("schedule_timezone").default("UTC").notNull(),
     // Delivery window: weekdays 0 (Sunday) to 6, local "HH:MM" start and end.

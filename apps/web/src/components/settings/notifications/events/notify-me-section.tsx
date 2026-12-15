@@ -75,6 +75,14 @@ export function NotifyMeSection({ preferences }: NotifyMeSectionProps) {
           checked={state.chatEmailEnabled}
           onCheckedChange={(checked) => setSwitch("chatEmailEnabled", checked)}
         />
+        {preferences.askEmailAvailable ? (
+          <EventSwitchRow
+            title={t("settings:notificationsPage.eventAskEmail")}
+            description={t("settings:notificationsPage.eventAskEmailHint")}
+            checked={state.askEmailEnabled}
+            onCheckedChange={(checked) => setSwitch("askEmailEnabled", checked)}
+          />
+        ) : null}
       </SettingsCard>
     </SettingsSection>
   );

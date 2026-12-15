@@ -1243,7 +1243,9 @@
 			"desktopServerOff": "Desktop notifications are off on this server. An admin turns them on by setting a VAPID key pair.",
 			"desktopUnsupported": "This browser cannot show push notifications.",
 			"desktopDenied": "This browser blocks notifications from this site. Allow them in the browser's site settings, then try again.",
-			"desktopFailed": "Could not change desktop notifications. Try again."
+			"desktopFailed": "Could not change desktop notifications. Try again.",
+			"eventAskEmail": "Email me when something needs me",
+			"eventAskEmailHint": "Groups alerts that need you into one email and skips what you have already seen."
 		},
 		"preferencesPage": {
 			"title": "Preferences",
@@ -5251,6 +5253,22 @@
 			"weekly_digest": {
 				"title": "Weekly digest posted",
 				"content": "The weekly digest for {{projectName}} is ready to read."
+			},
+			"task_updated": {
+				"title": "{{actorName}} updated an issue",
+				"content": "{{fields}} changed on {{taskTitle}}"
+			},
+			"design_review_requested": {
+				"title": "{{actorName}} asked you to review a design",
+				"content": "On issue: {{taskTitle}}"
+			},
+			"design_review_approved": {
+				"title": "{{actorName}} approved a design",
+				"content": "On issue: {{taskTitle}}"
+			},
+			"ask_answered": {
+				"title": "{{actorName}} answered you",
+				"content": "{{response}}: {{detail}}"
 			}
 		},
 		"inbox": {
@@ -5286,6 +5304,20 @@
 			"moved": "Your tickets that moved",
 			"none": "Nothing here.",
 			"missing": "This brief is not available."
+		},
+		"fieldLabels": {
+			"priority": "Priority",
+			"dueDate": "Due date",
+			"description": "Description"
+		},
+		"responseLabels": {
+			"accept": "Accepted",
+			"decline": "Declined",
+			"done": "Done",
+			"question": "Question"
+		},
+		"needsYou": {
+			"neededBy": "Needed by {{date}}"
 		}
 	},
 	"activity": {

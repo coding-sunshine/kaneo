@@ -9,24 +9,33 @@ import {
   jsonResponse,
 } from "../openapi";
 import clearNotifications from "./controllers/clear-notifications";
+import type { Ask } from "./needs-you";
 import createNotification from "./controllers/create-notification";
 import deleteNotification from "./controllers/delete-notification";
+import getNeedsYou from "./controllers/get-needs-you";
 import getNotifications from "./controllers/get-notifications";
 import markAllNotificationsAsRead from "./controllers/mark-all-notifications-as-read";
+import respondToNotification from "./controllers/respond-to-notification";
 import snoozeNotification from "./controllers/snooze-notification";
 import setNotificationRead from "./controllers/set-notification-read";
 import {
   bulkResultSchema,
+  needsYouResponseSchema,
   notificationListSchema,
   notificationSchema,
 } from "./response";
 import {
   createNotificationBody,
   notificationParam,
+  needsYouQuery,
   notificationWorkspaceQuery,
+  respondBody,
   snoozeNotificationBody,
 } from "./schema";
-import "./team-subscriptions";
+import { loadActor } from "./actor";
+import { taskFollowerIds } from "./task-followers";
+import "./task-updated";
+import { teamAlertRecipients, teamStatusEvents } from "./team-subscriptions";
 
 const listNotificationsRoute = createRoute({
   method: "get",
@@ -62,6 +71,40 @@ const createNotificationRoute = createRoute({
       notificationSchema.nullable(),
     ),
     400: errorResponse("Invalid request"),
+  },
+});
+
+const needsYouRoute = createRoute({
+  method: "get",
+  operationId: "getNeedsYou",
+  path: "/needs-you",
+  tags: ["Notifications"],
+  summary: "What needs you",
+  request: { query: needsYouQuery },
+  description:
+    "Unread, unsnoozed alerts for the current user in one workspace: those that need the person (up to 20, newest first) and other news (up to 20, chat excluded). Pass a ticket key to include that ticket, or null when it is not readable. Read-only: nothing is marked read.",
+  responses: { 200: jsonResponse("Alerts and ticket", needsYouResponseSchema) },
+});
+
+const respondRoute = createRoute({
+  method: "post",
+  operationId: "respondToNotification",
+  path: "/{id}/respond",
+  tags: ["Notifications"],
+  summary: "Answer an alert",
+  description:
+    "Answer the ask on one of the current user's task alerts. Posts the answer as a comment, marks the alert read and tells the person who asked. Needs task update permission; a due date also changes the task. The task status is not changed. Answering again returns the first result.",
+  request: {
+    params: notificationParam,
+    body: {
+      required: true,
+      content: { "application/json": { schema: respondBody } },
+    },
+  },
+  responses: {
+    200: jsonResponse("The answered notification", notificationSchema),
+    403: errorResponse("Missing task update permission"),
+    404: errorResponse("Notification not found"),
   },
 });
 
@@ -184,6 +227,18 @@ const notification = apiRouter()
       200,
     ),
   )
+  .openapi(needsYouRoute, async (c) => {
+    const { workspaceId, ticketId } = c.req.valid("query");
+    return c.json(
+      await getNeedsYou(
+        c.get("userId"),
+        workspaceId,
+        ticketId,
+        c.get("apiKey")?.permissions,
+      ),
+      200,
+    );
+  })
   .openapi(createNotificationRoute, async (c) => {
     const {
       title,
@@ -225,6 +280,17 @@ const notification = apiRouter()
         false,
         c.get("apiKey")?.permissions,
       ),
+      200,
+    ),
+  )
+  .openapi(respondRoute, async (c) =>
+    c.json(
+      await respondToNotification({
+        id: c.req.valid("param").id,
+        userId: c.get("userId"),
+        ...c.req.valid("json"),
+        apiKeyPermissions: c.get("apiKey")?.permissions,
+      }),
       200,
     ),
   )
@@ -289,6 +355,7 @@ subscribeToEvent<{
   currentUserId?: string;
   title: string;
   projectId: string;
+  ask?: Ask;
 }>("task.created", async (data) => {
   if (data.userId && data.userId !== data.currentUserId) {
     const [project] = await db
@@ -304,6 +371,8 @@ subscribeToEvent<{
         taskTitle: data.title,
         projectId: data.projectId,
         workspaceId: project?.workspaceId ?? null,
+        ...(await loadActor(data.currentUserId)),
+        ...(data.ask ? { ask: data.ask } : {}),
       },
       resourceId: data.taskId,
       resourceType: "task",
@@ -338,13 +407,37 @@ subscribeToEvent<{
   title: string;
   assigneeId?: string;
 }>("task.status_changed", async (data) => {
-  if (data.assigneeId && data.assigneeId !== data.userId) {
-    const [task] = await db
-      .select({ projectId: taskTable.projectId })
-      .from(taskTable)
-      .where(eq(taskTable.id, data.taskId))
-      .limit(1);
-
+  const [task] = await db
+    .select({ projectId: taskTable.projectId })
+    .from(taskTable)
+    .where(eq(taskTable.id, data.taskId))
+    .limit(1);
+  // A follower the team alert already reaches does not get a second row.
+  const teamIds = new Set(
+    task
+      ? (
+          await teamAlertRecipients(
+            task.projectId,
+            await teamStatusEvents(
+              task.projectId,
+              data.oldStatus,
+              data.newStatus,
+            ),
+            [data.userId, data.assigneeId],
+          )
+        ).map((recipient) => recipient.userId)
+      : [],
+  );
+  const followers = (await taskFollowerIds(data.taskId)).filter(
+    (id) => !teamIds.has(id),
+  );
+  const recipients = new Set(
+    [data.assigneeId, ...followers].filter(
+      (id): id is string => !!id && id !== data.userId,
+    ),
+  );
+  if (recipients.size) {
+    const actor = await loadActor(data.userId);
     const [project] = task
       ? await db
           .select({ workspaceId: projectTable.workspaceId })
@@ -353,19 +446,23 @@ subscribeToEvent<{
           .limit(1)
       : [];
 
-    await createNotification({
-      userId: data.assigneeId,
-      type: "task_status_changed",
-      eventData: {
-        taskTitle: data.title,
-        oldStatus: data.oldStatus,
-        newStatus: data.newStatus,
-        projectId: task?.projectId ?? null,
-        workspaceId: project?.workspaceId ?? null,
-      },
-      resourceId: data.taskId,
-      resourceType: "task",
-    });
+    for (const recipientId of recipients)
+      await createNotification({
+        userId: recipientId,
+        type: "task_status_changed",
+        eventData: {
+          taskTitle: data.title,
+          oldStatus: data.oldStatus,
+          newStatus: data.newStatus,
+          projectId: task?.projectId ?? null,
+          workspaceId: project?.workspaceId ?? null,
+          ...actor,
+          // Followers get no immediate email; the assignee does.
+          ...(recipientId === data.assigneeId ? {} : { following: true }),
+        },
+        resourceId: data.taskId,
+        resourceType: "task",
+      });
   }
 });
 
@@ -376,6 +473,7 @@ subscribeToEvent<{
   newAssignee: string;
   newAssigneeId: string;
   title: string;
+  ask?: Ask;
 }>("task.assignee_changed", async (data) => {
   if (data.newAssigneeId && data.newAssigneeId !== data.userId) {
     const [task] = await db
@@ -399,6 +497,8 @@ subscribeToEvent<{
         taskTitle: data.title,
         projectId: task?.projectId ?? null,
         workspaceId: project?.workspaceId ?? null,
+        ...(await loadActor(data.userId)),
+        ...(data.ask ? { ask: data.ask } : {}),
       },
       resourceId: data.taskId,
       resourceType: "task",

@@ -123,7 +123,7 @@ const comment = apiRouter()
   )
   .openapi(createTaskCommentRoute, async (c) => {
     const { taskId } = c.req.valid("param");
-    const { content, externalUserName, externalSource, parentId } =
+    const { content, externalUserName, externalSource, parentId, ask } =
       c.req.valid("json");
     if (
       externalUserName &&
@@ -142,7 +142,16 @@ const comment = apiRouter()
         ? { userName: externalUserName, source: externalSource }
         : undefined;
     return c.json(
-      await createComment(taskId, c.get("userId"), content, external, parentId),
+      await createComment(
+        taskId,
+        c.get("userId"),
+        content,
+        external,
+        parentId,
+        {
+          ask,
+        },
+      ),
       200,
     );
   })

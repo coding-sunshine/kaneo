@@ -21,6 +21,7 @@ import { runBackupIfDue } from "../backup/run-backup-if-due";
 import { checkInboxReminders } from "./inbox-reminders";
 import { checkChatReminders } from "./chat-reminders";
 import { sendChatEmailFallbacks } from "./chat-email-fallback";
+import { sendAskEmails } from "./ask-email";
 import { checkStaleItemNudges } from "./stale-item-nudges";
 import {
   pollIntakeMailbox,
@@ -166,6 +167,13 @@ export function initializeScheduler(): void {
       "* * * * *",
       { protect: true },
       withCheckIn("chat-email-fallback", () => sendChatEmailFallbacks()),
+    ),
+  );
+  jobs.push(
+    new Cron(
+      "* * * * *",
+      { protect: true },
+      withCheckIn("ask-emails", () => sendAskEmails()),
     ),
   );
   // Hourly; each owner gets one line per week on their first weekday run.

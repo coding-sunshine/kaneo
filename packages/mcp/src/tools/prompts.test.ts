@@ -97,6 +97,9 @@ describe("registerPrompts", () => {
     expect(t).toContain("ws1");
     expect(t).toMatch(/overdue/i);
     expect(t).toMatch(/blocked/i);
+    expect(t).toContain("needsYou");
+    expect(t).toContain("respond_to_ask");
+    expect(t.indexOf("needsYou")).toBeLessThan(t.indexOf("overdue"));
   });
 
   it("weekly_status needs a workspace and names its tools", async () => {
@@ -119,6 +122,8 @@ describe("registerPrompts", () => {
     expect(t).toContain("list_notifications");
     expect(t).toMatch(/unreadOnly/);
     expect(t).toContain("mark_notifications");
+    expect(t).toContain("needsYou");
+    expect(t).toContain("respond_to_ask");
     expect(t).toMatch(/only after|until/i);
   });
 

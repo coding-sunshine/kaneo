@@ -805,7 +805,9 @@
 				"title": "Daily brief"
 			},
 			"eventChatEmail": "Email for unread chat",
-			"eventChatEmailHint": "Only while email is on: one email listing direct messages and mentions you left unread while away. At most one an hour, held during quiet hours."
+			"eventChatEmailHint": "Only while email is on: one email listing direct messages and mentions you left unread while away. At most one an hour, held during quiet hours.",
+			"eventAskEmail": "Email me when something needs me",
+			"eventAskEmailHint": "Groups alerts that need you into one email and skips what you have already seen."
 		},
 		"preferencesPage": {
 			"title": "Преференции",
@@ -5242,6 +5244,22 @@
 			"daily_brief": {
 				"content": "Due today: {{dueToday}} · Mentions: {{mentions}} · Moved: {{moved}}",
 				"title": "Your daily brief"
+			},
+			"ask_answered": {
+				"content": "{{response}}: {{detail}}",
+				"title": "{{actorName}} answered you"
+			},
+			"design_review_approved": {
+				"content": "On issue: {{taskTitle}}",
+				"title": "{{actorName}} approved a design"
+			},
+			"design_review_requested": {
+				"content": "On issue: {{taskTitle}}",
+				"title": "{{actorName}} asked you to review a design"
+			},
+			"task_updated": {
+				"content": "{{fields}} changed on {{taskTitle}}",
+				"title": "{{actorName}} updated an issue"
 			}
 		},
 		"reminderLeadTime": {
@@ -5286,6 +5304,20 @@
 			"missing": "This brief is not available.",
 			"moved": "Your tickets that moved",
 			"none": "Nothing here."
+		},
+		"fieldLabels": {
+			"description": "Description",
+			"dueDate": "Due date",
+			"priority": "Priority"
+		},
+		"responseLabels": {
+			"accept": "Accepted",
+			"decline": "Declined",
+			"done": "Done",
+			"question": "Question"
+		},
+		"needsYou": {
+			"neededBy": "Needed by {{date}}"
 		}
 	},
 	"activity": {

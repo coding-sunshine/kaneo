@@ -122,12 +122,13 @@ const designReview = apiRouter<BaseVariables & { workspaceId: string }>()
   )
   .openapi(requestDesignReviewRoute, async (c) => {
     const { taskId } = c.req.valid("param");
-    const { reviewerId } = c.req.valid("json");
+    const { reviewerId, ask } = c.req.valid("json");
     return c.json(
       await requestDesignReview({
         taskId,
         reviewerId,
         requesterId: c.get("userId"),
+        ask,
       }),
       200,
     );

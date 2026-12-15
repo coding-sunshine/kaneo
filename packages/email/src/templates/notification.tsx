@@ -1,4 +1,4 @@
-import { Text } from "react-email";
+import { Link, Text } from "react-email";
 import React from "react";
 import { BoardColumn, type BoardColumnIcon } from "../components/board-column";
 import { EmailButton } from "../components/email-button";
@@ -30,6 +30,14 @@ export type NotificationEmailTask = Omit<
   };
 };
 
+/** One line of a grouped email. Text is escaped by React; the link opens the item. */
+export type NotificationEmailItem = {
+  href: string;
+  ticket?: string;
+  title: string;
+  detail?: string;
+};
+
 export type NotificationEmailProps = {
   title: string;
   message: string;
@@ -39,6 +47,8 @@ export type NotificationEmailProps = {
   breadcrumb?: string;
   task?: NotificationEmailTask;
   settingsUrl?: string;
+  items?: NotificationEmailItem[];
+  moreText?: string;
 };
 
 const messages = {
@@ -124,6 +134,8 @@ const NotificationEmail = ({
   breadcrumb,
   task,
   settingsUrl,
+  items,
+  moreText,
 }: NotificationEmailProps) => {
   const emailLocale = resolveEmailLocale(locale);
   const copy = messages[emailLocale];
@@ -160,9 +172,32 @@ const NotificationEmail = ({
       ) : (
         card
       )}
+      {items?.map((item) => (
+        <Text
+          key={`${item.href} ${item.detail}`}
+          className="k-text"
+          style={itemStyle}
+        >
+          <Link href={item.href} style={itemLink}>
+            {item.ticket ? `${item.ticket} ` : ""}
+            {item.title}
+          </Link>
+          {item.detail ? (
+            <span className="k-muted" style={itemDetail}>
+              {" "}
+              {item.detail}
+            </span>
+          ) : null}
+        </Text>
+      ))}
+      {moreText ? (
+        <Text className="k-muted" style={itemStyle}>
+          {moreText}
+        </Text>
+      ) : null}
       {actionUrl ? (
         <>
-          {task ? <Spacer size={20} /> : null}
+          {task || items?.length ? <Spacer size={20} /> : null}
           <EmailButton href={actionUrl} icon="arrow-up-right-light">
             {actionLabel ?? (task ? copy.openTask : copy.actionLabel)}
           </EmailButton>
@@ -180,6 +215,16 @@ const NotificationEmail = ({
     </EmailShell>
   );
 };
+
+const itemStyle = {
+  margin: "0 0 10px",
+  fontSize: "14px",
+  lineHeight: "22px",
+};
+
+const itemLink = { fontWeight: "600", color: "inherit" };
+
+const itemDetail = { color: colors.mutedForeground };
 
 const breadcrumbStyle = {
   margin: "-16px 0 20px",

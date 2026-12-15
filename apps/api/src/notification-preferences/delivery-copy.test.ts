@@ -129,4 +129,31 @@ describe("getLocalizedDeliveryContent", () => {
       )?.body,
     ).toBe('Issue "A" status changed from "To Do" to "Constructor"');
   });
+
+  it("words the new alert types in plain terms", () => {
+    expect(
+      getLocalizedDeliveryContent(
+        "task_updated",
+        { actorName: "Sam", taskTitle: "Fix", fields: ["dueDate", "priority"] },
+        "en-US",
+      ),
+    ).toEqual({
+      title: "Sam updated an issue",
+      body: "Due date, Priority changed on Fix",
+    });
+    expect(
+      getLocalizedDeliveryContent(
+        "ask_answered",
+        { actorName: "", response: "question", commentPreview: "Which one?" },
+        "en-US",
+      ),
+    ).toEqual({ title: "Someone answered you", body: "Question: Which one?" });
+    expect(
+      getLocalizedDeliveryContent(
+        "design_review_requested",
+        { actorName: "Sam", taskTitle: "Logo" },
+        null,
+      )?.title,
+    ).toBe("Sam asked you to review a design");
+  });
 });

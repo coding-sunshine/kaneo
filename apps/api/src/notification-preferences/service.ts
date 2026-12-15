@@ -10,6 +10,7 @@ import {
 } from "../database/schema";
 import { assertPublicWebhookDestination } from "../plugins/generic-webhook/config";
 import { findInaccessibleProjectIds } from "../project-access/find-inaccessible-project-ids";
+import { askEmailsEnabled } from "../notification/needs-you";
 import { projectAccessCondition } from "../project-access/project-access-condition";
 import { findHiddenRuleProjectIds } from "./find-hidden-rule-project-ids";
 import { decryptSecret, encryptSecret } from "./secrets";
@@ -43,6 +44,8 @@ export type NotificationPreferenceResponse = {
   topicUpdatesEnabled: boolean;
   staleItemsEnabled: boolean;
   chatEmailEnabled: boolean;
+  askEmailEnabled: boolean;
+  askEmailAvailable: boolean;
   scheduleEnabled: boolean;
   scheduleTimezone: string;
   scheduleDays: number[];
@@ -86,6 +89,7 @@ export type UpdateNotificationPreferenceInput = {
   topicUpdatesEnabled?: boolean;
   staleItemsEnabled?: boolean;
   chatEmailEnabled?: boolean;
+  askEmailEnabled?: boolean;
   scheduleEnabled?: boolean;
   scheduleTimezone?: string;
   scheduleDays?: number[];
@@ -250,6 +254,8 @@ export async function getNotificationPreferences(
     topicUpdatesEnabled: preference?.topicUpdatesEnabled ?? true,
     staleItemsEnabled: preference?.staleItemsEnabled ?? true,
     chatEmailEnabled: preference?.chatEmailEnabled ?? true,
+    askEmailEnabled: preference?.askEmailEnabled ?? true,
+    askEmailAvailable: askEmailsEnabled(),
     scheduleEnabled: preference?.scheduleEnabled ?? false,
     scheduleTimezone: preference?.scheduleTimezone ?? "UTC",
     scheduleDays: preference?.scheduleDays ?? [1, 2, 3, 4, 5],
@@ -453,6 +459,7 @@ export async function updateNotificationPreferences(
       input.staleItemsEnabled ?? existing?.staleItemsEnabled ?? true,
     chatEmailEnabled:
       input.chatEmailEnabled ?? existing?.chatEmailEnabled ?? true,
+    askEmailEnabled: input.askEmailEnabled ?? existing?.askEmailEnabled ?? true,
     scheduleEnabled:
       input.scheduleEnabled ?? existing?.scheduleEnabled ?? false,
     scheduleTimezone:

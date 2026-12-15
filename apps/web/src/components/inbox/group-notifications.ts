@@ -4,17 +4,24 @@ import type { Notification } from "@/types/notification";
 export type InboxFilter = "all" | "unread" | "mentions" | "priority" | "other";
 
 // Linear's priority inbox: things aimed at you land in Priority, the rest in Other.
-export const PRIORITY_TYPES = [
+const PRIORITY_TYPES = [
   "task_mention",
   "document_mention",
   "chat_mention",
   "chat_direct_message",
   "chat_reminder",
   "document_question",
+  "task_created",
   "task_assignee_changed",
+  "design_review_requested",
   "due_date_reminder",
   "task_overdue",
 ];
+
+// The API flags comments and answers that wait on this person.
+export const isPriority = ({ type, eventData }: Notification) =>
+  PRIORITY_TYPES.includes(type) ||
+  (eventData as { needsYou?: unknown } | null)?.needsYou === true;
 
 const MENTION_TYPES = ["task_mention", "document_mention", "chat_mention"];
 
@@ -33,7 +40,7 @@ export const NOTIFICATION_TYPE_FILTERS = [
     ],
   },
   { label: "Status changes", types: ["task_status_changed"] },
-  { label: "Assignments", types: ["task_assignee_changed"] },
+  { label: "Assignments", types: ["task_created", "task_assignee_changed"] },
   {
     label: "Reminders",
     types: ["due_date_reminder", "task_overdue", "stale_items"],
@@ -46,7 +53,7 @@ export function filterNotifications(
 ) {
   if (filter === "priority" || filter === "other") {
     return notifications.filter(
-      (n) => PRIORITY_TYPES.includes(n.type) === (filter === "priority"),
+      (n) => isPriority(n) === (filter === "priority"),
     );
   }
   if (filter === "unread") {

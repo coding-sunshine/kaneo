@@ -22,6 +22,7 @@ export type UpdateNotificationPreferencesRequest = {
   topicUpdatesEnabled?: boolean;
   staleItemsEnabled?: boolean;
   chatEmailEnabled?: boolean;
+  askEmailEnabled?: boolean;
   scheduleEnabled?: boolean;
   scheduleTimezone?: string;
   scheduleDays?: number[];

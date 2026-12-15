@@ -1330,6 +1330,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       sourceCommentId: c.req.valid("json").sourceCommentId,
       sourceMessage: c.req.valid("json").sourceMessage,
       topicId: c.req.valid("json").topicId,
+      ask: c.req.valid("json").ask,
     });
 
     return c.json(task, 200);
@@ -1400,6 +1401,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       projectId,
       position,
       userId,
+      ask,
     } = c.req.valid("json");
 
     const currentUserId = c.get("userId");
@@ -1427,6 +1429,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       position,
       userId,
       currentUserId,
+      ask,
     );
 
     return c.json(task, 200);
@@ -1483,10 +1486,10 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(updateTaskAssigneeRoute, async (c) => {
     const { id } = c.req.valid("param");
-    const { userId } = c.req.valid("json");
+    const { userId, ask } = c.req.valid("json");
     const currentUserId = c.get("userId");
 
-    const task = await updateTaskAssignee({ id, userId, currentUserId });
+    const task = await updateTaskAssignee({ id, userId, currentUserId, ask });
 
     return c.json(task, 200);
   })

@@ -17,20 +17,13 @@ const FLAG = {
   issue_triage: projectMemberPreferenceTable.notifyIssueTriage,
 } as const;
 
-/**
- * Linear's team "Subscribe" menu: one inbox row per subscriber and event.
- * People the event already notifies (the actor, the assignee) are skipped so
- * nobody gets the same change twice; project access is enforced on insert.
- */
-export async function notifyTeamSubscribers(input: {
-  projectId: string;
-  taskId: string;
-  title: string;
-  events: TeamEvent[];
-  skipUserIds: Array<string | null | undefined>;
-  newStatus?: string;
-}) {
-  if (input.events.length === 0) return;
+/** Who subscribed to which of these events on a team, skipping `skipUserIds`. */
+export async function teamAlertRecipients(
+  projectId: string,
+  events: TeamEvent[],
+  skipUserIds: Array<string | null | undefined>,
+) {
+  if (events.length === 0) return [];
   const rows = await db
     .select({
       userId: projectMemberPreferenceTable.userId,
@@ -47,11 +40,17 @@ export async function notifyTeamSubscribers(input: {
     )
     .where(
       and(
-        eq(projectMemberPreferenceTable.projectId, input.projectId),
-        or(...input.events.map((event) => eq(FLAG[event], true))),
+        eq(projectMemberPreferenceTable.projectId, projectId),
+        or(...events.map((event) => eq(FLAG[event], true))),
       ),
     );
-  const skip = new Set(input.skipUserIds.filter(Boolean));
+  const skip = new Set(skipUserIds.filter(Boolean));
+  const recipients: Array<{
+    userId: string;
+    teamName: string;
+    workspaceId: string;
+    event: TeamEvent;
+  }> = [];
   for (const row of rows) {
     if (skip.has(row.userId)) continue;
     const subscribed = {
@@ -60,13 +59,35 @@ export async function notifyTeamSubscribers(input: {
       issue_triage: row.issueTriage,
     };
     // The most specific event wins: an issue created in triage is a triage row.
-    const event = [...input.events]
+    const event = [...events]
       .reverse()
       .find((candidate) => subscribed[candidate]);
-    if (!event) continue;
+    if (event) recipients.push({ ...row, event });
+  }
+  return recipients;
+}
+
+/**
+ * Linear's team "Subscribe" menu: one inbox row per subscriber and event.
+ * People the event already notifies (the actor, the assignee) are skipped so
+ * nobody gets the same change twice; project access is enforced on insert.
+ */
+export async function notifyTeamSubscribers(input: {
+  projectId: string;
+  taskId: string;
+  title: string;
+  events: TeamEvent[];
+  skipUserIds: Array<string | null | undefined>;
+  newStatus?: string;
+}) {
+  for (const row of await teamAlertRecipients(
+    input.projectId,
+    input.events,
+    input.skipUserIds,
+  ))
     await createNotification({
       userId: row.userId,
-      type: `team_${event}`,
+      type: `team_${row.event}`,
       eventData: {
         taskTitle: input.title,
         teamName: row.teamName,
@@ -77,7 +98,6 @@ export async function notifyTeamSubscribers(input: {
       resourceId: input.taskId,
       resourceType: "task",
     });
-  }
 }
 
 const CANCELED = ["canceled", "cancelled"];
@@ -117,6 +137,23 @@ subscribeToEvent<{
   });
 });
 
+/** The team events a move from one status to another raises. */
+export async function teamStatusEvents(
+  projectId: string,
+  oldStatus: string,
+  newStatus: string,
+) {
+  const events: TeamEvent[] = [];
+  if (newStatus === "triage" && oldStatus !== "triage")
+    events.push("issue_triage");
+  else if (
+    (await isClosedStatus(projectId, newStatus)) &&
+    !(await isClosedStatus(projectId, oldStatus))
+  )
+    events.push("issue_closed");
+  return events;
+}
+
 subscribeToEvent<{
   taskId: string;
   projectId?: string;
@@ -127,19 +164,15 @@ subscribeToEvent<{
   assigneeId?: string | null;
 }>("task.status_changed", async (data) => {
   if (!data.projectId) return;
-  const events: TeamEvent[] = [];
-  if (data.newStatus === "triage" && data.oldStatus !== "triage")
-    events.push("issue_triage");
-  else if (
-    (await isClosedStatus(data.projectId, data.newStatus)) &&
-    !(await isClosedStatus(data.projectId, data.oldStatus))
-  )
-    events.push("issue_closed");
   await notifyTeamSubscribers({
     projectId: data.projectId,
     taskId: data.taskId,
     title: data.title,
-    events,
+    events: await teamStatusEvents(
+      data.projectId,
+      data.oldStatus,
+      data.newStatus,
+    ),
     skipUserIds: [data.userId, data.assigneeId],
     newStatus: data.newStatus,
   });

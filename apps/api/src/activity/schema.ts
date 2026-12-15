@@ -1,3 +1,4 @@
+import { askSchema } from "../notification/needs-you";
 import { pagingNumber, z } from "../openapi";
 
 export const activitiesQuery = z.object({
@@ -33,6 +34,10 @@ export const createCommentBody = z.object({
   taskId: z.string(),
   comment: z.string().max(10_000),
   parentId: commentParentId,
+  ask: askSchema.optional().openapi({
+    description:
+      "What you want from the people mentioned, or from the assignee when nobody is mentioned.",
+  }),
 });
 
 export const commentThreadBody = z.object({
